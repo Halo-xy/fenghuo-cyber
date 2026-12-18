@@ -3323,3 +3323,1618 @@ button {
   .deploy-card { flex: 0 0 60px; }
   .bench-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+
+/* ==========================================================================
+   《烽火部落》3.0 温暖《部落冲突》横屏旗舰主题 · 职业徽章 · 聚光灯教程 · 丝滑转场
+   ========================================================================== */
+
+body.theme-clan-3 {
+  --bg-void: #23541c;
+  --txt-primary: #fefce8;
+  --txt-muted: #d6c7a9;
+  background-color: #23541c;
+}
+
+body.theme-clan-3 .app-root {
+  background: radial-gradient(circle at 48% 35%, #4a9632 0%, #24571d 100%);
+}
+
+/* ---- 丝滑场景切屏转场幕布 ---- */
+.scene-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(254, 249, 195, 0.26) 0%, rgba(22, 52, 18, 0.90) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.17s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scene-transition.is-active {
+  opacity: 1;
+}
+
+@keyframes tabFadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-fade-in {
+  animation: tabFadeSlide 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- 竖屏横置友好提示条 ---- */
+.rotate-hint-bar {
+  position: fixed;
+  top: calc(var(--sat) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 13px;
+  border-radius: 999px;
+  background: rgba(34, 23, 14, 0.92);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rotate-hint-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  font-size: 11px;
+  font-weight: 900;
+}
+.rotate-hint-close {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fde68a;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- 极简温暖主城 HUD（去黑遮罩，中间全留给阳光部落） ---- */
+body.theme-clan-3 .top-hud {
+  background: none !important;
+  padding: calc(var(--sat) + 8px) calc(var(--sar) + 12px) 6px calc(var(--sal) + 12px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+body.theme-clan-3 .top-left-group,
+body.theme-clan-3 .top-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+body.theme-clan-3 .player-badge {
+  background: linear-gradient(180deg, rgba(46, 32, 20, 0.92) 0%, rgba(28, 19, 12, 0.94) 100%);
+  border: 1.8px solid rgba(251, 191, 36, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(254, 243, 199, 0.25);
+  padding: 4px 10px 4px 6px;
+}
+body.theme-clan-3 .th-pill {
+  background: rgba(251, 191, 36, 0.2);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+body.theme-clan-3 .resources-cluster {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+body.theme-clan-3 .resource-bars-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.theme-clan-3 .res-bar {
+  min-width: 104px;
+  background: rgba(34, 24, 15, 0.9);
+  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  border-radius: 999px;
+  padding: 2px 7px 2px 3px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+body.theme-clan-3 .res-track {
+  height: 17px;
+  background: rgba(15, 10, 6, 0.75);
+  border-radius: 999px;
+}
+body.theme-clan-3 .fill-gold {
+  background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
+}
+body.theme-clan-3 .fill-elixir {
+  background: linear-gradient(90deg, #9333ea 0%, #e879f9 100%);
+}
+body.theme-clan-3 .mini-pill {
+  background: rgba(34, 24, 15, 0.9);
+  border: 1.5px solid rgba(251, 191, 36, 0.52);
+  border-radius: 999px;
+  padding: 4px 9px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+}
+body.theme-clan-3 .icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(48, 34, 22, 0.92), rgba(28, 19, 12, 0.94));
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* 左侧灵动任务卷轴悬浮钮 */
+.left-quick-stack {
+  position: absolute;
+  left: calc(var(--sal) + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 16;
+  pointer-events: auto;
+}
+.quest-scroll-fab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 48px;
+  height: 52px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(56, 38, 22, 0.94), rgba(34, 22, 13, 0.96));
+  border: 1.8px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.42);
+  transition: transform 0.15s ease;
+}
+.quest-scroll-fab:active {
+  transform: scale(0.94);
+}
+.quest-fab-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+body.theme-clan-3 .side-quick-stack {
+  right: calc(var(--sar) + 12px);
+  top: calc(var(--sat) + 56px);
+}
+body.theme-clan-3 .collect-fab {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #451a03;
+  border: 2px solid #fffbeb;
+  border-radius: 999px;
+  box-shadow: 0 5px 18px rgba(245, 158, 11, 0.45);
+}
+body.theme-clan-3 .collect-fab-badge {
+  background: #78350f;
+  color: #fef08a;
+}
+body.theme-clan-3 .mini-fab {
+  background: rgba(38, 26, 16, 0.9);
+  border: 1.5px solid rgba(251, 191, 36, 0.6);
+  border-radius: 11px;
+}
+
+/* ---- 极简底部主城栏（左下大【进攻！】+ 右下三枚部落大钮） ---- */
+body.theme-clan-3 .bottom-hud {
+  padding: 0 calc(var(--sar) + 14px) calc(var(--sab) + 10px) calc(var(--sal) + 14px);
+  background: none !important;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+body.theme-clan-3 .attack-cta-btn {
+  min-width: 112px;
+  height: 58px;
+  padding: 6px 18px;
+  border-radius: 16px;
+  clip-path: none !important;
+  background: linear-gradient(180deg, #f97316 0%, #dc2626 58%, #991b1b 100%);
+  border: 2.4px solid #fef08a;
+  box-shadow: 0 6px 20px rgba(185, 28, 28, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+}
+body.theme-clan-3 .attack-cta-btn:active {
+  transform: scale(0.95);
+}
+body.theme-clan-3 .attack-cta-label {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fffbeb;
+  text-shadow: 0 2px 4px rgba(69, 10, 10, 0.85);
+}
+body.theme-clan-3 .nav-dock {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(34, 23, 14, 0.86);
+  border: 1.6px solid rgba(251, 191, 36, 0.58);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(8px);
+}
+body.theme-clan-3 .dock-btn {
+  width: 72px;
+  height: 52px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(64, 45, 28, 0.92), rgba(40, 27, 16, 0.95));
+  border: 1.4px solid rgba(251, 191, 36, 0.42);
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+body.theme-clan-3 .dock-btn:active {
+  transform: scale(0.94);
+}
+body.theme-clan-3 .dock-btn.dock-tavern {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(180deg, rgba(96, 52, 18, 0.92), rgba(54, 28, 12, 0.96));
+}
+body.theme-clan-3 .dock-label {
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 800;
+}
+body.theme-clan-3 .dock-pill {
+  background: #1c140d;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fde047;
+}
+
+/* ---- 选中建筑浮卡 & 放置确认条 ---- */
+body.theme-clan-3 .building-card {
+  width: min(420px, calc(100vw - 28px));
+  background: linear-gradient(180deg, rgba(44, 31, 20, 0.96), rgba(28, 19, 12, 0.98));
+  border: 1.8px solid rgba(251, 191, 36, 0.7);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+body.theme-clan-3 .placement-bar {
+  background: linear-gradient(180deg, rgba(42, 30, 18, 0.96), rgba(26, 18, 11, 0.97));
+  border: 1.8px solid #fbbf24;
+  border-radius: 14px;
+}
+
+/* ---- 温暖橡木烫金弹窗 + 横屏双栏旗舰体验 ---- */
+body.theme-clan-3 .modal-backdrop {
+  background: rgba(12, 20, 10, 0.66);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.2s ease;
+}
+body.theme-clan-3 .modal-panel {
+  background: linear-gradient(180deg, rgba(42, 30, 20, 0.98) 0%, rgba(26, 18, 12, 0.99) 100%);
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  border-top: 2.5px solid #fde047;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.68), 0 0 24px rgba(251, 191, 36, 0.16);
+  animation: modalPopIn 0.22s cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+body.theme-clan-3 .modal-panel::before {
+  display: none;
+}
+@keyframes modalPopIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+body.theme-clan-3 .modal-header {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.45), rgba(66, 32, 6, 0.25));
+  border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+}
+body.theme-clan-3 .modal-title {
+  color: #fef3c7;
+}
+body.theme-clan-3 .modal-close-btn {
+  background: rgba(185, 28, 28, 0.85);
+  border: 1.5px solid #fca5a5;
+  color: #ffffff;
+  border-radius: 10px;
+}
+body.theme-clan-3 .modal-tab-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(251, 191, 36, 0.26);
+  color: #e7dec8;
+  border-radius: 10px;
+  transition: all 0.16s ease;
+}
+body.theme-clan-3 .modal-tab-btn.is-active {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fef08a;
+  color: #fffbeb;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.35);
+}
+body.theme-clan-3 .p-card,
+body.theme-clan-3 .campaign-card,
+body.theme-clan-3 .shop-offer-card,
+body.theme-clan-3 .section-summary-bar,
+body.theme-clan-3 .army-check-banner {
+  background: rgba(54, 39, 26, 0.86);
+  border: 1.2px solid rgba(251, 191, 36, 0.32);
+  border-radius: 12px;
+}
+body.theme-clan-3 .hero-unit-card {
+  background: rgba(48, 34, 22, 0.92);
+  border-radius: 11px;
+}
+body.theme-clan-3 .modal-footer {
+  background: rgba(28, 20, 13, 0.96);
+  border-top: 1px solid rgba(251, 191, 36, 0.28);
+}
+
+/* ---- 四大职业定位徽章 & 筛选条（肉盾蓝 / 突袭橙 / 射手红 / 法师紫） ---- */
+.role-filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.role-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(28, 20, 13, 0.86);
+  border: 1.3px solid rgba(251, 191, 36, 0.3);
+  color: #e7dec8;
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.role-filter-btn:active { transform: scale(0.95); }
+.role-filter-btn.is-active {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fef08a;
+  color: #fffbeb;
+}
+.role-filter-btn.role-tank.is-active { background: linear-gradient(180deg, #0284c7, #0369a1); border-color: #7dd3fc; }
+.role-filter-btn.role-assassin.is-active { background: linear-gradient(180deg, #ea580c, #c2410c); border-color: #fed7aa; }
+.role-filter-btn.role-marksman.is-active { background: linear-gradient(180deg, #e11d48, #be123c); border-color: #fda4af; }
+.role-filter-btn.role-mage.is-active { background: linear-gradient(180deg, #9333ea, #7e22ce); border-color: #e9d5ff; }
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.role-badge.is-compact {
+  padding: 1px 5px;
+  font-size: 9.5px;
+}
+.role-badge.role-tank { background: rgba(14, 116, 144, 0.88); border: 1px solid #7dd3fc; color: #e0f2fe; }
+.role-badge.role-assassin { background: rgba(154, 52, 18, 0.9); border: 1px solid #fdba74; color: #ffedd5; }
+.role-badge.role-marksman { background: rgba(159, 18, 57, 0.9); border: 1px solid #fda4af; color: #ffe4e6; }
+.role-badge.role-mage { background: rgba(107, 33, 168, 0.9); border: 1px solid #d8b4fe; color: #f3e8ff; }
+
+.tavern-summary-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tavern-squad-stat {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fef3c7;
+}
+.tavern-diag-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.72);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
+.hero-unit-portrait {
+  position: relative;
+}
+.hero-portrait-role {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  z-index: 2;
+}
+.shop-offer-card.is-role-dim {
+  opacity: 0.42;
+  filter: saturate(0.5);
+}
+.offer-stat-mini {
+  font-size: 10px;
+  color: #fde68a;
+  font-weight: 700;
+  margin-left: auto;
+}
+.pref-tag {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fef08a;
+  font-weight: 800;
+}
+
+/* 战场底部出兵卡职业彩标 */
+.deploy-card {
+  position: relative;
+}
+.deploy-card .card-role-tag {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+body.theme-clan-3 .battle-top {
+  background: none !important;
+  padding-top: calc(var(--sat) + 6px);
+}
+body.theme-clan-3 .battle-loot-box,
+body.theme-clan-3 .battle-timer-box,
+body.theme-clan-3 .battle-stars-panel,
+body.theme-clan-3 .arena-control-bar,
+body.theme-clan-3 .defense-status-bar {
+  background: rgba(34, 24, 15, 0.90);
+  border-color: rgba(251, 191, 36, 0.58);
+  border-radius: 13px;
+}
+body.theme-clan-3 .deploy-bar-wrap {
+  padding-top: 10px;
+}
+
+/* ---- 5 步沉浸式镂空聚光灯新手教程层 ---- */
+.tutorial-spotlight-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 82;
+  pointer-events: none;
+}
+.tutorial-hole {
+  position: fixed;
+  border-radius: 16px;
+  border: 2.5px solid #fde047;
+  box-shadow: 0 0 0 9999px rgba(8, 16, 8, 0.54), 0 0 26px rgba(253, 224, 71, 0.78);
+  pointer-events: none;
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s ease, height 0.28s ease;
+  animation: holePulse 1.5s ease-in-out infinite;
+}
+@keyframes holePulse {
+  0%, 100% { border-color: #fde047; box-shadow: 0 0 0 9999px rgba(8, 16, 8, 0.54), 0 0 18px rgba(253, 224, 71, 0.65); }
+  50% { border-color: #ffffff; box-shadow: 0 0 0 9999px rgba(8, 16, 8, 0.50), 0 0 32px rgba(253, 224, 71, 0.95); }
+}
+.tutorial-pointer {
+  position: fixed;
+  width: 34px;
+  height: 34px;
+  z-index: 84;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: ptrBounceUp 0.95s ease-in-out infinite;
+}
+.tutorial-pointer.is-pointing-down {
+  transform: rotate(180deg);
+  animation: ptrBounceDown 0.95s ease-in-out infinite;
+}
+@keyframes ptrBounceUp {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(7px); }
+}
+@keyframes ptrBounceDown {
+  0%, 100% { transform: rotate(180deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(7px); }
+}
+body.theme-clan-3 .tutorial-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sab) + 78px);
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 24px));
+  z-index: 85;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(48, 33, 20, 0.97) 0%, rgba(28, 19, 12, 0.98) 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.62);
+}
+body.theme-clan-3 .tutorial-banner.is-modal-open,
+body.theme-clan-3 .tutorial-banner.is-top-compact {
+  bottom: auto;
+  top: calc(var(--sat) + 8px);
+}
+.tutorial-guide-avatar {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.2px solid #fde047;
+  box-shadow: 0 2px 10px rgba(251, 191, 36, 0.45);
+  background: #23180f;
+}
+.tutorial-head-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+body.theme-clan-3 .tutorial-step-dot {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #451a03;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+body.theme-clan-3 .tutorial-title {
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 900;
+}
+body.theme-clan-3 .tutorial-desc {
+  color: #f5ebd6;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.tutorial-cta-row {
+  margin-top: 6px;
+}
+body.theme-clan-3 .tutorial-skip {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #d6c7a9;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ---- 横屏旗舰双栏自适应（844×390 手机横屏 / 平板 / 桌面宽屏） ---- */
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .modal-backdrop {
+    align-items: center;
+    padding: calc(var(--sat) + 10px) calc(var(--sar) + 16px) calc(var(--sab) + 10px) calc(var(--sal) + 16px);
+  }
+  body.theme-clan-3 .modal-panel {
+    width: min(94vw, 840px);
+    max-width: 840px;
+    min-height: 0;
+    max-height: min(92vh, 560px);
+    max-height: min(92dvh, 560px);
+    border-radius: 18px;
+    border-bottom: 2px solid rgba(251, 191, 36, 0.55);
+    padding-bottom: 0;
+  }
+  .tavern-dual-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 12px;
+    align-items: start;
+  }
+  body.theme-clan-3 .card-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  body.theme-clan-3 .battle-arena-bar {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6px 12px;
+  }
+  body.theme-clan-3 .arena-prep-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  body.theme-clan-3 .arena-prep-head {
+    margin-bottom: 0;
+  }
+  body.theme-clan-3 .arena-prep-btns {
+    flex-shrink: 0;
+  }
+  body.theme-clan-3 .deploy-cards {
+    justify-content: center;
+  }
+  body.theme-clan-3 .tutorial-banner {
+    bottom: calc(var(--sab) + 14px);
+    left: calc(var(--sal) + 146px);
+    transform: none;
+    width: min(440px, calc(100vw - 380px));
+  }
+  body.theme-clan-3 .tutorial-banner.is-modal-open {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(520px, 86vw);
+  }
+}
+
+/* 竖屏窄屏（如 390px）精致防挤压 */
+@media (max-width: 560px) and (orientation: portrait) {
+  body.theme-clan-3 .top-hud {
+    flex-direction: column;
+    gap: 5px;
+    padding: calc(var(--sat) + 6px) 8px 4px;
+  }
+  body.theme-clan-3 .top-left-group,
+  body.theme-clan-3 .top-right-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+  body.theme-clan-3 .res-bar {
+    min-width: 86px;
+  }
+  body.theme-clan-3 .attack-cta-btn {
+    min-width: 96px;
+    height: 52px;
+    padding: 6px 12px;
+  }
+  body.theme-clan-3 .dock-btn {
+    width: 64px;
+    height: 48px;
+  }
+  .left-quick-stack {
+    top: calc(var(--sat) + 106px);
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   3.1 商业级视觉与交互精修补丁（阳光羊皮纸暖亮弹窗 · 零破版 · 零遮挡 · 零叠字）
+   ========================================================================== */
+
+/* 1. 左下「进攻！」永不折行 + 底栏左右对称紧贴安全区 + 柔和红点 + 一键收取高对比 */
+body.theme-clan-3 .bottom-hud {
+  left: 0;
+  right: 0;
+  width: 100%;
+  padding: 0 calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
+  justify-content: space-between;
+  align-items: flex-end;
+}
+body.theme-clan-3 .attack-cta-btn {
+  width: auto !important;
+  min-width: 120px;
+  height: 56px;
+  padding: 6px 16px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+body.theme-clan-3 .attack-cta-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+}
+body.theme-clan-3 .dot-badge {
+  background: #dc2626;
+  border: 1.5px solid #fffbeb;
+  box-shadow: 0 2px 6px rgba(153, 27, 27, 0.55);
+}
+body.theme-clan-3 .collect-fab {
+  color: #451a03;
+  font-weight: 900;
+}
+body.theme-clan-3 .collect-fab svg {
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.5));
+}
+
+/* 2. 竖屏「切换横屏提示条」挪到底栏上方空白绿地，100% 永不遮挡顶部资源栏与一键收取 */
+body.theme-clan-3 .rotate-hint-bar {
+  top: auto;
+  bottom: calc(var(--sab) + 80px);
+  background: rgba(46, 31, 18, 0.94);
+  border: 1.5px solid #f59e0b;
+  padding: 5px 9px 5px 12px;
+  font-size: 11px;
+}
+
+/* 3. 全局 Toast 升级为顶栏正下方单一轻透暖羊皮金边横幅（彻底淘汰屏幕中间大黑绿块！） */
+body.theme-clan-3 .toast-container {
+  position: fixed;
+  top: calc(var(--sat) + 52px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: auto;
+  max-width: min(76vw, 460px);
+  z-index: 90;
+  pointer-events: none;
+}
+body.theme-clan-3 .toast-container.is-modal-open {
+  top: calc(var(--sat) + 12px) !important;
+}
+body.theme-clan-3 .toast-item {
+  clip-path: none !important;
+  border-radius: 999px !important;
+  background: rgba(255, 250, 236, 0.96) !important;
+  color: #3b2410 !important;
+  border: 1.8px solid #d97706 !important;
+  box-shadow: 0 6px 20px rgba(45, 28, 12, 0.34) !important;
+  padding: 6px 16px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.theme-clan-3 .toast-item.toast-success {
+  border-color: #16a34a !important;
+  background: linear-gradient(180deg, #fffdf4 0%, #f0fdf4 100%) !important;
+  color: #14532d !important;
+}
+body.theme-clan-3 .toast-item.toast-error {
+  border-color: #dc2626 !important;
+  background: linear-gradient(180deg, #fff8f6 0%, #fef2f2 100%) !important;
+  color: #7f1d1d !important;
+}
+
+/* 4. 全站弹窗换装“阳光羊皮纸 + 温暖橡木金框”（彻底告别黑漆漆赛博底板！） */
+body.theme-clan-3 .modal-panel {
+  background: linear-gradient(180deg, #f7efdc 0%, #ece0c6 100%) !important;
+  border: 2.5px solid #8c5a2b !important;
+  box-shadow: 0 18px 46px rgba(24, 16, 8, 0.56), inset 0 0 0 1.5px rgba(254, 243, 199, 0.6) !important;
+  color: #3b2410;
+}
+body.theme-clan-3 .modal-header {
+  background: linear-gradient(180deg, #6b4423 0%, #4b2e16 100%) !important;
+  border-bottom: 2px solid #d97706 !important;
+  padding: 7px 14px !important;
+}
+body.theme-clan-3 .modal-title {
+  color: #fffbeb !important;
+  font-size: 15px !important;
+  text-shadow: 0 1px 3px rgba(30, 16, 6, 0.65);
+}
+body.theme-clan-3 .modal-tabs {
+  background: #e5d5b5 !important;
+  border-bottom: 1.5px solid rgba(140, 90, 43, 0.35) !important;
+  padding: 5px 12px !important;
+  gap: 6px !important;
+}
+body.theme-clan-3 .modal-tab-btn {
+  background: #fbf5e6 !important;
+  border: 1.3px solid rgba(140, 90, 43, 0.4) !important;
+  color: #5c3a1e !important;
+  font-weight: 800 !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+body.theme-clan-3 .modal-tab-btn.is-active {
+  background: linear-gradient(180deg, #f59e0b 0%, #c2410c 100%) !important;
+  border-color: #fde68a !important;
+  color: #fffbeb !important;
+}
+body.theme-clan-3 .modal-body {
+  background: transparent !important;
+  padding: 9px 12px 14px !important;
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .modal-footer {
+  background: #e3d2b0 !important;
+  border-top: 1.5px solid rgba(140, 90, 43, 0.35) !important;
+  padding: 6px 12px !important;
+}
+
+/* 羊皮纸内部所有卡片、摘要条、预览盒统一暖奶油高对比风格 */
+body.theme-clan-3 .p-card,
+body.theme-clan-3 .campaign-card,
+body.theme-clan-3 .shop-offer-card,
+body.theme-clan-3 .hero-unit-card,
+body.theme-clan-3 .quest-card,
+body.theme-clan-3 .raid-preview-box,
+body.theme-clan-3 .section-summary-bar,
+body.theme-clan-3 .army-check-banner,
+body.theme-clan-3 .tavern-compact-head,
+body.theme-clan-3 .shop-offers-section {
+  background: #fffaf0 !important;
+  border: 1.4px solid rgba(146, 102, 52, 0.38) !important;
+  box-shadow: 0 2px 8px rgba(72, 46, 20, 0.09) !important;
+  color: #3b2410 !important;
+  clip-path: none !important;
+  border-radius: 11px !important;
+}
+body.theme-clan-3 .campaign-card.is-recommended {
+  background: linear-gradient(135deg, #fffdf5 0%, #fef3c7 100%) !important;
+  border: 1.8px solid #d97706 !important;
+}
+body.theme-clan-3 .section-summary-bar,
+body.theme-clan-3 .army-check-banner,
+body.theme-clan-3 .tavern-compact-head {
+  background: #f2e4c7 !important;
+  padding: 6px 10px !important;
+  margin-bottom: 8px !important;
+}
+body.theme-clan-3 .army-check-banner.is-empty {
+  background: #fef2f2 !important;
+  border-color: #f87171 !important;
+  color: #991b1b !important;
+}
+body.theme-clan-3 .shop-offers-section {
+  background: #f5ead2 !important;
+  padding: 7px 8px !important;
+}
+body.theme-clan-3 .raid-stat-tile,
+body.theme-clan-3 .info-box,
+body.theme-clan-3 .trait-tooltip-box,
+body.theme-clan-3 .wave-chip,
+body.theme-clan-3 .hack-node {
+  background: #f4e6ca !important;
+  border: 1.2px solid rgba(146, 102, 52, 0.34) !important;
+  color: #4a2f16 !important;
+}
+body.theme-clan-3 .hack-node.is-current {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+body.theme-clan-3 .hack-node.is-done {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #166534 !important;
+}
+body.theme-clan-3 .item-thumb {
+  background: radial-gradient(circle at 50% 45%, #fffbeb 0%, #e7d4b1 100%) !important;
+  border: 1.4px solid rgba(146, 102, 52, 0.42) !important;
+}
+body.theme-clan-3 .item-title,
+body.theme-clan-3 .campaign-name,
+body.theme-clan-3 .offer-name,
+body.theme-clan-3 .hero-unit-name,
+body.theme-clan-3 .raid-target-name,
+body.theme-clan-3 .raid-stat-val,
+body.theme-clan-3 .summary-strong-txt,
+body.theme-clan-3 .tavern-squad-stat,
+body.theme-clan-3 .tavern-section-title,
+body.theme-clan-3 .cap-label-row {
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .summary-strong-txt b,
+body.theme-clan-3 .tavern-squad-stat b {
+  color: #b45309 !important;
+}
+body.theme-clan-3 .item-desc,
+body.theme-clan-3 .campaign-sub,
+body.theme-clan-3 .raid-target-sub,
+body.theme-clan-3 .raid-stat-label,
+body.theme-clan-3 .summary-hint-txt,
+body.theme-clan-3 .tavern-sec-sub,
+body.theme-clan-3 .offer-skill,
+body.theme-clan-3 .time-tag,
+body.theme-clan-3 .item-stats-line {
+  color: #6b4e31 !important;
+}
+body.theme-clan-3 .offer-skill-name {
+  color: #b45309 !important;
+}
+body.theme-clan-3 .item-size-pill,
+body.theme-clan-3 .item-count-tag,
+body.theme-clan-3 .campaign-num,
+body.theme-clan-3 .offer-trait-tag,
+body.theme-clan-3 .cost-pill {
+  background: #efe0c0 !important;
+  border: 1px solid rgba(146, 102, 52, 0.36) !important;
+  color: #5c3a1e !important;
+}
+body.theme-clan-3 .rec-pill {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+body.theme-clan-3 .price-tag {
+  color: #92400e !important;
+  font-weight: 900;
+}
+body.theme-clan-3 .price-tag.cant-afford {
+  color: #b91c1c !important;
+}
+body.theme-clan-3 .pref-tag {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+body.theme-clan-3 .cap-track {
+  background: #d8c5a0 !important;
+  border: 1px solid rgba(120, 82, 42, 0.42) !important;
+  height: 8px !important;
+}
+body.theme-clan-3 .cap-fill {
+  background: linear-gradient(90deg, #16a34a, #4ade80) !important;
+}
+body.theme-clan-3 .cap-fill.is-spell {
+  background: linear-gradient(90deg, #9333ea, #c084fc) !important;
+}
+body.theme-clan-3 .campaign-rewards {
+  color: #4a2f16 !important;
+}
+body.theme-clan-3 .stars-mini .s-on {
+  color: #d97706 !important;
+  text-shadow: none !important;
+}
+body.theme-clan-3 .stars-mini .s-off {
+  color: #cbb896 !important;
+}
+body.theme-clan-3 .spell-section-title {
+  margin: 10px 0 6px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #6b21a8;
+}
+body.theme-clan-3 .army-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+
+/* 5. 横屏酒馆高密度防裁切（左编队完整露脸，右卡完整不腰斩，数值与按钮留足呼吸感） */
+body.theme-clan-3 .tavern-compact-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px !important;
+  margin-bottom: 7px !important;
+}
+body.theme-clan-3 .tavern-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body.theme-clan-3 .tavern-res-nums {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 900;
+}
+body.theme-clan-3 .tavern-res-gold { color: #b45309; }
+body.theme-clan-3 .tavern-res-chip { color: #0369a1; }
+body.theme-clan-3 .tavern-diag-pill {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #166534 !important;
+}
+body.theme-clan-3 .role-filter-strip {
+  margin-bottom: 0 !important;
+  gap: 5px;
+}
+body.theme-clan-3 .role-filter-btn {
+  padding: 3px 9px !important;
+  font-size: 11px !important;
+  background: #fffaf0 !important;
+  border-color: rgba(146, 102, 52, 0.38) !important;
+  color: #4a2f16 !important;
+}
+body.theme-clan-3 .role-filter-btn.is-active {
+  color: #ffffff !important;
+}
+body.theme-clan-3 .trait-badge-btn {
+  background: #f5ead2 !important;
+  border: 1.2px solid rgba(146, 102, 52, 0.35) !important;
+  color: #4a2f16 !important;
+  padding: 3px 7px !important;
+  font-size: 10.5px !important;
+}
+body.theme-clan-3 .trait-badge-btn.is-active {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+body.theme-clan-3 .tavern-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 900;
+  margin-bottom: 5px;
+}
+body.theme-clan-3 .bench-grid {
+  gap: 6px !important;
+}
+body.theme-clan-3 .hero-unit-card {
+  padding: 5px 6px !important;
+}
+body.theme-clan-3 .hero-unit-portrait {
+  height: 54px;
+  border-radius: 7px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body.theme-clan-3 .hero-squad-flag {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #16a34a;
+}
+body.theme-clan-3 .hero-bench-flag {
+  background: #efe0c0;
+  color: #6b4e31;
+}
+body.theme-clan-3 .btn-mini-deploy {
+  background: #e5d5b5;
+  color: #3b2410;
+  border: 1px solid rgba(140, 90, 43, 0.45);
+}
+body.theme-clan-3 .btn-mini-deploy.is-on {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #15803d;
+}
+body.theme-clan-3 .btn-mini-sell {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+body.theme-clan-3 .shop-offers-list {
+  gap: 6px !important;
+}
+body.theme-clan-3 .shop-offer-card {
+  padding: 6px 9px !important;
+  gap: 10px !important;
+}
+body.theme-clan-3 .offer-portrait-box {
+  width: 52px !important;
+  height: 52px !important;
+  border: 1.5px solid rgba(146, 102, 52, 0.45) !important;
+}
+body.theme-clan-3 .offer-stats-row {
+  margin-top: 2px;
+}
+body.theme-clan-3 .offer-stat-mini {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f2e4c7;
+  color: #78350f !important;
+  font-size: 10px;
+  font-weight: 800;
+}
+body.theme-clan-3 .offer-skill {
+  font-size: 10px !important;
+  margin-top: 2px !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body.theme-clan-3 .tavern-roll-free {
+  color: #4a2f16 !important;
+}
+body.theme-clan-3 .tavern-roll-free b {
+  color: #b45309 !important;
+}
+body.theme-clan-3 .btn-tavern-roll {
+  min-height: 34px !important;
+  padding: 5px 18px !important;
+}
+
+/* 6. 结算弹窗、秘境三选一弹层同步升级阳光暖羊皮纸风格 + 横屏 3 列并排 */
+body.theme-clan-3 .overlay-card,
+body.theme-clan-3 .hack-picker-panel {
+  background: linear-gradient(180deg, #f7efdc 0%, #e9dab9 100%) !important;
+  border: 2.5px solid #8c5a2b !important;
+  box-shadow: 0 18px 46px rgba(24, 16, 8, 0.65) !important;
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .result-banner-title.is-victory {
+  color: #b45309 !important;
+  text-shadow: 0 1px 0 #fffbeb !important;
+}
+body.theme-clan-3 .result-subtitle,
+body.theme-clan-3 .hack-picker-sub,
+body.theme-clan-3 .result-metric-label {
+  color: #6b4e31 !important;
+}
+body.theme-clan-3 .result-body-sheet {
+  background: #efe1c4 !important;
+  border: 1.4px solid rgba(146, 102, 52, 0.36) !important;
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .result-metric {
+  background: #fffaf0 !important;
+  border: 1.2px solid rgba(146, 102, 52, 0.32) !important;
+}
+body.theme-clan-3 .result-metric-val,
+body.theme-clan-3 .hack-picker-title,
+body.theme-clan-3 .hack-choice-name {
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .hack-choice-card {
+  clip-path: none !important;
+  border-radius: 12px !important;
+  background: #fffaf0 !important;
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .hack-choice-desc {
+  color: #5c3a1e !important;
+}
+body.theme-clan-3 .hack-choice-cta {
+  color: #b45309 !important;
+}
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .hack-picker-panel {
+    width: min(94vw, 800px) !important;
+    padding: 12px 14px !important;
+  }
+  body.theme-clan-3 .hack-choice-list {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  body.theme-clan-3 .hack-choice-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    min-height: 128px !important;
+    padding: 10px 11px !important;
+  }
+}
+
+/* 7. 攻城底部出兵卡槽零叠字 + 半透暖木轻盈底座 + 非死黑已派态 */
+body.theme-clan-3 .deploy-bar-wrap {
+  background: linear-gradient(180deg, rgba(64, 43, 24, 0.88), rgba(38, 25, 14, 0.94)) !important;
+  border-top: 2px solid rgba(251, 191, 36, 0.65) !important;
+  padding: 6px 10px calc(var(--sab) + 5px) !important;
+}
+body.theme-clan-3 .deploy-card {
+  background: linear-gradient(180deg, #fffaf0 0%, #eadbc0 100%) !important;
+  border: 2px solid #b48a54 !important;
+  border-radius: 10px !important;
+  color: #3b2410 !important;
+  padding: 16px 4px 3px !important;
+  min-height: 70px !important;
+  overflow: hidden;
+}
+body.theme-clan-3 .deploy-card.is-selected {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px #fde047, 0 4px 14px rgba(245, 158, 11, 0.45) !important;
+  transform: translateY(-4px);
+}
+body.theme-clan-3 .deploy-card.is-empty {
+  opacity: 0.56 !important;
+  filter: grayscale(0.7) !important;
+  background: #ded2bc !important;
+}
+body.theme-clan-3 .deploy-card .card-role-tag {
+  top: 2px !important;
+  left: 2px !important;
+  transform: none !important;
+}
+body.theme-clan-3 .deploy-card .card-count {
+  top: 2px !important;
+  right: 3px !important;
+  left: auto !important;
+  background: rgba(59, 36, 16, 0.88);
+  color: #fef3c7;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+body.theme-clan-3 .deploy-card .card-level {
+  top: auto !important;
+  bottom: 18px !important;
+  left: 3px !important;
+  background: rgba(59, 36, 16, 0.82);
+  color: #fde047;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+}
+body.theme-clan-3 .deploy-card .card-name {
+  color: #3b2410 !important;
+  font-weight: 900;
+  font-size: 10px;
+}
+body.theme-clan-3 .skill-banner-item {
+  clip-path: none !important;
+  border-radius: 999px !important;
+  background: rgba(56, 36, 18, 0.92) !important;
+  border: 1.5px solid #fbbf24 !important;
+  color: #fffbeb !important;
+  padding: 4px 10px 4px 5px !important;
+}
+
+/* 8. 6×4 竞技场底栏收窄 + 暖木统一色板 + 我方阵容清晰分区 */
+body.theme-clan-3 .battle-bottom {
+  padding-bottom: calc(var(--sab) + 5px);
+}
+body.theme-clan-3 .arena-control-bar {
+  background: rgba(48, 32, 18, 0.94) !important;
+  border: 1.6px solid rgba(251, 191, 36, 0.72) !important;
+  border-radius: 13px !important;
+  padding: 5px 12px !important;
+}
+body.theme-clan-3 .arena-phase-pill {
+  background: #f59e0b !important;
+  color: #451a03 !important;
+  border-color: #fef08a !important;
+}
+body.theme-clan-3 .arena-prep-hint {
+  color: #fef3c7 !important;
+}
+body.theme-clan-3 .arena-fight-status {
+  gap: 5px !important;
+}
+body.theme-clan-3 .arena-roster-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+body.theme-clan-3 .arena-roster-caption {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+body.theme-clan-3 .arena-live-roster {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+}
+body.theme-clan-3 .arena-mini-unit {
+  flex: 0 0 auto;
+  min-width: 112px;
+  padding: 3px 6px !important;
+  background: rgba(32, 21, 12, 0.85) !important;
+  border: 1px solid rgba(251, 191, 36, 0.36) !important;
+  border-radius: 8px !important;
+}
+body.theme-clan-3 .arena-mini-avatar {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+/* 9. 教程聚光灯与向导卡片全场景零遮挡避让 */
+.tutorial-pointer.is-pointing-right {
+  transform: rotate(90deg);
+  animation: ptrBounceRight 0.95s ease-in-out infinite;
+}
+@keyframes ptrBounceRight {
+  0%, 100% { transform: rotate(90deg) translateY(0); }
+  50% { transform: rotate(90deg) translateY(-6px); }
+}
+
+/* 步 1 主城收金矿：停靠右下安全区上方，绝不遮金矿也不遮底栏！ */
+body.theme-clan-3 .tutorial-banner.is-step1-dock {
+  left: auto !important;
+  right: calc(var(--sar) + 16px) !important;
+  bottom: calc(var(--sab) + 78px) !important;
+  top: auto !important;
+  transform: none !important;
+  width: min(350px, calc(100vw - 32px)) !important;
+}
+
+/* 步 2/3/4 弹窗打开态：单行轻窄提示条贴屏幕底缘 + 弹窗自动上抬让位，永不挡弹窗标题！ */
+body.has-tutorial-modal-bar .modal-backdrop {
+  padding-bottom: calc(var(--sab) + 56px) !important;
+  align-items: flex-start !important;
+}
+body.has-tutorial-modal-bar .modal-panel {
+  max-height: calc(100vh - 68px) !important;
+  max-height: calc(100dvh - 68px) !important;
+}
+body.theme-clan-3 .tutorial-banner.is-modal-open {
+  top: auto !important;
+  bottom: calc(var(--sab) + 6px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(640px, 94vw) !important;
+  padding: 5px 12px !important;
+  border-radius: 12px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-modal-open .tutorial-guide-avatar {
+  width: 34px !important;
+  height: 34px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-modal-open .tutorial-head-row {
+  margin-bottom: 0 !important;
+}
+
+/* 攻城实战与指向底栏态：极简轻窄胶囊停靠顶栏正下方，不盖左上战报与战场中央！ */
+body.theme-clan-3 .tutorial-banner.is-top-compact {
+  top: calc(var(--sat) + 52px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(460px, 88vw) !important;
+  padding: 5px 12px !important;
+  border-radius: 12px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-guide-avatar {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* 步 5 首领大礼包：居中弹出华丽暖金祝贺浮卡，绝不压底栏！ */
+body.theme-clan-3 .tutorial-banner.is-gift-center {
+  top: 50% !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(440px, 90vw) !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 0 0 9999px rgba(10, 18, 8, 0.52), 0 18px 46px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* ==========================================================================
+   3.2 像素级终极收口补丁（修复全部二审 7 处细节：酒馆按钮/编队、出兵卡零叠字、竖屏零叠压、Toast上移）
+   ========================================================================== */
+
+/* A. 修复酒馆筛选「全部职业」隐身按钮 + 横屏紧凑单行头部释放 40px 让左下编队 100% 完整露脸 */
+body.theme-clan-3 .role-filter-btn.is-active {
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%) !important;
+  border-color: #fde68a !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(146, 64, 14, 0.32);
+}
+body.theme-clan-3 .role-filter-btn.role-tank.is-active {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+  border-color: #7dd3fc !important;
+}
+body.theme-clan-3 .role-filter-btn.role-assassin.is-active {
+  background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%) !important;
+  border-color: #fed7aa !important;
+}
+body.theme-clan-3 .role-filter-btn.role-marksman.is-active {
+  background: linear-gradient(180deg, #e11d48 0%, #be123c 100%) !important;
+  border-color: #fda4af !important;
+}
+body.theme-clan-3 .role-filter-btn.role-mage.is-active {
+  background: linear-gradient(180deg, #9333ea 0%, #7e22ce 100%) !important;
+  border-color: #e9d5ff !important;
+}
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .tavern-compact-head {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    padding: 4px 8px !important;
+    margin-bottom: 5px !important;
+  }
+  body.theme-clan-3 .tavern-top-row {
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  body.theme-clan-3 .tavern-diag-pill {
+    display: none;
+  }
+  body.theme-clan-3 .traits-strip {
+    gap: 4px !important;
+    margin-bottom: 4px !important;
+  }
+  body.theme-clan-3 .trait-badge-btn {
+    padding: 2px 6px !important;
+    font-size: 10px !important;
+  }
+  body.theme-clan-3 .tavern-section-title {
+    margin-bottom: 3px !important;
+    font-size: 11px !important;
+  }
+  body.theme-clan-3 .hero-unit-card {
+    padding: 4px 5px !important;
+    gap: 2px !important;
+  }
+  body.theme-clan-3 .hero-unit-portrait {
+    height: 44px !important;
+  }
+  body.theme-clan-3 .hero-unit-name {
+    font-size: 10.5px !important;
+  }
+  body.theme-clan-3 .shop-offer-card {
+    padding: 5px 8px !important;
+  }
+  body.theme-clan-3 .offer-portrait-box {
+    width: 46px !important;
+    height: 46px !important;
+  }
+  body.theme-clan-3 .offer-skill {
+    -webkit-line-clamp: 1 !important;
+  }
+  body.theme-clan-3 .modal-footer {
+    padding: 4px 12px !important;
+  }
+  body.theme-clan-3 .btn-tavern-roll {
+    min-height: 30px !important;
+    padding: 4px 14px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* B. 修复图 05 攻城底部出兵卡槽彻底零叠字 + 居中自适应精致托盘（消除左右 320px 死棕空洞） */
+body.theme-clan-3 .deploy-bar-wrap {
+  width: fit-content !important;
+  max-width: calc(100vw - 24px) !important;
+  margin: 0 auto calc(var(--sab) + 4px) !important;
+  border-radius: 14px !important;
+  border: 1.8px solid rgba(251, 191, 36, 0.78) !important;
+  padding: 5px 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+}
+body.theme-clan-3 .deploy-cards {
+  gap: 8px !important;
+}
+body.theme-clan-3 .deploy-card {
+  flex: 0 0 86px !important;
+  width: 86px !important;
+  min-height: 74px !important;
+  padding: 19px 4px 3px !important;
+}
+body.theme-clan-3 .deploy-card .card-role-tag {
+  top: 2px !important;
+  left: 3px !important;
+  transform: none !important;
+}
+body.theme-clan-3 .deploy-card .card-role-tag .role-badge {
+  padding: 1px 4px !important;
+  font-size: 9px !important;
+  gap: 2px !important;
+}
+body.theme-clan-3 .deploy-card .card-count {
+  top: 2px !important;
+  right: 3px !important;
+  font-size: 9px !important;
+  padding: 1px 4px !important;
+}
+body.theme-clan-3 .deploy-card .card-name {
+  max-width: 78px !important;
+  font-size: 10px !important;
+}
+body.theme-clan-3 .battle-traits-bar .trait-chip-mini {
+  background: rgba(54, 36, 18, 0.9) !important;
+  border: 1.2px solid rgba(251, 191, 36, 0.58) !important;
+  color: #fef3c7 !important;
+}
+
+/* C. 修复图 11 竖屏顶部 390px 严重叠压：一键收取独立下移至第二行下方，资源条图标不压数字 */
+@media (max-width: 560px) and (orientation: portrait) {
+  body.theme-clan-3 .side-quick-stack {
+    top: calc(var(--sat) + 102px) !important;
+    right: 8px !important;
+  }
+  body.theme-clan-3 .top-right-group {
+    gap: 5px !important;
+  }
+  body.theme-clan-3 .resources-cluster {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    gap: 4px !important;
+  }
+  body.theme-clan-3 .resource-bars-row {
+    flex: 1 1 auto !important;
+    gap: 4px !important;
+  }
+  body.theme-clan-3 .res-bar {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 2px 5px 2px 2px !important;
+    gap: 3px !important;
+  }
+  body.theme-clan-3 .res-icon {
+    width: 17px !important;
+    height: 17px !important;
+    flex-shrink: 0 !important;
+  }
+  body.theme-clan-3 .res-value {
+    font-size: 9.5px !important;
+    padding-left: 2px !important;
+  }
+  body.theme-clan-3 .mini-pill {
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+  }
+}
+
+/* D. Toast 上移且更轻巧绝不压「1级大本营」牌匾 + 步1向导卡微上移 + 兵营进度条拉宽间距 */
+body.theme-clan-3 .toast-container {
+  top: calc(var(--sat) + 40px) !important;
+}
+body.theme-clan-3 .toast-item {
+  padding: 4px 14px !important;
+  font-size: 11.5px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-step1-dock {
+  bottom: calc(var(--sab) + 86px) !important;
+}
+body.theme-clan-3 .section-summary-bar {
+  gap: 14px !important;
+}
+body.theme-clan-3 .rstar {
+  font-size: 46px !important;
+  color: #cbb896 !important;
+}
+body.theme-clan-3 .rstar:nth-child(2) {
+  font-size: 52px !important;
+  margin-top: -6px !important;
+}
+body.theme-clan-3 .rstar.lit {
+  color: #f59e0b !important;
+  text-shadow: 0 2px 10px rgba(245, 158, 11, 0.55) !important;
+}
+
+/* E. 战斗开场提示条移至顶栏正下方暖金小胶囊（绝不横穿棋盘挡英雄的脸！） */
+body.theme-clan-3 .battle-tip {
+  top: calc(var(--sat) + 46px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 4px 14px !important;
+  border-radius: 999px !important;
+  background: rgba(54, 36, 18, 0.92) !important;
+  border: 1.5px solid #fbbf24 !important;
+  color: #fef3c7 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+  max-width: 82vw;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* F. 酒馆左栏编队卡片极致紧凑，确保「下阵 / 售出」底行按钮 100% 完整露脸零腰斩 */
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .tavern-col-left .hero-unit-card {
+    padding: 3px 5px !important;
+    gap: 2px !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-top {
+    font-size: 9.5px !important;
+    line-height: 1.1 !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
+    height: 36px !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-name {
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-btns button {
+    padding: 2px 4px !important;
+    font-size: 9.5px !important;
+    min-height: 20px !important;
+  }
+}

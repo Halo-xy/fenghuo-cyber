@@ -120,27 +120,21 @@ function buildShopOffers(thLevel, { discountRatio = 1, highTierBoost = false, ha
 }
 
 function createInitialShop(thLevel = 1) {
-  // 开局商店保证前两张里出现波比或金克丝方便玩家第一时间体会三合一升星爽感
+  // 开局商店保证包含 波比(肉盾) + 金克丝(射手) + 泽丽(突袭)，新玩家一眼看全三大定位并易体验合星
   const offers = buildShopOffers(thLevel);
-  const starterIds = ['poppy', 'jinx', 'vayne'];
-  offers[0] = {
-    index: 0,
-    heroId: starterIds[0],
-    costGold: getHeroGoldPrice(starterIds[0], 1),
-    originalCostGold: getHeroGoldPrice(starterIds[0], 1),
-    costChips: 0,
-    purchased: false,
-    hackedBonus: '',
-  };
-  offers[1] = {
-    index: 1,
-    heroId: starterIds[1],
-    costGold: getHeroGoldPrice(starterIds[1], 1),
-    originalCostGold: getHeroGoldPrice(starterIds[1], 1),
-    costChips: 0,
-    purchased: false,
-    hackedBonus: '',
-  };
+  const starterIds = ['poppy', 'jinx', 'zeri'];
+  for (let i = 0; i < starterIds.length; i++) {
+    const hid = starterIds[i];
+    offers[i] = {
+      index: i,
+      heroId: hid,
+      costGold: getHeroGoldPrice(hid, 1),
+      originalCostGold: getHeroGoldPrice(hid, 1),
+      costChips: 0,
+      purchased: false,
+      hackedBonus: '',
+    };
+  }
   return {
     offers,
     isHackedShop: false,
@@ -228,7 +222,7 @@ export function createInitialState() {
   const now = Date.now();
   return {
     version: 2,
-    villageName: '赛博中枢',
+    villageName: '烽火部落',
     gold: 950,
     elixir: 950,
     gems: 80,
@@ -236,6 +230,7 @@ export function createInitialState() {
     builders: 2,
     trophies: 0,
     tutorialStep: 0,
+    tutorialRewardClaimed: false,
     nextBuildingId: 30,
     nextHeroUid: 10,
     buildings: [
@@ -349,6 +344,7 @@ function normalizeState(raw) {
     builders: Math.max(1, Math.min(5, Math.floor(Number(raw.builders) || base.builders))),
     trophies: Math.max(0, Math.floor(Number(raw.trophies) || 0)),
     tutorialStep: typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep,
+    tutorialRewardClaimed: Boolean(raw.tutorialRewardClaimed),
     nextBuildingId: Math.max(30, Math.floor(Number(raw.nextBuildingId) || 30)),
     nextHeroUid: Math.max(10, Math.floor(Number(raw.nextHeroUid) || 10)),
     buildings: [],
@@ -776,13 +772,13 @@ export function getNextBuildCost(type, state) {
 
   if (th < cfg.unlockTH) {
     canBuild = false;
-    reason = `需霓虹中枢塔 ${cfg.unlockTH} 级解锁`;
+    reason = `需部落大本营 ${cfg.unlockTH} 级解锁`;
   } else if (count >= maxCount) {
     canBuild = false;
-    reason = '当前中枢等级已达建造上限';
+    reason = '当前大本营等级已达建造上限';
   } else if (needBuilder && freeBuilders <= 0) {
     canBuild = false;
-    reason = '没有空闲的工程无人机';
+    reason = '没有空闲的建筑工人';
   } else if ((state?.gold || 0) < lv1.costGold) {
     canBuild = false;
     reason = '金币不足';
@@ -942,7 +938,7 @@ export function rollHeroShop(state, useChip = false) {
     costChips = SHOP_ROLL_CHIP_COST;
   } else {
     if ((state.gold || 0) < SHOP_ROLL_GOLD_COST) {
-      return { ok: false, reason: `信用点不足（需要 ${SHOP_ROLL_GOLD_COST} 信用点）` };
+      return { ok: false, reason: `金币不足（需要 ${SHOP_ROLL_GOLD_COST} 金币）` };
     }
     state.gold -= SHOP_ROLL_GOLD_COST;
     costGold = SHOP_ROLL_GOLD_COST;
@@ -998,7 +994,7 @@ export function buyHeroOffer(state, index) {
   if (!HEROES[offer.heroId]) return { ok: false, reason: '弈子数据异常' };
 
   if (state.gold < offer.costGold) {
-    return { ok: false, reason: `信用点不足（需要 ${offer.costGold} 信用点）` };
+    return { ok: false, reason: `金币不足（需要 ${offer.costGold} 金币）` };
   }
   if (offer.costChips > 0 && (state.chips || 0) < offer.costChips) {
     return { ok: false, reason: `赛博芯片不足（需要 ${offer.costChips} 芯片）` };
@@ -1126,7 +1122,7 @@ export function toggleHeroInSquad(state, uid) {
 
   const limit = getHeroSquadLimit(state);
   if (state.heroSquad.length >= limit) {
-    return { ok: false, reason: `出战席位已满（上限 ${limit} 人，升级霓虹中枢塔可扩编）` };
+    return { ok: false, reason: `出战席位已满（上限 ${limit} 人，升级大本营可扩编）` };
   }
 
   state.heroSquad.push(uid);
@@ -1562,13 +1558,13 @@ export function startUpgrade(state, buildingId) {
   const th = getTHLevel(state);
   const maxLv = getMaxBuildingLevelForTH(building.type, th);
   if (nextLevel > maxLv) {
-    return { ok: false, reason: `请先将霓虹中枢塔升级至 ${nextLevel - 1} 级` };
+    return { ok: false, reason: `请先将部落大本营升级至 ${nextLevel - 1} 级` };
   }
 
   const nextCfg = cfg.levels[nextLevel - 1];
   const needBuilder = nextCfg.buildTimeSec > 0;
   if (needBuilder && getBusyBuilders(state) >= state.builders) {
-    return { ok: false, reason: '工程无人机正忙，请稍候或使用宝石加速' };
+    return { ok: false, reason: '建筑工人正忙，请稍候或使用宝石加速' };
   }
   if (state.gold < nextCfg.costGold) return { ok: false, reason: '金币不足' };
   if (state.elixir < nextCfg.costElixir) return { ok: false, reason: '圣水不足' };
@@ -1635,10 +1631,10 @@ export function moveBuilding(state, buildingId, x, y) {
 
 export function removeBuildingWall(state, buildingId) {
   const idx = state.buildings.findIndex((b) => b.id === buildingId);
-  if (idx < 0) return { ok: false, reason: '未找到该激光防壁' };
+  if (idx < 0) return { ok: false, reason: '未找到该石砌城墙' };
   const building = state.buildings[idx];
-  if (building.type !== 'wall') return { ok: false, reason: '仅支持拆除激光防壁' };
-  if (building.status !== 'idle') return { ok: false, reason: '施工中的防壁暂不可拆除' };
+  if (building.type !== 'wall') return { ok: false, reason: '仅支持拆除石砌城墙' };
+  if (building.status !== 'idle') return { ok: false, reason: '施工中的城墙暂不可拆除' };
 
   state.buildings.splice(idx, 1);
   const caps = getStorageCaps(state);
@@ -1721,12 +1717,12 @@ export function trainTroop(state, troopId, count = 1) {
 
   const th = getTHLevel(state);
   if (th < troop.unlockTH) {
-    return { ok: false, reason: `需霓虹中枢塔 ${troop.unlockTH} 级解锁 ${troop.name}` };
+    return { ok: false, reason: `需部落大本营 ${troop.unlockTH} 级解锁 ${troop.name}` };
   }
 
   const cap = getArmyCapacity(state);
   if (cap <= 0) {
-    return { ok: false, reason: '请先建造赛博兵营' };
+    return { ok: false, reason: '请先建造部落兵营' };
   }
 
   const targetCount = Math.max(1, Math.floor(count || 1));
@@ -1815,7 +1811,7 @@ export function quickTrainPreset(state) {
   }
 
   if (queuedCount <= 0) {
-    return { ok: false, reason: '霓虹能源不足，请先收取能源或发起掠夺' };
+    return { ok: false, reason: '圣水不足，请先收取圣水或发起掠夺' };
   }
 
   saveState(state);
@@ -1837,16 +1833,16 @@ export function cancelTrain(state, index) {
 
 export function brewSpell(state, spellId) {
   const spell = SPELLS[spellId];
-  if (!spell) return { ok: false, reason: '未知战术协议' };
+  if (!spell) return { ok: false, reason: '未知法术' };
 
   const th = getTHLevel(state);
   if (th < spell.unlockTH) {
-    return { ok: false, reason: `需霓虹中枢塔 ${spell.unlockTH} 级解锁 ${spell.name}` };
+    return { ok: false, reason: `需部落大本营 ${spell.unlockTH} 级解锁 ${spell.name}` };
   }
 
   const cap = getSpellCapacity(state);
   if (getSpellUsed(state) >= cap) {
-    return { ok: false, reason: `协议槽位已满（上限 ${cap} 份）` };
+    return { ok: false, reason: `法术槽位已满（上限 ${cap} 瓶）` };
   }
 
   if (state.elixir < spell.costElixir) {
@@ -1866,7 +1862,7 @@ export function upgradeTroop(state, troopId) {
 
   const th = getTHLevel(state);
   if (th < troop.unlockTH) {
-    return { ok: false, reason: `需霓虹中枢塔 ${troop.unlockTH} 级解锁 ${troop.name}` };
+    return { ok: false, reason: `需部落大本营 ${troop.unlockTH} 级解锁 ${troop.name}` };
   }
 
   const curLevel = state.troopLevels[troopId] || 1;
@@ -2130,4 +2126,30 @@ export function claimQuest(state, questId) {
     rewardChips: quest.rewardChips || 0,
     rewardGems: quest.rewardGems || 0,
   };
+}
+
+export function claimTutorialReward(state) {
+  if (!state) return { ok: false, reason: '存档未初始化' };
+  state.tutorialStep = 99;
+  if (state.tutorialRewardClaimed) {
+    saveState(state);
+    return { ok: true, alreadyClaimed: true, rewardGold: 0, rewardElixir: 0, rewardGems: 0 };
+  }
+  state.tutorialRewardClaimed = true;
+  const caps = getStorageCaps(state);
+  const rewardGold = 500;
+  const rewardElixir = 500;
+  const rewardGems = 30;
+  state.gold = Math.min(caps.gold, (state.gold || 0) + rewardGold);
+  state.elixir = Math.min(caps.elixir, (state.elixir || 0) + rewardElixir);
+  state.gems = (state.gems || 0) + rewardGems;
+  saveState(state);
+  return { ok: true, alreadyClaimed: false, rewardGold, rewardElixir, rewardGems };
+}
+
+export function restartTutorial(state) {
+  if (!state) return { ok: false };
+  state.tutorialStep = 0;
+  saveState(state);
+  return { ok: true };
 }

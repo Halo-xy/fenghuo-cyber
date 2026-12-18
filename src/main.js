@@ -52,6 +52,8 @@ import {
   applyArenaResult,
   applyBattleResult,
   claimQuest,
+  claimTutorialReward,
+  restartTutorial,
 } from './state.js';
 import { audio } from './audio.js';
 import { BattleEngine, getArenaPaintedHexes } from './battle.js';
@@ -216,12 +218,12 @@ function beginBuildPlacement(type) {
   const th = getTHLevel(app.state);
   const maxCount = cfg.maxCountByTH?.[th - 1] ?? 0;
   if (getBuildingCount(app.state, type) >= maxCount) {
-    showErrorThrottled('该设施已达到当前中枢塔构建上限');
+    showErrorThrottled('该建筑已达到当前大本营建造上限');
     return;
   }
   const costInfo = getNextBuildCost(type, app.state);
   if (costInfo && !costInfo.canBuild) {
-    const needMsg = costInfo.reason || '信用点/能源或空闲工程机械不足';
+    const needMsg = costInfo.reason || '金币/圣水或空闲建筑工人不足';
     showErrorThrottled(needMsg);
     return;
   }
@@ -306,7 +308,7 @@ function confirmPlacement() {
 
   const res = readResult(startBuild(app.state, p.type, p.gx, p.gy));
   if (!res.ok) {
-    showErrorThrottled(res.reason || '资源或工程机械不足');
+    showErrorThrottled(res.reason || '资源或空闲建筑工人不足');
     return;
   }
 
@@ -321,7 +323,7 @@ function confirmPlacement() {
     const maxWalls = BUILDINGS.wall?.maxCountByTH?.[th - 1] ?? 16;
     if (getBuildingCount(app.state, 'wall') >= maxWalls) {
       app.placement = null;
-      app.ui.showToast('激光防壁已达到当前上限！', 'success');
+      app.ui.showToast('石砌城墙已达到当前上限！', 'success');
     } else {
       let nextX = p.gx + 1;
       let nextY = p.gy;
@@ -346,35 +348,44 @@ function confirmPlacement() {
     const newB = res.data?.building || app.state.buildings[app.state.buildings.length - 1];
     app.placement = null;
     app.selectedBuildingId = newB ? newB.id : null;
-    app.ui.showToast(`已启动构建「${cfg?.name || '设施'}」`, 'success');
+    app.ui.showToast(`已动工建造「${cfg?.name || '建筑'}」`, 'success');
   }
 
+  advanceTutorialIfAt(1);
   syncVillageUiNow();
 }
 
 // ==================== 战斗 & 创新双模式流程 ====================
 
 function startBattleSession(engineOptions, tipText, tipDurationMs = 3800) {
-  resetCanvasPointers();
-  app.placement = null;
-  app.selectedBuildingId = null;
-  app.battle = new BattleEngine(engineOptions);
-  app.battleResultShown = false;
-  app.scene = engineOptions.mode === 'arena' ? 'arenaBattle' : 'battle';
-  app.hoverTile = null;
+  const enter = () => {
+    resetCanvasPointers();
+    app.placement = null;
+    app.selectedBuildingId = null;
+    app.battle = new BattleEngine(engineOptions);
+    app.battleResultShown = false;
+    app.scene = engineOptions.mode === 'arena' ? 'arenaBattle' : 'battle';
+    app.hoverTile = null;
 
-  const snap = app.battle.getSnapshot();
-  app.selectedBattleCard = pickNextAvailableBattleCard(snap);
+    const snap = app.battle.getSnapshot();
+    app.selectedBattleCard = pickNextAvailableBattleCard(snap);
 
-  app.ui.clearToasts();
-  app.ui.hideHackPicker();
-  app.ui.setSceneMode(app.scene);
-  if (app.scene === 'battle') {
-    app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
+    app.ui.clearToasts();
+    app.ui.hideHackPicker();
+    app.ui.setSceneMode(app.scene);
+    if (app.scene === 'battle') {
+      app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
+    }
+    app.ui.updateBattleHud(snap, app.selectedBattleCard);
+    app.ui.updateTutorial(app.state, false, false);
+    if (tipText) app.ui.showBattleTip(tipText, tipDurationMs);
+    audio.play('tap');
+  };
+  if (app.ui && typeof app.ui.playSceneTransition === 'function') {
+    app.ui.playSceneTransition(enter);
+  } else {
+    enter();
   }
-  app.ui.updateBattleHud(snap, app.selectedBattleCard);
-  if (tipText) app.ui.showBattleTip(tipText, tipDurationMs);
-  audio.play('tap');
 }
 
 function hasAnyAttackForces() {
@@ -543,26 +554,34 @@ function enterArenaPrep(forceNewOpponent = false) {
   ensureArenaFormationValid(app.state);
   const squad = getSquadHeroes(app.state);
   if (squad.length === 0) {
-    showErrorThrottled('请先在酒馆至少上阵 1 名赛博弈子！');
+    showErrorThrottled('请先在英雄酒馆至少上阵 1 名英雄！');
     app.ui.openModal('tavern');
     return;
   }
 
-  getOrCreateArenaOpponent(forceNewOpponent);
-  refreshArenaPaintedHexes();
+  const enter = () => {
+    getOrCreateArenaOpponent(forceNewOpponent);
+    refreshArenaPaintedHexes();
 
-  app.scene = 'arenaPrep';
-  app.battle = null;
-  app.battleResultShown = false;
-  app.arenaSelectedUid = null;
-  app.arenaHoverCell = null;
-  app.arenaDragUid = null;
+    app.scene = 'arenaPrep';
+    app.battle = null;
+    app.battleResultShown = false;
+    app.arenaSelectedUid = null;
+    app.arenaHoverCell = null;
+    app.arenaDragUid = null;
 
-  app.ui.clearToasts();
-  app.ui.hideBattleTip();
-  app.ui.setSceneMode('arenaPrep');
-  app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
-  audio.play('tap');
+    app.ui.clearToasts();
+    app.ui.hideBattleTip();
+    app.ui.setSceneMode('arenaPrep');
+    app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
+    app.ui.updateTutorial(app.state, false, false);
+    audio.play('tap');
+  };
+  if (app.ui && typeof app.ui.playSceneTransition === 'function') {
+    app.ui.playSceneTransition(enter);
+  } else {
+    enter();
+  }
 }
 
 function startArenaFight() {
@@ -589,8 +608,8 @@ function startArenaFight() {
       playerRating: app.state.arenaStats?.rating || 1000,
       thLevel: opp.thLevel,
     },
-    '赛博弈战开始！双方弈子攒满蓝条自动释放华丽大招！',
-    2600
+    '开战！英雄攒满蓝条自动释放大招！',
+    1100
   );
   // 下次重新匹配新对手
   app.arenaOpponent = null;
@@ -602,7 +621,7 @@ function handleBattleFinished(result) {
 
   if (result.mode === 'hack') {
     const hackAdvance = advanceHackRun(app.state, result);
-    if (result.victory) advanceTutorialIfAt(2);
+    if (result.victory) advanceTutorialIfAt(3);
     app.ui.showBattleResult(result, { hackAdvance });
     return;
   }
@@ -611,7 +630,7 @@ function handleBattleFinished(result) {
     const applied = applyArenaResult(app.state, result);
     if (result.victory) {
       audio.play('arenaWin');
-      advanceTutorialIfAt(2);
+      advanceTutorialIfAt(3);
     }
     app.ui.showBattleResult(result, { applied });
     return;
@@ -622,7 +641,7 @@ function handleBattleFinished(result) {
   const promotedLeague = applied?.promotedLeague || null;
 
   if (result.mode === 'attack' && result.victory) {
-    advanceTutorialIfAt(2);
+    advanceTutorialIfAt(3);
   }
 
   let nextCampaignId = null;
@@ -637,18 +656,25 @@ function handleBattleFinished(result) {
 }
 
 function returnToVillage() {
-  resetCanvasPointers();
-  app.battle = null;
-  app.battleResultShown = false;
-  app.selectedBattleCard = null;
-  app.hoverTile = null;
-  app.arenaSelectedUid = null;
-  app.arenaHoverCell = null;
-  app.arenaDragUid = null;
-  app.scene = 'village';
-  app.ui.setSceneMode('village');
-  app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
-  syncVillageUiNow();
+  const goHome = () => {
+    resetCanvasPointers();
+    app.battle = null;
+    app.battleResultShown = false;
+    app.selectedBattleCard = null;
+    app.hoverTile = null;
+    app.arenaSelectedUid = null;
+    app.arenaHoverCell = null;
+    app.arenaDragUid = null;
+    app.scene = 'village';
+    app.ui.setSceneMode('village');
+    app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
+    syncVillageUiNow();
+  };
+  if (app.ui && typeof app.ui.playSceneTransition === 'function') {
+    app.ui.playSceneTransition(goHome);
+  } else {
+    goHome();
+  }
 }
 
 // ==================== 战斗部署（英雄单点 + 兵种长按 0.16s 连发） ====================
@@ -1082,6 +1108,21 @@ function setupCanvasInput(canvas) {
 
 const actions = {
   getState: () => app.state,
+  getCurrentScene: () => app.scene,
+  getTutorialTargetRect: (kind) => {
+    if (!app.renderer || !app.state) return null;
+    if (kind === 'goldmine') {
+      const bubbleRect = app.renderer.getCollectBubbleScreenRect?.('goldmine');
+      if (bubbleRect) return bubbleRect;
+      const gm = (app.state.buildings || []).find((b) => b.type === 'goldmine') || app.state.buildings?.[0];
+      return gm ? app.renderer.getBuildingScreenRect(gm) : null;
+    }
+    if (kind === 'townhall') {
+      const th = (app.state.buildings || []).find((b) => b.type === 'townhall');
+      return th ? app.renderer.getBuildingScreenRect(th) : null;
+    }
+    return null;
+  },
   isAudioEnabled: () => audio.enabled,
   onUiTap: () => {
     audio.unlock();
@@ -1112,6 +1153,29 @@ const actions = {
     app.state.tutorialStep = 99;
     saveState(app.state);
     audio.play('tap');
+    syncVillageUiNow();
+  },
+
+  onClaimTutorialReward: () => {
+    const res = readResult(claimTutorialReward(app.state));
+    if (!res.ok) return;
+    audio.play('victory');
+    const th = (app.state.buildings || []).find((b) => b.type === 'townhall');
+    if (th) {
+      app.renderer.spawnVillageEffect('upgrade', th.x + 1.5, th.y + 1.5, '');
+    }
+    app.ui.showToast(
+      res.data?.alreadyClaimed ? '欢迎回到烽火部落，自由征战吧！' : '首领大礼包已入库：金币+500、圣水+500、宝石+30！',
+      'success'
+    );
+    syncVillageUiNow();
+  },
+
+  onRestartTutorial: () => {
+    restartTutorial(app.state);
+    app.ui.closeModal(true);
+    audio.play('tap');
+    app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
     syncVillageUiNow();
   },
 
@@ -1147,8 +1211,12 @@ const actions = {
       const hCfg = HEROES[res.data?.hero?.heroId];
       app.ui.showToast(`已招募「${hCfg ? hCfg.name : '赛博弈子'}」`, 'success');
     }
-    advanceTutorialIfAt(1);
-    app.ui.renderActiveModal(true);
+    advanceTutorialIfAt(2);
+    if (app.state.tutorialStep === 3) {
+      app.ui.closeModal(true);
+    } else {
+      app.ui.renderActiveModal(true);
+    }
     syncVillageUiNow();
   },
 
@@ -1170,7 +1238,7 @@ const actions = {
       return;
     }
     audio.play('collect');
-    app.ui.showToast(`已出售，返还 ${res.data?.refundGold || 0} 信用点`, 'info');
+    app.ui.showToast(`已出售，返还 ${res.data?.refundGold || 0} 金币`, 'info');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1185,7 +1253,7 @@ const actions = {
     const b = app.state.buildings.find((x) => x.id === buildingId);
     const res = readResult(removeBuildingWall(app.state, buildingId));
     if (!res.ok) {
-      showErrorThrottled(res.reason || '无法拆除该激光防壁');
+      showErrorThrottled(res.reason || '无法拆除该石砌城墙');
       return;
     }
     saveState(app.state);
@@ -1194,7 +1262,7 @@ const actions = {
       app.renderer.spawnVillageEffect('collectGold', b.x + 0.5, b.y + 0.5, `+${res.data?.refundGold || 0}`);
     }
     app.selectedBuildingId = null;
-    app.ui.showToast(`已拆除激光防壁，返还 ${res.data?.refundGold || 0} 信用点`, 'info');
+    app.ui.showToast(`已拆除石砌城墙，返还 ${res.data?.refundGold || 0} 金币`, 'info');
     syncVillageUiNow();
   },
 
@@ -1202,7 +1270,7 @@ const actions = {
     const b = app.state.buildings.find((x) => x.id === buildingId);
     const res = readResult(startUpgrade(app.state, buildingId));
     if (!res.ok) {
-      showErrorThrottled(res.reason || '资源不足或工程机械正忙');
+      showErrorThrottled(res.reason || '资源不足或建筑工人正忙');
       return;
     }
     saveState(app.state);
@@ -1278,8 +1346,8 @@ const actions = {
       }
     }
     const parts = [];
-    if (g > 0) parts.push(`信用点 +${formatNum(g)}`);
-    if (e > 0) parts.push(`能源 +${formatNum(e)}`);
+    if (g > 0) parts.push(`金币 +${formatNum(g)}`);
+    if (e > 0) parts.push(`圣水 +${formatNum(e)}`);
     app.ui.showToast(`已收取 ${parts.join('，')}`, 'success');
     advanceTutorialIfAt(0);
     syncVillageUiNow();
@@ -1306,7 +1374,7 @@ const actions = {
     }
     saveState(app.state);
     audio.play('tap');
-    app.ui.showToast(`已取消整备，退回 ${formatNum(res.data?.refundElixir || 0)} 霓虹能源`, 'info');
+    app.ui.showToast(`已取消训练，退回 ${formatNum(res.data?.refundElixir || 0)} 圣水`, 'info');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1320,7 +1388,7 @@ const actions = {
     saveState(app.state);
     audio.play('build');
     const added = res.data?.queuedCount ?? 0;
-    app.ui.showToast(added > 0 ? `已整备 ${added} 名战术部队加入队列！` : '已补满均衡作战编队！', 'success');
+    app.ui.showToast(added > 0 ? `已加入 ${added} 名部落士兵开始训练！` : '已补满均衡作战编队！', 'success');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1333,7 +1401,7 @@ const actions = {
     }
     saveState(app.state);
     audio.play('spell');
-    app.ui.showToast(`已编译「${SPELLS[spellId]?.name || '战术协议'}」`, 'success');
+    app.ui.showToast(`已配制「${SPELLS[spellId]?.name || '部落法术'}」`, 'success');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1357,7 +1425,7 @@ const actions = {
   getRaidRerollCost: () => RAID_REROLL_COST,
   onRerollRaid: () => {
     if ((app.state.gold || 0) < RAID_REROLL_COST) {
-      showErrorThrottled(`更换侦察目标需要 ${RAID_REROLL_COST} 信用点`);
+      showErrorThrottled(`更换目标需要 ${RAID_REROLL_COST} 金币`);
       return;
     }
     app.state.gold -= RAID_REROLL_COST;
@@ -1480,7 +1548,7 @@ const actions = {
     app.arenaOpponent = null;
     audio.play('tap');
     app.ui.closeModal(true);
-    app.ui.showToast('都市档案已重置，欢迎重新起航！', 'success');
+    app.ui.showToast('部落存档已重置，欢迎重新起航！', 'success');
     app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
     syncVillageUiNow();
   },
@@ -1565,11 +1633,11 @@ function mainLoop(perfNow) {
               const cfg = BUILDINGS[b.type];
               const sz = cfg?.size || 2;
               const isUpgrade = Boolean(typeof cb === 'object' && cb.wasUpgrade);
-              const effectLabel = isUpgrade ? `升至${b.level}级！` : '构建完工！';
               const toastText = isUpgrade
-                ? `${cfg?.name || '设施'} 升至 ${b.level}级 完工！`
-                : `${cfg?.name || '设施'} 构建完工！`;
-              app.renderer.spawnVillageEffect('buildDone', b.x + sz * 0.5, b.y + sz * 0.5, effectLabel);
+                ? `${cfg?.name || '建筑'} 升至 ${b.level}级！`
+                : `${cfg?.name || '建筑'} 建造完工！`;
+              // 画布仅播烟花光效，文字交由顶部单一 Toast，避免文字叠压
+              app.renderer.spawnVillageEffect('buildDone', b.x + sz * 0.5, b.y + sz * 0.5, '');
               app.ui.showToast(toastText, 'success');
             }
           }
@@ -1680,12 +1748,19 @@ function boot() {
   app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
 
   let resizeTimer = null;
-  window.addEventListener('resize', () => {
+  const handleViewportChange = () => {
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       app.renderer.resize();
-    }, 60);
-  });
+      if (app.scene === 'village' || app.scene === 'battle') {
+        app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, app.scene === 'battle');
+      }
+      app.ui.syncRotateHint();
+      syncVillageUiNow();
+    }, 80);
+  };
+  window.addEventListener('resize', handleViewportChange);
+  window.addEventListener('orientationchange', handleViewportChange);
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

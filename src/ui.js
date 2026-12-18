@@ -9,6 +9,8 @@ import {
   SPELLS,
   HEROES,
   TRAITS,
+  ROLES,
+  ROLE_ORDER,
   LEAGUES,
   QUESTS,
   CAMPAIGN_LEVELS,
@@ -41,6 +43,9 @@ import {
 import {
   COST_META,
   getHeroPortraitSvg,
+  getGuidePortraitSvg,
+  getRoleIconSvg,
+  getRoleBadgeHtml,
   getTraitIconSvg,
   getTroopIconSvg,
   getSpellIconSvg,
@@ -135,20 +140,24 @@ function getTroopLevelConfig(troopId, level) {
 
 const TUTORIAL_STEPS = [
   {
-    title: '第1步 · 收取都市资源',
-    desc: '点设施上方晶体，或点「一键收取」领资源',
+    title: '欢迎首领！收取第一桶金币',
+    desc: '点击发光的金矿气泡（或右侧一键收取），把金币收入金库！',
   },
   {
-    title: '第2步 · 招募赛博弈子',
-    desc: '点底部「酒馆」刷牌招募赛博英雄，三张同星自动升星！',
+    title: '筑牢防线！建造加农炮',
+    desc: '点右下「建造」→「防御」选中加农炮，落在草坪确认动工！',
   },
   {
-    title: '第3步 · 出征赛博之城',
-    desc: '点左下角「出征！」，畅玩战役、黑客协议与6×4竞技场',
+    title: '英雄职业！肉盾·突袭·射手',
+    desc: '点「英雄酒馆」按四大职业筛选，招募 1 位金铲铲英雄入队！',
   },
   {
-    title: '第4步 · 升级中枢防线',
-    desc: '点选中枢塔或电磁炮升级，扩编出战英雄并解锁高阶弈子',
+    title: '首战出击！前排扛伤后排输出',
+    desc: '点左下「进攻！」挑战第 1 关，先放肉盾扛炮再放射手拆城！',
+  },
+  {
+    title: '首战大捷！领取首领大礼包',
+    desc: '你已掌握部落建设、职业搭配与攻城精髓，收下豪礼自由争霸！',
   },
 ];
 
@@ -159,6 +168,9 @@ export class UIController {
     this.actions = actions;
     this.activeModal = null; // { kind, tab }
     this.selectedTraitDetailId = null;
+    this.tavernRoleFilter = 'all';
+    this._rotateHintDismissed = false;
+    this._sceneTransitionTimer = null;
     this.lastBattleCardSig = '';
     this.lastBattleStars = -1;
     this.lastBattleTraitSig = '';
@@ -169,10 +181,15 @@ export class UIController {
     this._cacheDom();
     this._injectStaticIcons();
     this._bindStaticEvents();
+    this.syncRotateHint();
   }
 
   _cacheDom() {
     this.el = {
+      sceneTransition: document.getElementById('scene-transition'),
+      rotateHintBar: document.getElementById('rotate-hint-bar'),
+      btnTryLandscape: document.getElementById('btn-try-landscape'),
+      btnCloseRotateHint: document.getElementById('btn-close-rotate-hint'),
       toastContainer: document.getElementById('toast-container'),
       starupBanner: document.getElementById('starup-banner'),
       placementBar: document.getElementById('placement-bar'),
@@ -200,10 +217,15 @@ export class UIController {
       collectFabAmount: document.getElementById('collect-fab-amount'),
       btnRecenter: document.getElementById('btn-recenter'),
 
+      tutorialSpotlightLayer: document.getElementById('tutorial-spotlight-layer'),
+      tutorialHole: document.getElementById('tutorial-hole'),
+      tutorialPointer: document.getElementById('tutorial-pointer'),
+      tutorialGuideAvatar: document.getElementById('tutorial-guide-avatar'),
       tutorialBanner: document.getElementById('tutorial-banner'),
       tutorialStepNum: document.getElementById('tutorial-step-num'),
       tutorialTitle: document.getElementById('tutorial-title'),
       tutorialDesc: document.getElementById('tutorial-desc'),
+      tutorialCtaRow: document.getElementById('tutorial-cta-row'),
       btnTutorialSkip: document.getElementById('btn-tutorial-skip'),
 
       buildingCard: document.getElementById('building-card'),
@@ -300,6 +322,9 @@ export class UIController {
     });
     this.el.btnSettings.innerHTML = getIconSvg('settings', 19);
     this.el.btnRecenter.innerHTML = getIconSvg('recenter', 19);
+    if (this.el.tutorialGuideAvatar) {
+      this.el.tutorialGuideAvatar.innerHTML = getGuidePortraitSvg(58);
+    }
     this.updateAudioButton(true);
   }
 
@@ -313,6 +338,28 @@ export class UIController {
     on(this.el.btnRecenter, 'click', () => this.actions.onRecenter());
 
     on(this.el.btnTutorialSkip, 'click', () => this.actions.onSkipTutorial());
+    on(this.el.tutorialCtaRow, 'click', (e) => {
+      if (e.target.closest('[data-tut-claim]')) {
+        this.actions.onClaimTutorialReward?.();
+      }
+    });
+    on(this.el.btnCloseRotateHint, 'click', () => {
+      this._rotateHintDismissed = true;
+      this.el.rotateHintBar?.classList.add('hidden');
+    });
+    on(this.el.btnTryLandscape, 'click', async () => {
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+        this.showToast('已切换横屏全屏模式！', 'success');
+      } catch {
+        this.showToast('请旋转手机至横屏以获得最佳宽屏体验', 'info');
+      }
+    });
     on(this.el.btnBcardClose, 'click', () => this.actions.onClearSelection());
 
     on(this.el.btnPlaceCancel, 'click', () => this.actions.onCancelPlacement());
@@ -320,7 +367,10 @@ export class UIController {
 
     on(this.el.btnAttack, 'click', () => this.openModal('attack', 'campaign'));
     on(this.el.btnTavern, 'click', () => this.openModal('tavern'));
-    on(this.el.btnShop, 'click', () => this.openModal('shop', 'resource'));
+    on(this.el.btnShop, 'click', () => {
+      const st = this.actions.getState();
+      this.openModal('shop', st?.tutorialStep === 1 ? 'defense' : 'resource');
+    });
     on(this.el.btnArmy, 'click', () => this.openModal('army', 'train'));
     on(this.el.btnQuests, 'click', () => this.openModal('quests'));
 
@@ -419,14 +469,12 @@ export class UIController {
     if (!this.el.overlayBackdrop.classList.contains('hidden')) return;
     if (!this.el.hackPickerBackdrop.classList.contains('hidden')) return;
     this._syncToastPosition();
+    // 同一时刻仅保留最新 1 条轻盈横幅，杜绝双层黑框叠字
+    this.el.toastContainer.innerHTML = '';
     const item = document.createElement('div');
     item.className = `toast-item ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`;
     item.textContent = message;
     this.el.toastContainer.appendChild(item);
-
-    while (this.el.toastContainer.children.length > 2) {
-      this.el.toastContainer.firstChild.remove();
-    }
 
     setTimeout(() => {
       item.classList.add('toast-leave');
@@ -503,7 +551,7 @@ export class UIController {
 
     this.el.hudTrophies.textContent = String(state.trophies || 0);
     this.el.hudLeagueName.textContent = league.name.replace('联赛', '');
-    this.el.hudThBadge.textContent = `${thLevel}级中枢`;
+    this.el.hudThBadge.textContent = `${thLevel}级大本营`;
     const shieldKey = `${league.name}_${league.badgeColor}`;
     if (this._lastShieldKey !== shieldKey) {
       this._lastShieldKey = shieldKey;
@@ -526,12 +574,11 @@ export class UIController {
     this.el.badgeSquad.textContent = `${squadCount}/${squadLimit}`;
     this.el.badgeArmy.textContent = `${armyUsed}/${armyCap}`;
 
-    // 酒馆红点：免费刷新或可合成升星或可扩编
+    // 酒馆红点：仅在可三合一升星或出战未满且有可用英雄/免费刷新时提示，满编不再误导
     const shopInfo = getShopRollCost(state);
     const hasTavernDot =
-      shopInfo.freeRerolls > 0 ||
       canAnyShopOfferMerge(state) ||
-      (squadCount < squadLimit && (state.heroBench || []).length > squadCount);
+      (squadCount < squadLimit && ((state.heroBench || []).length > squadCount || shopInfo.freeRerolls > 0));
     this.el.dotTavern.classList.toggle('hidden', !hasTavernDot);
 
     // 一键收菜
@@ -592,16 +639,16 @@ export class UIController {
       const cur = getBuildingCount(state, 'wall');
       const max = BUILDINGS.wall?.maxCountByTH?.[th - 1] ?? 16;
       const cost = getNextBuildCost('wall', state);
-      this.el.placementTitle.textContent = `连续铺设激光防壁 (${cur}/${max})`;
-      this.el.placementSub.textContent = `每段 ${cost.costGold || 0} 信用点·秒建！点甲板连续铺设`;
+      this.el.placementTitle.textContent = `连续铺设石砌城墙 (${cur}/${max})`;
+      this.el.placementSub.textContent = `每段 ${cost.costGold || 0} 金币 · 秒建！点草坪连续铺设`;
       this.el.btnPlaceCancel.textContent = '完成铺设';
       this.el.btnPlaceConfirm.textContent = '✓ 放此处';
     } else {
       const cfg = BUILDINGS[viewCtx.placingType];
-      this.el.placementTitle.textContent = `部署：${cfg ? cfg.name : '设施'} (${cfg?.size || 2}×${cfg?.size || 2})`;
-      this.el.placementSub.textContent = valid ? '点击甲板调整位置，确认后启动构建' : '当前位置被占用，请点选空闲区';
+      this.el.placementTitle.textContent = `建造：${cfg ? cfg.name : '建筑'} (${cfg?.size || 2}×${cfg?.size || 2})`;
+      this.el.placementSub.textContent = valid ? '点草坪调整位置，确认后工人立即动工' : '当前位置被占用，请点选空闲草坪';
       this.el.btnPlaceCancel.textContent = '✕ 取消';
-      this.el.btnPlaceConfirm.textContent = '✓ 构建';
+      this.el.btnPlaceConfirm.textContent = '✓ 确认建造';
     }
   }
 
@@ -672,11 +719,11 @@ export class UIController {
     }
 
     if (b.type === 'townhall') {
-      buttons.push(`<button class="game-btn btn-purple" data-baction="openTavern" data-bid="${b.id}" type="button">弈子酒馆</button>`);
+      buttons.push(`<button class="game-btn btn-amber" data-baction="openTavern" data-bid="${b.id}" type="button">英雄酒馆</button>`);
     } else if (b.type === 'barracks') {
-      buttons.push(`<button class="game-btn btn-blue" data-baction="openArmy" data-bid="${b.id}" type="button">训练部队</button>`);
+      buttons.push(`<button class="game-btn btn-green" data-baction="openArmy" data-bid="${b.id}" type="button">训练士兵</button>`);
     } else if (b.type === 'lab') {
-      buttons.push(`<button class="game-btn btn-purple" data-baction="openLab" data-bid="${b.id}" type="button">义体强化</button>`);
+      buttons.push(`<button class="game-btn btn-amber" data-baction="openLab" data-bid="${b.id}" type="button">科技升级</button>`);
     }
 
     if (busy) {
@@ -737,18 +784,196 @@ export class UIController {
     return parts.join(' · ');
   }
 
-  updateTutorial(state, hasBottomOverlay, isPlacementMode = false) {
-    const step = state.tutorialStep;
-    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length || this.activeModal || isPlacementMode) {
-      this.el.tutorialBanner.classList.add('hidden');
+  playSceneTransition(onMidpoint) {
+    const el = this.el.sceneTransition;
+    if (!el) {
+      if (onMidpoint) onMidpoint();
       return;
     }
-    const info = TUTORIAL_STEPS[step];
+    if (this._sceneTransitionTimer) {
+      clearTimeout(this._sceneTransitionTimer);
+      this._sceneTransitionTimer = null;
+    }
+    el.classList.add('is-active');
+    this._sceneTransitionTimer = setTimeout(() => {
+      if (onMidpoint) onMidpoint();
+      requestAnimationFrame(() => {
+        el.classList.remove('is-active');
+      });
+      this._sceneTransitionTimer = null;
+    }, 150);
+  }
+
+  syncRotateHint() {
+    if (!this.el.rotateHintBar) return;
+    const isPortrait = window.innerHeight > window.innerWidth * 1.12;
+    this.el.rotateHintBar.classList.toggle('hidden', this._rotateHintDismissed || !isPortrait);
+  }
+
+  _positionSpotlightRect(rect, preferAbove = false, preferLeft = false) {
+    const hole = this.el.tutorialHole;
+    const ptr = this.el.tutorialPointer;
+    if (!hole || !ptr) return;
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      hole.classList.add('hidden');
+      ptr.classList.add('hidden');
+      return;
+    }
+    const pad = 6;
+    const left = Math.max(4, rect.left - pad);
+    const top = Math.max(4, rect.top - pad);
+    const w = Math.min(window.innerWidth - 8, rect.width + pad * 2);
+    const h = Math.min(window.innerHeight - 8, rect.height + pad * 2);
+    hole.classList.remove('hidden');
+    hole.style.left = `${Math.round(left)}px`;
+    hole.style.top = `${Math.round(top)}px`;
+    hole.style.width = `${Math.round(w)}px`;
+    hole.style.height = `${Math.round(h)}px`;
+
+    ptr.classList.remove('hidden', 'is-pointing-down', 'is-pointing-right');
+    if (preferLeft && left > 48) {
+      ptr.classList.add('is-pointing-right');
+      ptr.style.left = `${Math.round(left - 38)}px`;
+      ptr.style.top = `${Math.round(top + h * 0.5 - 17)}px`;
+      return;
+    }
+    const pointUp = !preferAbove && top + h + 46 < window.innerHeight;
+    ptr.classList.toggle('is-pointing-down', !pointUp);
+    ptr.style.left = `${Math.round(left + w * 0.5 - 17)}px`;
+    ptr.style.top = `${Math.round(pointUp ? top + h + 6 : Math.max(6, top - 40))}px`;
+  }
+
+  updateTutorial(state, hasBottomOverlay = false, isPlacementMode = false, battleSnapshot = null) {
+    const layer = this.el.tutorialSpotlightLayer;
+    if (!layer || !state) return;
+    const step = state.tutorialStep;
+    const scene = this.actions.getCurrentScene ? this.actions.getCurrentScene() : 'village';
+    const overlayOpen = !this.el.overlayBackdrop.classList.contains('hidden') || !this.el.hackPickerBackdrop.classList.contains('hidden');
+
+    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length || overlayOpen) {
+      layer.classList.add('hidden');
+      this.el.tutorialBanner.classList.add('hidden');
+      this.el.tutorialHole?.classList.add('hidden');
+      this.el.tutorialPointer?.classList.add('hidden');
+      document.body.classList.remove('has-tutorial-modal-bar');
+      return;
+    }
+
+    // 攻城实战一旦英雄已下场或开始摧毁建筑，立刻自动收起教程浮层，绝不遮挡战场！
+    if (scene === 'battle' && step === 3) {
+      if (battleSnapshot) {
+        this._battleTutDeployed =
+          (battleSnapshot.usedHeroes && battleSnapshot.usedHeroes.length > 0) ||
+          (battleSnapshot.destructionPct || 0) > 2;
+      }
+      if (this._battleTutDeployed) {
+        layer.classList.add('hidden');
+        this.el.tutorialBanner.classList.add('hidden');
+        this.el.tutorialHole?.classList.add('hidden');
+        this.el.tutorialPointer?.classList.add('hidden');
+        document.body.classList.remove('has-tutorial-modal-bar');
+        return;
+      }
+    } else if (scene !== 'battle') {
+      this._battleTutDeployed = false;
+    }
+
+    layer.classList.remove('hidden');
     this.el.tutorialBanner.classList.remove('hidden');
-    this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay));
+    const info = TUTORIAL_STEPS[step];
     this.el.tutorialStepNum.textContent = `${step + 1}/${TUTORIAL_STEPS.length}`;
     this.el.tutorialTitle.textContent = info.title;
-    this.el.tutorialDesc.textContent = info.desc;
+
+    let dynamicDesc = info.desc;
+    let targetRect = null;
+    let preferAbove = false;
+    let preferLeft = false;
+    let showClaimBtn = false;
+
+    this.el.tutorialBanner.classList.remove('is-top-compact', 'is-modal-open', 'is-step1-dock', 'is-gift-center');
+
+    if (scene === 'battle' && step === 3) {
+      dynamicDesc = '先点下方蓝色【肉盾】放在草地扛炮，再放射手与兵种拆城！';
+      const firstCard = document.querySelector('#battle-deploy-cards .deploy-card:not(.is-empty)');
+      if (firstCard) {
+        targetRect = firstCard.getBoundingClientRect();
+        preferAbove = true;
+      }
+      this.el.tutorialBanner.classList.add('is-top-compact');
+    } else {
+      if (step === 0) {
+        if (!this.activeModal && !isPlacementMode) {
+          targetRect = this.actions.getTutorialTargetRect?.('goldmine') || null;
+          if (!targetRect && !this.el.btnCollectAll.classList.contains('hidden')) {
+            targetRect = this.el.btnCollectAll.getBoundingClientRect();
+          }
+          this.el.tutorialBanner.classList.add('is-step1-dock');
+        }
+      } else if (step === 1) {
+        if (isPlacementMode) {
+          dynamicDesc = '落位完成！点上方绿色「确认建造」让工人开工！';
+          targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
+          this.el.tutorialBanner.classList.add('is-step1-dock');
+        } else if (this.activeModal?.kind === 'shop') {
+          if (this.activeModal.tab !== 'defense') {
+            dynamicDesc = '先点「防御」标签，找到部落加农炮！';
+            targetRect = document.querySelector('#modal-tabs [data-tab="defense"]')?.getBoundingClientRect() || null;
+          } else {
+            dynamicDesc = '点加农炮右侧的「建造」按钮，放进绿野草坪！';
+            const btn = document.querySelector('#modal-body [data-action="startBuild"][data-type="cannon"]') ||
+              document.querySelector('#modal-body [data-action="startBuild"]:not(.is-disabled)');
+            targetRect = btn?.getBoundingClientRect() || null;
+            preferLeft = true;
+          }
+        } else if (!this.activeModal) {
+          targetRect = this.el.btnShop?.getBoundingClientRect() || null;
+          preferAbove = true;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
+      } else if (step === 2) {
+        if (this.activeModal?.kind === 'tavern') {
+          dynamicDesc = '顶部可按肉盾/突袭/射手/法师筛选，点右侧按钮招募 1 位英雄！';
+          const buyBtn = document.querySelector('#modal-body [data-action="buyHero"]:not(.is-disabled)');
+          targetRect = buyBtn?.getBoundingClientRect() || null;
+          preferLeft = true;
+        } else if (!this.activeModal) {
+          targetRect = this.el.btnTavern?.getBoundingClientRect() || null;
+          preferAbove = true;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
+      } else if (step === 3) {
+        if (this.activeModal?.kind === 'attack') {
+          dynamicDesc = '点第 1 关右侧的红色「开战」按钮，打响首场部落攻城！';
+          targetRect = document.querySelector('#modal-body [data-action="startCampaign"][data-level="1"]')?.getBoundingClientRect() || null;
+          preferLeft = true;
+        } else if (!this.activeModal) {
+          targetRect = this.el.btnAttack?.getBoundingClientRect() || null;
+          preferAbove = true;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
+      } else if (step === 4) {
+        showClaimBtn = true;
+        this.el.tutorialBanner.classList.add('is-gift-center');
+      }
+    }
+
+    this.el.tutorialDesc.textContent = dynamicDesc;
+    this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay && !this.activeModal));
+    const isModalTut = Boolean(this.activeModal);
+    this.el.tutorialBanner.classList.toggle('is-modal-open', isModalTut);
+    document.body.classList.toggle('has-tutorial-modal-bar', isModalTut);
+
+    if (this.el.tutorialCtaRow) {
+      if (showClaimBtn) {
+        this.el.tutorialCtaRow.classList.remove('hidden');
+        this.el.tutorialCtaRow.innerHTML = `<button type="button" class="game-btn btn-amber btn-sm" data-tut-claim="1">领取首领大礼包（金币+500 · 圣水+500 · 宝石+30）</button>`;
+      } else {
+        this.el.tutorialCtaRow.classList.add('hidden');
+        this.el.tutorialCtaRow.innerHTML = '';
+      }
+    }
+
+    this._positionSpotlightRect(targetRect, preferAbove, preferLeft);
   }
 
   // ==================== 实时战斗 & 竞技场 HUD ====================
@@ -785,9 +1010,9 @@ export class UIController {
 
     const selHero = selectedHeroUid ? mySquad.find((h) => h.uid === selectedHeroUid) : null;
     if (selHero && HEROES[selHero.heroId]) {
-      this.el.arenaPrepHint.textContent = `已选中「${HEROES[selHero.heroId].name}」，点蓝格或荧光签名格移动换位`;
+      this.el.arenaPrepHint.textContent = `已选中「${HEROES[selHero.heroId].name}」，点蓝格或金色强攻格换位`;
     } else {
-      this.el.arenaPrepHint.textContent = '点击或拖动下方弈子换位，抢占绿色荧光签名格获攻防加成！';
+      this.el.arenaPrepHint.textContent = '点选或拖动下方英雄换位，抢占金色强攻增益格拿攻防加成！';
     }
 
     const activeEnemyT = enemyTraits.filter((t) => t.active);
@@ -878,6 +1103,12 @@ export class UIController {
     // 羁绊栏 + 黑客协议徽章与英雄大招播报横幅
     this._renderBattleTraitsBar(snapshot.activeTraits || [], snapshot.activeHacks || []);
     this._syncSkillBanners(snapshot.skillBanners || []);
+    if (!isArena && !isDefense) {
+      const curState = this.actions.getState?.();
+      if (curState && curState.tutorialStep === 3) {
+        this.updateTutorial(curState, false, false, snapshot);
+      }
+    }
 
     // 底部区域三态切换
     this.el.battleDeployWrap.classList.toggle('hidden', isDefense || isArena);
@@ -1030,31 +1261,36 @@ export class UIController {
         const myKey = e.kind === 'hero' ? `hero:${e.uid || e.id}` : `${e.kind}:${e.id}`;
         const isSel = selKey === myKey && e.count > 0;
         if (e.kind === 'hero') {
+          const hRole = HEROES[e.id]?.roleClass || 'assassin';
           return `
             <button
               type="button"
-              class="deploy-card card-hero cost-${e.cost} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
+              class="deploy-card card-hero cost-${e.cost} role-card-${hRole} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
               data-card-kind="hero"
               data-card-id="${e.id}"
               data-card-uid="${e.uid}"
             >
+              <span class="card-role-tag">${getRoleBadgeHtml(hRole, true)}</span>
               <span class="card-level">${starString(e.star)}</span>
-              <span class="card-count">${e.count > 0 ? '弈子' : '已派'}</span>
+              <span class="card-count">${e.count > 0 ? '英雄' : '已派'}</span>
               <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
               <span class="card-name">${escapeHtml(e.name)}</span>
             </button>
           `;
         }
         const isSpell = e.kind === 'spell';
-        const icon = isSpell ? getSpellIconSvg(e.id, 42) : getTroopIconSvg(e.id, 42);
-        const lvHtml = !isSpell ? `<span class="card-level">${e.level}级</span>` : `<span class="card-level">协议</span>`;
+        const tRole = !isSpell ? TROOPS[e.id]?.roleClass || 'assassin' : '';
+        const icon = isSpell ? getSpellIconSvg(e.id, 44) : getTroopIconSvg(e.id, 44);
+        const lvHtml = !isSpell ? `<span class="card-level">${e.level}级</span>` : `<span class="card-level">法术</span>`;
+        const roleTagHtml = !isSpell ? `<span class="card-role-tag">${getRoleBadgeHtml(tRole, true)}</span>` : '';
         return `
           <button
             type="button"
-            class="deploy-card ${isSpell ? 'card-spell' : ''} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
+            class="deploy-card ${isSpell ? 'card-spell' : `role-card-${tRole}`} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
             data-card-kind="${e.kind}"
             data-card-id="${e.id}"
           >
+            ${roleTagHtml}
             ${lvHtml}
             <span class="card-count">×${e.count}</span>
             <span class="card-avatar">${icon}</span>
@@ -1169,6 +1405,7 @@ export class UIController {
       this.modalRefreshTimer = null;
     }
     if (!silent) this.actions.onUiTap();
+    requestAnimationFrame(() => this.updateTutorial(this.actions.getState(), false, false));
   }
 
   isModalOpen() {
@@ -1198,6 +1435,12 @@ export class UIController {
     else if (kind === 'leagues') this._renderLeaguesModal(state);
 
     this.el.modalBody.scrollTop = preserveScroll ? prevScroll : 0;
+    if (!preserveScroll) {
+      this.el.modalBody.classList.remove('tab-fade-in');
+      void this.el.modalBody.offsetWidth;
+      this.el.modalBody.classList.add('tab-fade-in');
+    }
+    requestAnimationFrame(() => this.updateTutorial(state, false, false));
   }
 
   _setModalHeader(title, iconName, tabs = null, activeTab = null) {
@@ -1216,9 +1459,9 @@ export class UIController {
     }
   }
 
-  // ---- 0. 弈子酒馆（金铲铲 S14 赛博之城核心体验！） ----
+  // ---- 0. 英雄酒馆（金铲铲 S14 赛博之城英雄 + 四大职业分类筛选 + 横屏双栏舒展视图！） ----
   _renderTavernModal(state) {
-    this._setModalHeader('赛博弈子酒馆', 'tavern');
+    this._setModalHeader('英雄酒馆 · 金铲铲英灵', 'tavern');
     const squad = getSquadHeroes(state);
     const squadLimit = getHeroSquadLimit(state);
     const squadSet = new Set(state.heroSquad || []);
@@ -1226,17 +1469,49 @@ export class UIController {
     const traits = getActiveSquadTraits(state);
     const shop = state.shop || { offers: [], isHackedShop: false, hackTag: '', freeRerolls: 0 };
     const rollCost = getShopRollCost(state);
+    const curFilter = this.tavernRoleFilter || 'all';
 
-    // 1. 摘要栏
+    // 统计出战阵容四大职业分布，给出清晰直白的阵容诊断
+    const roleCounts = { tank: 0, assassin: 0, marksman: 0, mage: 0 };
+    for (const h of squad) {
+      const rc = HEROES[h.heroId]?.roleClass || 'assassin';
+      roleCounts[rc] = (roleCounts[rc] || 0) + 1;
+    }
+    const diagText =
+      roleCounts.tank === 0
+        ? '建议上阵 1 位【肉盾】站前排抗伤'
+        : roleCounts.marksman + roleCounts.assassin === 0
+          ? '前排已稳，再配【射手/突袭】输出更高'
+          : `阵容均衡：盾${roleCounts.tank} · 袭${roleCounts.assassin} · 射${roleCounts.marksman} · 法${roleCounts.mage}`;
+
+    // 1. 摘要 + 职业筛选条（全部 / 肉盾 / 突袭 / 射手 / 法师）
+    const filterBtnsHtml = [
+      { id: 'all', label: '全部职业' },
+      ...ROLE_ORDER.map((rid) => ({ id: rid, label: ROLES[rid].name })),
+    ]
+      .map(
+        (f) => `
+        <button type="button" class="role-filter-btn ${curFilter === f.id ? 'is-active' : ''} ${f.id !== 'all' ? `role-${f.id}` : ''}" data-action="filterRole" data-role="${f.id}">
+          ${f.id !== 'all' ? getRoleIconSvg(f.id, 13) : ''}
+          <span>${f.label}</span>
+        </button>
+      `
+      )
+      .join('');
+
     const summaryHtml = `
-      <div class="section-summary-bar">
-        <div style="font-size:12px;font-weight:800;color:#e0f2fe;">
-          出战小队 <b style="color:#22d3ee;">${squad.length}/${squadLimit}</b> · 备战席 ${bench.length}/${BENCH_MAX_SIZE}
+      <div class="tavern-compact-head">
+        <div class="tavern-top-row">
+          <div class="tavern-summary-left">
+            <span class="tavern-squad-stat">出战 <b>${squad.length}/${squadLimit}</b> · 备战 ${bench.length}/${BENCH_MAX_SIZE}</span>
+            <span class="tavern-diag-pill">${escapeHtml(diagText)}</span>
+          </div>
+          <div class="tavern-res-nums">
+            <span class="tavern-res-gold">${getIconSvg('gold', 13)} ${formatCompact(state.gold)}</span>
+            <span class="tavern-res-chip">${getIconSvg('chip', 13)} ${formatCompact(state.chips || 0)}</span>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;">
-          <span style="color:#fde047;">${getIconSvg('gold', 13)} ${formatCompact(state.gold)}</span>
-          <span style="color:#67e8f9;">${getIconSvg('chip', 13)} ${formatCompact(state.chips || 0)}</span>
-        </div>
+        <div class="role-filter-strip">${filterBtnsHtml}</div>
       </div>
     `;
 
@@ -1253,7 +1528,7 @@ export class UIController {
           `
           )
           .join('')}</div>`
-      : `<div style="font-size:11px;color:#64748b;margin-bottom:8px;">上阵同羁绊赛博英雄即可激活羁绊特效（街头恶魔、源计划、幻灵战队等）</div>`;
+      : `<div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">上阵同羁绊英雄即可激活羁绊特效（街头恶魔、源计划、幻灵战队等）</div>`;
 
     let traitTipHtml = '';
     if (this.selectedTraitDetailId && TRAITS[this.selectedTraitDetailId]) {
@@ -1269,52 +1544,61 @@ export class UIController {
       `;
     }
 
-    // 3. 我的赛博弈子网格（已上阵排前面，按星级与费用降序）
-    const sortedBench = [...bench].sort((a, b) => {
-      const aIn = squadSet.has(a.uid) ? 0 : 1;
-      const bIn = squadSet.has(b.uid) ? 0 : 1;
-      if (aIn !== bIn) return aIn - bIn;
-      if (b.star !== a.star) return b.star - a.star;
-      return (HEROES[b.heroId]?.cost || 1) - (HEROES[a.heroId]?.cost || 1);
-    });
+    // 3. 我的英雄网格（按职业过滤，已上阵排前面）
+    const sortedBench = [...bench]
+      .filter((h) => curFilter === 'all' || HEROES[h.heroId]?.roleClass === curFilter)
+      .sort((a, b) => {
+        const aIn = squadSet.has(a.uid) ? 0 : 1;
+        const bIn = squadSet.has(b.uid) ? 0 : 1;
+        if (aIn !== bIn) return aIn - bIn;
+        if (b.star !== a.star) return b.star - a.star;
+        return (HEROES[b.heroId]?.cost || 1) - (HEROES[a.heroId]?.cost || 1);
+      });
 
-    const benchCardsHtml = sortedBench
-      .map((h) => {
-        const cfg = HEROES[h.heroId];
-        if (!cfg) return '';
-        const inSquad = squadSet.has(h.uid);
-        const sellVal = getHeroSellValue(h);
-        return `
-          <div class="hero-unit-card cost-${cfg.cost} ${inSquad ? 'in-squad' : ''}">
-            <div class="hero-unit-top">
-              <span class="hero-unit-stars">${starString(h.star)}</span>
-              ${inSquad ? '<span class="hero-squad-flag">出战</span>' : '<span class="hero-bench-flag">备战</span>'}
-            </div>
-            <div class="hero-unit-portrait">${getHeroPortraitSvg(h.heroId, 64)}</div>
-            <div class="hero-unit-name">${escapeHtml(cfg.name)}</div>
-            <div class="hero-unit-btns">
-              <button type="button" class="btn-mini-deploy ${inSquad ? 'is-on' : ''}" data-action="toggleSquad" data-uid="${h.uid}">
-                ${inSquad ? '下阵' : '上阵'}
-              </button>
-              <button type="button" class="btn-mini-sell" data-action="sellHero" data-uid="${h.uid}" title="出售返还 ${sellVal.gold} 信用点">
-                售${sellVal.gold}
-              </button>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
+    const benchCardsHtml = sortedBench.length
+      ? sortedBench
+          .map((h) => {
+            const cfg = HEROES[h.heroId];
+            if (!cfg) return '';
+            const inSquad = squadSet.has(h.uid);
+            const sellVal = getHeroSellValue(h);
+            return `
+              <div class="hero-unit-card cost-${cfg.cost} ${inSquad ? 'in-squad' : ''}">
+                <div class="hero-unit-top">
+                  <span class="hero-unit-stars">${starString(h.star)}</span>
+                  ${inSquad ? '<span class="hero-squad-flag">出战</span>' : '<span class="hero-bench-flag">备战</span>'}
+                </div>
+                <div class="hero-unit-portrait">
+                  ${getHeroPortraitSvg(h.heroId, 64)}
+                  <span class="hero-portrait-role">${getRoleBadgeHtml(cfg.roleClass, true)}</span>
+                </div>
+                <div class="hero-unit-name">${escapeHtml(cfg.name)}</div>
+                <div class="hero-unit-btns">
+                  <button type="button" class="btn-mini-deploy ${inSquad ? 'is-on' : ''}" data-action="toggleSquad" data-uid="${h.uid}">
+                    ${inSquad ? '下阵' : '上阵'}
+                  </button>
+                  <button type="button" class="btn-mini-sell" data-action="sellHero" data-uid="${h.uid}" title="出售返还 ${sellVal.gold} 金币">
+                    售${sellVal.gold}
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('')
+      : `<div style="grid-column:1/-1;text-align:center;padding:12px 8px;color:#785a3a;font-size:12px;">当前职业暂无英雄，可在右侧大厅招募或切回「全部职业」</div>`;
 
-    // 4. 黑市 5 卡刷牌商店
+    // 4. 英雄招募大厅 5 卡刷牌商店
     const hackedBanner = shop.isHackedShop
-      ? `<div class="hacked-shop-ribbon"><span>⚡ 黑客入侵黑市</span><span>${escapeHtml(shop.hackTag || '暗网彩蛋生效')}</span></div>`
+      ? `<div class="hacked-shop-ribbon"><span>✨ 酒馆特惠彩蛋</span><span>${escapeHtml(shop.hackTag || '限时半价生效')}</span></div>`
       : '';
 
     const offersHtml = (shop.offers || [])
       .map((offer, idx) => {
         const cfg = HEROES[offer.heroId];
         if (!cfg) return '';
+        const dimByFilter = curFilter !== 'all' && cfg.roleClass !== curFilter;
         const meta = COST_META[cfg.cost] || COST_META[1];
+        const lv1 = cfg.stars?.[0] || { hp: 400, dps: 40 };
         const own1Count = bench.filter((h) => h.heroId === offer.heroId && h.star === 1).length;
         const willMerge = !offer.purchased && own1Count >= 2;
         const canAfford = (state.gold || 0) >= offer.costGold && (state.chips || 0) >= (offer.costChips || 0);
@@ -1324,16 +1608,22 @@ export class UIController {
           .join('');
 
         return `
-          <div class="shop-offer-card cost-${cfg.cost} ${offer.purchased ? 'is-sold' : ''} ${isDiscount ? 'is-discount' : ''}">
-            <div class="offer-portrait-box">${getHeroPortraitSvg(offer.heroId, 60)}</div>
+          <div class="shop-offer-card cost-${cfg.cost} ${offer.purchased ? 'is-sold' : ''} ${isDiscount ? 'is-discount' : ''} ${dimByFilter ? 'is-role-dim' : ''}">
+            <div class="offer-portrait-box">${getHeroPortraitSvg(offer.heroId, 62)}</div>
             <div class="offer-info">
               <div class="offer-head">
                 <span class="offer-name">${escapeHtml(cfg.name)}</span>
+                ${getRoleBadgeHtml(cfg.roleClass, true)}
                 ${willMerge ? '<span class="merge-hint-tag">可升2★↑</span>' : ''}
                 <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}55;">${cfg.cost}费</span>
               </div>
-              <div class="offer-traits">${traitTags}</div>
-              <div class="offer-skill"><b style="color:#7dd3fc;">${escapeHtml(cfg.skillName)}</b>：${escapeHtml(cfg.skillDesc)}</div>
+              <div class="offer-traits">
+                ${traitTags}
+              </div>
+              <div class="offer-stats-row">
+                <span class="offer-stat-mini">血${lv1.hp} · 攻${lv1.dps} · 距${cfg.range}</span>
+              </div>
+              <div class="offer-skill"><b class="offer-skill-name">${escapeHtml(cfg.skillName)}</b>：${escapeHtml(cfg.skillDesc)}</div>
             </div>
             ${
               offer.purchased
@@ -1350,47 +1640,49 @@ export class UIController {
 
     this.el.modalBody.innerHTML = `
       ${summaryHtml}
-      <div class="tavern-section-title">
-        <span>赛博羁绊 · 点选查阶梯</span>
-        <span style="color:#94a3b8;font-size:10.5px;">三张同星自动升星</span>
-      </div>
-      ${traitsHtml}
-      ${traitTipHtml}
-      <div class="tavern-section-title">
-        <span>我的英雄弈子</span>
-        <span style="color:#94a3b8;font-size:10.5px;">升级中枢扩编上阵位</span>
-      </div>
-      <div class="bench-grid">${benchCardsHtml}</div>
-      <div class="shop-offers-section ${shop.isHackedShop ? 'is-hacked' : ''}">
-        ${hackedBanner}
-        <div class="tavern-section-title" style="margin-bottom:7px;">
-          <span>黑市招募终端</span>
-          <span style="color:#94a3b8;font-size:10.5px;">概率触发黑客半价彩蛋</span>
+      <div class="tavern-dual-layout">
+        <div class="tavern-col-left">
+          <div class="tavern-section-title">
+            <span>羁绊加成 · 点选查看</span>
+            <span class="tavern-sec-sub">三张同星自动升星</span>
+          </div>
+          ${traitsHtml}
+          ${traitTipHtml}
+          <div class="tavern-section-title">
+            <span>我的英雄编队</span>
+            <span class="tavern-sec-sub">升级大本营扩编</span>
+          </div>
+          <div class="bench-grid">${benchCardsHtml}</div>
         </div>
-        <div class="shop-offers-list">${offersHtml}</div>
+        <div class="tavern-col-right shop-offers-section ${shop.isHackedShop ? 'is-hacked' : ''}">
+          ${hackedBanner}
+          <div class="tavern-section-title" style="margin-bottom:5px;">
+            <span>招募大厅</span>
+            <span class="tavern-sec-sub">概率触发半价特惠</span>
+          </div>
+          <div class="shop-offers-list">${offersHtml}</div>
+        </div>
       </div>
     `;
 
-    // 底部 D 牌刷商店固定栏（左状态 + 右主按钮，避免整条廉价绿栏）
     this.el.modalFooter.classList.remove('hidden');
     if (rollCost.freeRerolls > 0) {
       this.el.modalFooter.innerHTML = `
         <div class="tavern-roll-meta">
-          <span class="tavern-roll-label">黑市刷新</span>
-          <span class="tavern-roll-free">免费剩余 <b>${rollCost.freeRerolls}</b> 次</span>
+          <span class="tavern-roll-free">免费刷新剩余 <b>${rollCost.freeRerolls}</b> 次</span>
         </div>
-        <button type="button" class="game-btn btn-cyber-roll" data-action="rollShop" data-chip="0">
-          ${getIconSvg('reroll', 15)} 免费刷新黑市
+        <button type="button" class="game-btn btn-amber btn-sm btn-tavern-roll" data-action="rollShop" data-chip="0">
+          ${getIconSvg('reroll', 14)} 免费刷新卡池
         </button>
       `;
     } else {
       const canGold = (state.gold || 0) >= rollCost.costGold;
       const canChip = (state.chips || 0) >= rollCost.costChips;
       this.el.modalFooter.innerHTML = `
-        <button type="button" class="game-btn btn-amber ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
-          ${getIconSvg('reroll', 14)} 信用点刷牌 (${rollCost.costGold})
+        <button type="button" class="game-btn btn-amber btn-sm ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
+          ${getIconSvg('reroll', 14)} 金币刷牌 (${rollCost.costGold})
         </button>
-        <button type="button" class="game-btn btn-blue ${canChip ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="1">
+        <button type="button" class="game-btn btn-green btn-sm ${canChip ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="1">
           ${getIconSvg('chip', 14)} 芯片刷牌 (${rollCost.costChips})
         </button>
       `;
@@ -1401,13 +1693,13 @@ export class UIController {
   _renderShopModal(state, tab) {
     const activeTab = tab || 'resource';
     this._setModalHeader(
-      '都市设施构建',
+      '部落建造商店',
       'shop',
       [
         { id: 'resource', label: '资源' },
         { id: 'army', label: '军事' },
         { id: 'defense', label: '防御' },
-        { id: 'wall', label: '激光防壁' },
+        { id: 'wall', label: '石砌城墙' },
       ],
       activeTab
     );
@@ -1424,10 +1716,10 @@ export class UIController {
 
     const summaryHtml = `
       <div class="section-summary-bar">
-        <div style="font-size:12px;font-weight:800;color:#e0f2fe;">
-          ${thLevel}级中枢 · 空闲机械 <b style="color:#22d3ee;">${freeBuilders}/${state.builders || 2}</b>
+        <div class="summary-strong-txt">
+          ${thLevel}级大本营 · 空闲工人 <b>${freeBuilders}/${state.builders || 2}</b>
         </div>
-        <div style="font-size:11px;color:#94a3b8;">点部署预览落地</div>
+        <div class="summary-hint-txt">点建造预览落位</div>
       </div>
     `;
 
@@ -1450,11 +1742,11 @@ export class UIController {
 
         let btnHtml = '';
         if (isLocked) {
-          btnHtml = `<button type="button" class="game-btn btn-slate btn-sm is-disabled" disabled>${unlockTH}级中枢解锁</button>`;
+          btnHtml = `<button type="button" class="game-btn btn-slate btn-sm is-disabled" disabled>${unlockTH}级大本营解锁</button>`;
         } else if (isMaxed) {
           btnHtml = `<button type="button" class="game-btn btn-slate btn-sm is-disabled" disabled>已达上限</button>`;
         } else {
-          const btnLabel = cfg.id === 'wall' ? '连续铺壁' : '部署';
+          const btnLabel = cfg.id === 'wall' ? '铺设城墙' : '建造';
           btnHtml = `<button type="button" class="game-btn btn-green btn-sm ${canBuild ? '' : 'is-disabled'}" data-action="startBuild" data-type="${cfg.id}">${btnLabel}</button>`;
         }
 
@@ -1492,15 +1784,15 @@ export class UIController {
     this.el.modalBody.innerHTML = `${summaryHtml}<div class="card-list">${cardsHtml}</div>`;
   }
 
-  // ---- 2. 赛博兵营与义体研究 ----
+  // ---- 2. 部落兵营与科技研究所 ----
   _renderArmyModal(state, tab) {
     const activeTab = tab || 'train';
     this._setModalHeader(
-      '赛博兵营与科技',
+      '部落兵营与研究所',
       'barracks',
       [
-        { id: 'train', label: '训练战术部队' },
-        { id: 'research', label: '义体升级研究' },
+        { id: 'train', label: '兵种训练' },
+        { id: 'research', label: '科技升级' },
       ],
       activeTab
     );
@@ -1519,14 +1811,14 @@ export class UIController {
       <div class="section-summary-bar">
         <div class="cap-progress-col">
           <div class="cap-label-row">
-            <span>战术人口</span>
+            <span>部队人口</span>
             <span>${armyUsed}${queuedPop > 0 ? `(+${queuedPop})` : ''} / ${armyCap}</span>
           </div>
           <div class="cap-track"><div class="cap-fill" style="width:${armyPct}%"></div></div>
         </div>
         <div class="cap-progress-col">
           <div class="cap-label-row">
-            <span>协议槽位</span>
+            <span>法术槽位</span>
             <span>${spellUsed} / ${spellCap}</span>
           </div>
           <div class="cap-track"><div class="cap-fill is-spell" style="width:${spellPct}%"></div></div>
@@ -1558,8 +1850,8 @@ export class UIController {
       }
 
       const quickBar = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-          <div style="font-size:11.5px;color:#94a3b8;">配合赛博弈子出击，一键补满均衡编队</div>
+        <div class="army-quick-bar">
+          <div class="summary-hint-txt">配合英雄出击，一键补满均衡编队</div>
           <button type="button" class="game-btn btn-amber btn-sm ${totalUsed >= armyCap ? 'is-disabled' : ''}" data-action="quickTrain">
             一键补满编队
           </button>
@@ -1575,21 +1867,25 @@ export class UIController {
           const canOne = !locked && totalUsed + t.housing <= armyCap && (state.elixir || 0) >= t.trainCostElixir;
           const canFive = !locked && totalUsed + t.housing * 5 <= armyCap && (state.elixir || 0) >= t.trainCostElixir * 5;
 
+          const prefMap = { defense: '优先拆塔', resource: '抢矿双倍', wall: '专炸城墙', any: '全面进攻' };
+          const prefTag = prefMap[t.preferredTarget] || '全面进攻';
           return `
             <div class="p-card ${locked ? 'is-locked' : ''}">
               <div class="p-card-row">
                 <div class="item-thumb">
-                  ${getTroopIconSvg(t.id, 44)}
+                  ${getTroopIconSvg(t.id, 52)}
                   <span class="item-thumb-badge">${curLv}级</span>
                 </div>
                 <div class="item-meta">
                   <div class="item-title-row">
                     <span class="item-title">${escapeHtml(t.name)}</span>
+                    ${getRoleBadgeHtml(t.roleClass, true)}
                     <span class="item-count-tag">现役 ${ownCount}</span>
                   </div>
                   <div class="item-stats-line">
+                    <span class="pref-tag">${prefTag}</span>
                     <span>人口 ${t.housing}</span>
-                    <span>生命 ${lvCfg?.hp || 0}</span>
+                    <span>血量 ${lvCfg?.hp || 0}</span>
                     <span>秒伤 ${lvCfg?.dps || 0}</span>
                   </div>
                   <div class="item-desc">${escapeHtml(t.desc || '')}</div>
@@ -1601,9 +1897,9 @@ export class UIController {
                 </span>
                 ${
                   locked
-                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级中枢解锁</button>`
+                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级大本营解锁</button>`
                     : `<div style="display:flex;gap:6px;">
-                         <button type="button" class="game-btn btn-blue btn-xs ${canOne ? '' : 'is-disabled'}" data-action="trainTroop" data-troop="${t.id}" data-count="1">+1</button>
+                         <button type="button" class="game-btn btn-amber btn-xs ${canOne ? '' : 'is-disabled'}" data-action="trainTroop" data-troop="${t.id}" data-count="1">+1</button>
                          <button type="button" class="game-btn btn-green btn-xs ${canFive ? '' : 'is-disabled'}" data-action="trainTroop" data-troop="${t.id}" data-count="5">+5</button>
                        </div>`
                 }
@@ -1636,8 +1932,8 @@ export class UIController {
                 </span>
                 ${
                   locked
-                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${sp.unlockTH}级中枢解锁</button>`
-                    : `<button type="button" class="game-btn btn-purple btn-xs ${canBrew ? '' : 'is-disabled'}" data-action="brewSpell" data-spell="${sp.id}">编译 +1</button>`
+                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${sp.unlockTH}级大本营解锁</button>`
+                    : `<button type="button" class="game-btn btn-amber btn-xs ${canBrew ? '' : 'is-disabled'}" data-action="brewSpell" data-spell="${sp.id}">配制 +1</button>`
                 }
               </div>
             </div>
@@ -1650,7 +1946,7 @@ export class UIController {
         ${queueHtml}
         ${quickBar}
         <div class="card-list">${troopCards}</div>
-        <div style="margin:12px 0 8px;font-size:12.5px;font-weight:900;color:#e879f9;">战术协议模块（战场任意位置投放）</div>
+        <div class="spell-section-title">部落法术（战场任意位置投放）</div>
         <div class="card-list">${spellCards}</div>
       `;
     } else {
@@ -1659,11 +1955,11 @@ export class UIController {
       const labTip = !builtLab
         ? `
           <div class="army-check-banner">
-            <span>1→2级可直接改造强化；3级以上需建「义体实验室」</span>
-            <button type="button" class="game-btn btn-green btn-xs" data-action="gotoShopArmy">去部署</button>
+            <span>1→2级可直接强化训练；3级以上需建「奥术实验室」</span>
+            <button type="button" class="game-btn btn-green btn-xs" data-action="gotoShopArmy">去建造</button>
           </div>
         `
-        : `<div class="army-check-banner"><span>消耗霓虹能源永久提升部队义体属性</span><span>实验室 ${builtLab.level}级</span></div>`;
+        : `<div class="army-check-banner"><span>消耗圣水永久提升部落士兵战力</span><span>实验室 ${builtLab.level}级</span></div>`;
 
       const researchCards = Object.values(TROOPS)
         .map((t) => {
@@ -1682,13 +1978,13 @@ export class UIController {
 
           let actionBtn = '';
           if (locked) {
-            actionBtn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级中枢解锁</button>`;
+            actionBtn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级大本营解锁</button>`;
           } else if (!nextCfg) {
             actionBtn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>已满级</button>`;
           } else if (labBlocked) {
-            actionBtn = `<button type="button" class="game-btn btn-purple btn-xs is-disabled" data-action="upgradeTroop" data-troop="${t.id}">${builtLab ? `需${curLv - 1}级实验室` : '需建实验室'}</button>`;
+            actionBtn = `<button type="button" class="game-btn btn-amber btn-xs is-disabled" data-action="upgradeTroop" data-troop="${t.id}">${builtLab ? `需${curLv - 1}级实验室` : '需建实验室'}</button>`;
           } else {
-            actionBtn = `<button type="button" class="game-btn btn-purple btn-xs ${canUpgrade ? '' : 'is-disabled'}" data-action="upgradeTroop" data-troop="${t.id}">升级义体</button>`;
+            actionBtn = `<button type="button" class="game-btn btn-amber btn-xs ${canUpgrade ? '' : 'is-disabled'}" data-action="upgradeTroop" data-troop="${t.id}">升级兵种</button>`;
           }
 
           return `
@@ -1725,14 +2021,14 @@ export class UIController {
   _renderAttackModal(state, tab) {
     const activeTab = tab || 'campaign';
     this._setModalHeader(
-      '赛博出征大厅',
+      '部落出征大厅',
       'swords',
       [
-        { id: 'campaign', label: '战役' },
-        { id: 'hack', label: '黑客协议' },
-        { id: 'arena', label: '弈战竞技' },
-        { id: 'raid', label: '掠夺' },
-        { id: 'defense', label: '守城' },
+        { id: 'campaign', label: '部落战役' },
+        { id: 'arena', label: '6×4 弈子竞技' },
+        { id: 'hack', label: '秘境强化' },
+        { id: 'raid', label: '随机掠夺' },
+        { id: 'defense', label: '家园守城' },
       ],
       activeTab
     );
@@ -1755,11 +2051,11 @@ export class UIController {
         <div class="army-check-banner">
           <div class="banner-forces-left">
             <div class="banner-hero-row">${squadMiniAvatars}</div>
-            <span><b>${squad.length}</b> 弈子 · <b>${armyUsed}/${armyCap}</b> 兵力</span>
+            <span><b>${squad.length}</b> 英雄 · <b>${armyUsed}/${armyCap}</b> 兵力</span>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
-            <button type="button" class="game-btn btn-purple btn-xs" data-action="gotoTavern">换英雄</button>
-            <button type="button" class="game-btn btn-blue btn-xs" data-action="gotoArmy">补兵</button>
+            <button type="button" class="game-btn btn-amber btn-xs" data-action="gotoTavern">换英雄</button>
+            <button type="button" class="game-btn btn-green btn-xs" data-action="gotoArmy">补兵</button>
           </div>
         </div>
       `
@@ -1787,7 +2083,7 @@ export class UIController {
                 ${isRec ? '<span class="rec-pill">推荐</span>' : ''}
                 <span class="stars-mini">${starsHtml}</span>
               </div>
-              <div class="campaign-sub">${escapeHtml(lv.subtitle || '')} · ${lv.thLevel}级中枢 · ${escapeHtml(lv.difficulty || '标准')}</div>
+              <div class="campaign-sub">${escapeHtml(lv.subtitle || '')} · ${lv.thLevel}级大本营 · ${escapeHtml(lv.difficulty || '标准')}</div>
               <div class="campaign-rewards">
                 <span>${getIconSvg('gold', 13)} ${formatNum(lv.rewardGold)}</span>
                 <span>${getIconSvg('elixir', 13)} ${formatNum(lv.rewardElixir)}</span>
@@ -1796,7 +2092,7 @@ export class UIController {
               </div>
             </div>
             <button type="button" class="game-btn btn-red btn-sm ${hasForces ? '' : 'is-disabled'}" data-action="startCampaign" data-level="${lv.id}">
-              突袭
+              开战
             </button>
           </div>
         `;
@@ -1826,9 +2122,9 @@ export class UIController {
             <div class="raid-target-name">5 波连战 · 每波三选一篡改战场规则</div>
             <div class="raid-target-sub">开局选银/金/棱彩强化协议：全息分身、电磁瘫痪、暗网虫群、轨道轰炸，越打越爽！</div>
             <div class="hack-roadmap">${roadmapHtml}</div>
-            <div class="info-box" style="margin-bottom:12px;text-align:left;">
-              • 每波突破均可掠夺大量信用点、能源与 <b>赛博芯片</b>（用于酒馆高频刷高费弈子）。<br/>
-              • 通关全部 5 波额外斩获 <b>+60 赛博芯片</b> 与 <b>海量晶体宝石</b>！
+            <div class="info-box" style="margin-bottom:10px;text-align:left;">
+              • 每波突破均可掠夺大量金币、圣水与 <b>赛博芯片</b>（用于酒馆高频刷高费英雄）。<br/>
+              • 通关全部 5 波额外斩获 <b>+60 赛博芯片</b> 与 <b>海量宝石</b>！
             </div>
             <button type="button" class="game-btn btn-green ${hasForces ? '' : 'is-disabled'}" style="width:100%;" data-action="startHackRun">
               ⚡ 启动黑客入侵协议！
@@ -1852,11 +2148,11 @@ export class UIController {
             <div class="hack-augment-chips">${augChips}</div>
             <div class="raid-loot-grid">
               <div class="raid-stat-tile">
-                <div class="raid-stat-label">本波信用点</div>
+                <div class="raid-stat-label">本波金币</div>
                 <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(waveBase?.rewardGold || 0)}</div>
               </div>
               <div class="raid-stat-tile">
-                <div class="raid-stat-label">本波能源</div>
+                <div class="raid-stat-label">本波圣水</div>
                 <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(waveBase?.rewardElixir || 0)}</div>
               </div>
               <div class="raid-stat-tile">
@@ -1928,13 +2224,13 @@ export class UIController {
             }
           </div>
 
-          <div class="info-box" style="margin-bottom:12px;text-align:left;">
-            纯英雄弈子 6×4 全息棋盘对轰，<b>不消耗战术兵营士兵</b>！布阵阶段可自由换位抢占荧光签名格，每 3 连胜额外奖励 12 宝石！
+          <div class="info-box" style="margin-bottom:10px;text-align:left;">
+            纯英雄 6×4 石台棋盘对决，<b>不消耗部落兵营士兵</b>！布阵期可自由换位抢占金色强攻格，每 3 连胜额外奖励 12 宝石！
           </div>
 
           <div style="display:flex;gap:8px;">
-            <button type="button" class="game-btn btn-purple" style="flex:0.9;" data-action="gotoTavern">调整弈子</button>
-            <button type="button" class="game-btn btn-magenta" style="flex:1.4;" data-action="enterArenaPrep">进入 6×4 全息布阵！</button>
+            <button type="button" class="game-btn btn-amber" style="flex:0.9;" data-action="gotoTavern">调整英雄</button>
+            <button type="button" class="game-btn btn-red" style="flex:1.4;" data-action="enterArenaPrep">进入 6×4 弈战布阵！</button>
           </div>
         </div>
       `;
@@ -1951,14 +2247,14 @@ export class UIController {
         ${forcesBanner}
         <div class="raid-preview-box">
           <div class="raid-target-name">${escapeHtml(target.name)}</div>
-          <div class="raid-target-sub">${escapeHtml(target.subtitle || '野外赛博据点')} · ${target.thLevel}级中枢 · 防御塔 ${target.buildings.filter((b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall').length} 座</div>
+          <div class="raid-target-sub">${escapeHtml(target.subtitle || '野外敌对部落')} · ${target.thLevel}级大本营 · 防御塔 ${target.buildings.filter((b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall').length} 座</div>
           <div class="raid-loot-grid">
             <div class="raid-stat-tile">
-              <div class="raid-stat-label">可掠夺信用点</div>
+              <div class="raid-stat-label">可掠夺金币</div>
               <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(target.rewardGold)}</div>
             </div>
             <div class="raid-stat-tile">
-              <div class="raid-stat-label">可掠夺能源</div>
+              <div class="raid-stat-label">可掠夺圣水</div>
               <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(target.rewardElixir)}</div>
             </div>
             <div class="raid-stat-tile">
@@ -1966,15 +2262,15 @@ export class UIController {
               <div class="raid-stat-val">${getIconSvg('trophy', 14)} +${winTrophies}</div>
             </div>
           </div>
-          <div class="info-box" style="margin-bottom:12px;text-align:left;">
-            当前段位 <b>${escapeHtml(league.name)}</b>：获胜额外奖励 ${getIconSvg('gold', 13)} ${formatNum(league.bonusGold || 0)} 信用点、${getIconSvg('elixir', 13)} ${formatNum(league.bonusElixir || 0)} 能源与赛博芯片！
+          <div class="info-box" style="margin-bottom:10px;text-align:left;">
+            当前段位 <b>${escapeHtml(league.name)}</b>：获胜额外奖励 ${getIconSvg('gold', 13)} ${formatNum(league.bonusGold || 0)} 金币、${getIconSvg('elixir', 13)} ${formatNum(league.bonusElixir || 0)} 圣水与赛博芯片！
           </div>
           <div style="display:flex;gap:9px;">
             <button type="button" class="game-btn btn-amber" style="flex:1;" data-action="rerollRaid">
               换目标 (${getIconSvg('gold', 13)}${rerollCost})
             </button>
             <button type="button" class="game-btn btn-red ${hasForces ? '' : 'is-disabled'}" style="flex:1;" data-action="startRaid">
-              立即突袭！
+              立即开战！
             </button>
           </div>
         </div>
@@ -2009,11 +2305,11 @@ export class UIController {
         <div class="wave-chip-list">${waveChips}</div>
         <div class="raid-loot-grid">
           <div class="raid-stat-tile">
-            <div class="raid-stat-label">守胜信用点</div>
+            <div class="raid-stat-label">守胜金币</div>
             <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(preview.rewardGold)}</div>
           </div>
           <div class="raid-stat-tile">
-            <div class="raid-stat-label">守胜能源</div>
+            <div class="raid-stat-label">守胜圣水</div>
             <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(preview.rewardElixir)}</div>
           </div>
           <div class="raid-stat-tile">
@@ -2021,8 +2317,8 @@ export class UIController {
             <div class="raid-stat-val">${getIconSvg('gem', 14)} +${preview.rewardGems}</div>
           </div>
         </div>
-        <div class="info-box" style="margin-bottom:12px;text-align:left;">
-          当前防线：<b>${thLevel}级中枢塔</b> · 防御塔 <b>${defCount}</b> 座 · 激光防壁 <b>${wallCount}</b> 段 · 守胜 <b>${state.defenseWins || 0}</b> 次。
+        <div class="info-box" style="margin-bottom:10px;text-align:left;">
+          当前防线：<b>${thLevel}级大本营</b> · 防御塔 <b>${defCount}</b> 座 · 石砌城墙 <b>${wallCount}</b> 段 · 守胜 <b>${state.defenseWins || 0}</b> 次。
         </div>
         <div style="display:flex;gap:9px;">
           <button type="button" class="game-btn btn-slate" style="flex:1;" data-action="closeModal">调整布防</button>
@@ -2034,7 +2330,7 @@ export class UIController {
 
   // ---- 4. 成长任务 ----
   _renderQuestsModal(state) {
-    this._setModalHeader('都市成长任务', 'quest');
+    this._setModalHeader('部落成长任务', 'quest');
     const claimed = state.claimedQuests || {};
 
     const sorted = [...QUESTS].sort((a, b) => {
@@ -2162,7 +2458,17 @@ export class UIController {
         <div class="p-card">
           <div class="item-actions-row">
             <div>
-              <div class="item-title">重置都市档案</div>
+              <div class="item-title">新手引导教程</div>
+              <div class="item-desc">重新体验 5 步聚光灯新手引导，快速熟悉建设与职业配合</div>
+            </div>
+            <button type="button" class="game-btn btn-amber btn-sm" data-action="restartTutorial">重温教程</button>
+          </div>
+        </div>
+
+        <div class="p-card">
+          <div class="item-actions-row">
+            <div>
+              <div class="item-title">重置部落档案</div>
               <div class="item-desc">清空当前所有建筑、英雄弈子与关卡记录</div>
             </div>
             <button type="button" class="game-btn btn-red btn-sm" data-action="requestReset">重新开始</button>
@@ -2188,6 +2494,15 @@ export class UIController {
         this.renderActiveModal(true);
         break;
       }
+      case 'filterRole': {
+        this.tavernRoleFilter = btn.getAttribute('data-role') || 'all';
+        this.actions.onUiTap();
+        this.renderActiveModal(false);
+        break;
+      }
+      case 'restartTutorial':
+        this.actions.onRestartTutorial?.();
+        break;
       case 'rollShop':
         this.actions.onRollHeroShop(btn.getAttribute('data-chip') === '1');
         break;
@@ -2206,7 +2521,7 @@ export class UIController {
           const val = getHeroSellValue(targetHero);
           this.showConfirmDialog({
             title: `出售 ${targetHero.star}★ ${cfg?.name || '主力弈子'}？`,
-            message: `出售后将永久移除该高星弈子，返还 ${formatNum(val.gold)} 信用点${val.chips > 0 ? `与 ${val.chips} 赛博芯片` : ''}。`,
+            message: `出售后将永久移除该高星英雄，返还 ${formatNum(val.gold)} 金币${val.chips > 0 ? `与 ${val.chips} 赛博芯片` : ''}。`,
             confirmText: '确认出售',
             confirmStyle: 'btn-red',
             onConfirm: () => this.actions.onSellHero(uid),
@@ -2441,7 +2756,7 @@ export class UIController {
           <div class="result-metric-val" style="color:#67e8f9;">${getIconSvg('chip', 15)} +${formatNum(displayChips)}</div>
         </div>
         <div class="result-metric">
-          <div class="result-metric-label">获得信用点</div>
+          <div class="result-metric-label">获得金币</div>
           <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
         </div>
         <div class="result-metric">
@@ -2452,11 +2767,11 @@ export class UIController {
     } else if (isHack) {
       metricsHtml = `
         <div class="result-metric">
-          <div class="result-metric-label">掠夺信用点</div>
+          <div class="result-metric-label">掠夺金币</div>
           <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
         </div>
         <div class="result-metric">
-          <div class="result-metric-label">掠夺能源</div>
+          <div class="result-metric-label">掠夺圣水</div>
           <div class="result-metric-val">${getIconSvg('elixir', 15)} +${formatNum(displayElixir)}</div>
         </div>
         <div class="result-metric">
@@ -2478,11 +2793,11 @@ export class UIController {
 
       metricsHtml = `
         <div class="result-metric">
-          <div class="result-metric-label">${isDefense ? '守城信用点' : '获得信用点'}</div>
+          <div class="result-metric-label">${isDefense ? '守城金币' : '获得金币'}</div>
           <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
         </div>
         <div class="result-metric">
-          <div class="result-metric-label">${isDefense ? '守城能源' : '获得能源'}</div>
+          <div class="result-metric-label">${isDefense ? '守城圣水' : '获得圣水'}</div>
           <div class="result-metric-val">${getIconSvg('elixir', 15)} +${formatNum(displayElixir)}</div>
         </div>
         ${thirdMetric}
@@ -2524,7 +2839,7 @@ export class UIController {
       </div>
 
       <div class="result-actions">
-        <button type="button" class="game-btn btn-green" id="btn-res-home">返回据点</button>
+        <button type="button" class="game-btn btn-green" id="btn-res-home">返回部落</button>
         ${secondaryBtn}
       </div>
     `;
@@ -2536,7 +2851,7 @@ export class UIController {
       setTimeout(() => {
         if (starNodes[i]) starNodes[i].classList.add('lit');
         this.actions.onPlayStarSfx();
-      }, 90 + i * 130);
+      }, 50 + i * 85);
     }
 
     document.getElementById('btn-res-home')?.addEventListener('click', () => {
@@ -2568,16 +2883,16 @@ export class UIController {
     this.clearToasts();
 
     this.el.overlayCard.innerHTML = `
-      <h2 class="result-banner-title is-victory">欢迎回归指挥官！</h2>
-      <div class="result-subtitle">在你离线的 ${formatDuration(summary.seconds || 60)} 中，赛博矿机持续产出丰厚资源</div>
+      <h2 class="result-banner-title is-victory">欢迎回归部落首领！</h2>
+      <div class="result-subtitle">在你离线的 ${formatDuration(summary.seconds || 60)} 中，部落金矿与圣水井持续产出丰厚资源</div>
       <div class="result-body-sheet">
         <div class="result-metrics">
           <div class="result-metric">
-            <div class="result-metric-label">离线信用点</div>
+            <div class="result-metric-label">离线金币</div>
             <div class="result-metric-val">${getIconSvg('gold', 17)} +${formatNum(goldGained)}</div>
           </div>
           <div class="result-metric">
-            <div class="result-metric-label">离线霓虹能源</div>
+            <div class="result-metric-label">离线圣水</div>
             <div class="result-metric-val">${getIconSvg('elixir', 17)} +${formatNum(elixirGained)}</div>
           </div>
         </div>

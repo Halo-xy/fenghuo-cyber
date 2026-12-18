@@ -1997,7 +1997,7 @@ export class BattleEngine {
         targetX: target.x,
         targetY: target.y,
         progress: 0,
-        duration: clamp(dist / 13.5, 0.08, 0.34),
+        duration: clamp(dist / 9.2, 0.16, 0.44),
         arcHeight: kind === 'laser' ? 0.1 : 0.35,
         splash: 0,
         damage: dmg,
@@ -3201,7 +3201,7 @@ export class BattleEngine {
         this._addEffect('explosion', b.cx, b.cy, '#fb7185', 0.55, b.size * 0.7);
         this._pushSfx('explosion', 0.06);
         if (isTH && this.isBaseAssault) {
-          this._addFloatingText(b.cx, b.cy - 0.6, '中枢塔摧毁！', '#fbbf24', 1.3);
+          this._addFloatingText(b.cx, b.cy - 0.6, '大本营摧毁！', '#fbbf24', 1.3);
         }
         // 黑客协议：暗网虫群 —— 摧毁非墙建筑爆出数据窃贼继续冲锋！
         if (this.isBaseAssault && this._hackMods.spawnGoblinOnDestroy > 0) {
@@ -3510,6 +3510,22 @@ export class BattleEngine {
 
     if (dmg > 0) {
       t.hp = Math.max(0, t.hp - dmg);
+      // 竞技场打击感强化：清晰的受击火花 + 节流彩色伤害/暴击跳字
+      if (this.mode === 'arena' && dmg >= 8) {
+        const nowT = this.elapsedSec || 0;
+        if (!t._lastDmgTxtAt || nowT - t._lastDmgTxtAt >= 0.15 || dmg >= 65) {
+          t._lastDmgTxtAt = nowT;
+          const isBig = dmg >= 65;
+          this._addFloatingText(
+            t.x + (Math.random() - 0.5) * 0.24,
+            t.y - 0.32,
+            `${isBig ? '暴击 ' : ''}-${Math.round(dmg)}`,
+            isBig ? '#fef08a' : t.team === 'enemy' ? '#fff7ed' : '#fecdd3',
+            isBig ? 1.05 : 0.88
+          );
+        }
+        this._addEffect('hit', t.x, t.y, attacker?.color || '#fef08a', 0.36, dmg >= 65 ? 0.78 : 0.56);
+      }
     }
 
     // 可酷伯标志性被动：首次残血（<=45%）触发 BOSS 狂暴护盾！

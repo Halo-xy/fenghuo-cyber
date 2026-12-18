@@ -12,6 +12,52 @@ export const GRID_SIZE = 18;
 export const ARENA_COLS = 6;
 export const ARENA_ROWS = 4;
 
+// ==================== 金铲铲式四大职业定位分类 ====================
+export const ROLES = {
+  tank: {
+    id: 'tank',
+    name: '肉盾',
+    short: '盾',
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.18)',
+    border: 'rgba(56, 189, 248, 0.58)',
+    positionHint: '前排抗伤',
+    desc: '高血量与厚护盾，优先顶在最前排吸收炮塔与敌军火力',
+  },
+  assassin: {
+    id: 'assassin',
+    name: '突袭',
+    short: '袭',
+    color: '#fb923c',
+    bg: 'rgba(251, 146, 60, 0.18)',
+    border: 'rgba(251, 146, 60, 0.58)',
+    positionHint: '冲锋破阵',
+    desc: '高机动与强爆发，侧翼突进撕开城墙防线与核心建筑',
+  },
+  marksman: {
+    id: 'marksman',
+    name: '射手',
+    short: '射',
+    color: '#f43f5e',
+    bg: 'rgba(244, 63, 94, 0.18)',
+    border: 'rgba(244, 63, 94, 0.58)',
+    positionHint: '后排输出',
+    desc: '超远射程与高攻速，躲在肉盾身后持续倾泻致命火力',
+  },
+  mage: {
+    id: 'mage',
+    name: '法师',
+    short: '法',
+    color: '#c084fc',
+    bg: 'rgba(192, 132, 252, 0.18)',
+    border: 'rgba(192, 132, 252, 0.58)',
+    positionHint: '群控增益',
+    desc: '范围控制、护盾与团队增幅，一击逆转团战局势',
+  },
+};
+
+export const ROLE_ORDER = ['tank', 'assassin', 'marksman', 'mage'];
+
 export const HERO_COST_META = {
   1: { cost: 1, label: '1费', tierName: '冷银', color: '#94a3b8', bg: 'rgba(148,163,184,0.16)', goldPrice: 100 },
   2: { cost: 2, label: '2费', tierName: '翠绿', color: '#34d399', bg: 'rgba(52,211,153,0.16)', goldPrice: 180 },
@@ -23,12 +69,12 @@ export const HERO_COST_META = {
 export const BUILDINGS = {
   townhall: {
     id: 'townhall',
-    name: '霓虹中枢塔',
+    name: '部落大本营',
     category: 'core',
     size: 3,
     unlockTH: 1,
     maxCountByTH: [1, 1, 1, 1, 1],
-    desc: '浮空赛博据点的算力中枢。升级中枢塔可扩充弈子出战席位、解锁高阶防御塔与协议槽位。',
+    desc: '部落领地的核心城堡。升级大本营可扩编出战英雄席位、解锁强力防御塔与高阶兵种。',
     levels: [
       { level: 1, costGold: 0, costElixir: 0, buildTimeSec: 0, hp: 1200, capacity: 1000, spellCapacity: 0 },
       { level: 2, costGold: 1200, costElixir: 0, buildTimeSec: 25, hp: 1750, capacity: 2000, spellCapacity: 2 },
@@ -40,12 +86,12 @@ export const BUILDINGS = {
 
   goldmine: {
     id: 'goldmine',
-    name: '信用点矿机',
+    name: '部落金矿',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [2, 3, 4, 5, 5],
-    desc: '24小时全自动开采城市信用点，离线期间也会持续累积收益。',
+    desc: '日夜不停开采部落金币，用于修建城防、升级大本营与酒馆招募英雄。',
     levels: [
       { level: 1, costGold: 0, costElixir: 180, buildTimeSec: 5, hp: 380, prodPerHour: 900, capacity: 900 },
       { level: 2, costGold: 0, costElixir: 420, buildTimeSec: 18, hp: 470, prodPerHour: 1500, capacity: 1600 },
@@ -57,12 +103,12 @@ export const BUILDINGS = {
 
   collector: {
     id: 'collector',
-    name: '霓虹能源井',
+    name: '圣水收集器',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [2, 3, 4, 5, 5],
-    desc: '从高空电磁层抽取高纯度霓虹能源，用于整备战术小队与义体科研。',
+    desc: '从地下灵脉源源不断抽取紫色圣水，用于训练士兵与实验室科技升级。',
     levels: [
       { level: 1, costGold: 180, costElixir: 0, buildTimeSec: 5, hp: 380, prodPerHour: 900, capacity: 900 },
       { level: 2, costGold: 420, costElixir: 0, buildTimeSec: 18, hp: 470, prodPerHour: 1500, capacity: 1600 },
@@ -74,12 +120,12 @@ export const BUILDINGS = {
 
   goldstorage: {
     id: 'goldstorage',
-    name: '加密金库',
+    name: '储金罐',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 2, 3, 3],
-    desc: '高强度钛金护甲打造的信用点金库，大幅拓展信用点储备上限以支撑高阶升级。',
+    desc: '包铁橡木打造的厚重金库，大幅提高部落金币储备上限以支撑高本升级。',
     levels: [
       { level: 1, costGold: 0, costElixir: 250, buildTimeSec: 6, hp: 550, capacity: 1500 },
       { level: 2, costGold: 0, costElixir: 600, buildTimeSec: 20, hp: 780, capacity: 3200 },
@@ -91,12 +137,12 @@ export const BUILDINGS = {
 
   elixirstorage: {
     id: 'elixirstorage',
-    name: '量子能罐',
+    name: '圣水瓶',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 2, 3, 3],
-    desc: '双环磁约束高能容器，扩大霓虹能源储存容量，保障连续高强度远征作战。',
+    desc: '硕大的水晶储液穹顶，扩大紫色圣水储存容量，保障大军持续出征。',
     levels: [
       { level: 1, costGold: 250, costElixir: 0, buildTimeSec: 6, hp: 550, capacity: 1500 },
       { level: 2, costGold: 600, costElixir: 0, buildTimeSec: 20, hp: 780, capacity: 3200 },
@@ -108,12 +154,12 @@ export const BUILDINGS = {
 
   barracks: {
     id: 'barracks',
-    name: '赛博兵营',
+    name: '部落兵营',
     category: 'army',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [2, 2, 3, 3, 4],
-    desc: '全息停机坪与战术集结舱，建造和升级兵营可显著扩充随行战术部队容量。',
+    desc: '操练勇士的军营与营火校场，建造和升级兵营可显著扩充出征部队人口容量。',
     levels: [
       { level: 1, costGold: 0, costElixir: 300, buildTimeSec: 8, hp: 420, campSpace: 25, unlockTroop: 'barbarian' },
       { level: 2, costGold: 0, costElixir: 800, buildTimeSec: 22, hp: 540, campSpace: 35, unlockTroop: 'giant' },
@@ -125,12 +171,12 @@ export const BUILDINGS = {
 
   lab: {
     id: 'lab',
-    name: '义体实验室',
+    name: '奥术实验室',
     category: 'army',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 1, 1, 1, 1],
-    desc: '尖端赛博义体改装中心，解锁 3~5 级高阶战术兵种芯片强化，战力全面跃升。',
+    desc: '部落法师研习战技的高塔，解锁 3~5 级高阶士兵锻造强化，战力飞跃。',
     levels: [
       { level: 1, costGold: 0, costElixir: 350, buildTimeSec: 8, hp: 450 },
       { level: 2, costGold: 0, costElixir: 1000, buildTimeSec: 25, hp: 580 },
@@ -142,12 +188,12 @@ export const BUILDINGS = {
 
   wall: {
     id: 'wall',
-    name: '激光防壁',
+    name: '石砌城墙',
     category: 'defense',
     size: 1,
     unlockTH: 1,
     maxCountByTH: [16, 28, 42, 58, 76],
-    desc: '高压能量屏障模块，相邻防壁自动无缝连结为激光光墙，1 级瞬间成型方便自由布阵。',
+    desc: '坚固厚重的石砌城墙，相邻城墙自动无缝咬合连成防线，1 级瞬间修建方便布阵。',
     levels: [
       { level: 1, costGold: 30, costElixir: 0, buildTimeSec: 0, hp: 260 },
       { level: 2, costGold: 100, costElixir: 0, buildTimeSec: 3, hp: 460 },
@@ -159,12 +205,12 @@ export const BUILDINGS = {
 
   cannon: {
     id: 'cannon',
-    name: '轨道电磁炮',
+    name: '加农炮',
     category: 'defense',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [2, 3, 3, 4, 4],
-    desc: '双轨磁加速单体重炮，穿透力与射速兼备，是拦截突击小队与重装机甲的核心火力。',
+    desc: '经典黑铁重型加农炮，火力稳健可靠，是拦截敌方突袭与肉盾的核心防线。',
     levels: [
       { level: 1, costGold: 250, costElixir: 0, buildTimeSec: 6, hp: 420, damage: 24, range: 6.2, fireRate: 1.1, splash: 0, minRange: 0 },
       { level: 2, costGold: 650, costElixir: 0, buildTimeSec: 20, hp: 560, damage: 33, range: 6.4, fireRate: 1.15, splash: 0, minRange: 0 },
@@ -176,12 +222,12 @@ export const BUILDINGS = {
 
   archertower: {
     id: 'archertower',
-    name: '全息狙击塔',
+    name: '箭塔',
     category: 'defense',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 3, 3, 4],
-    desc: '搭载全息激光瞄具的高耸狙击哨塔，覆盖范围广、射速迅捷，精准点杀后排脆皮。',
+    desc: '高耸的木石哨塔，射程辽阔、箭矢连发迅速，精准点杀后排脆皮射手。',
     levels: [
       { level: 1, costGold: 350, costElixir: 0, buildTimeSec: 8, hp: 380, damage: 14, range: 7.5, fireRate: 1.6, splash: 0, minRange: 0 },
       { level: 2, costGold: 850, costElixir: 0, buildTimeSec: 24, hp: 500, damage: 20, range: 7.7, fireRate: 1.65, splash: 0, minRange: 0 },
@@ -193,12 +239,12 @@ export const BUILDINGS = {
 
   mortar: {
     id: 'mortar',
-    name: '等离子迫击炮',
+    name: '迫击炮',
     category: 'defense',
     size: 2,
     unlockTH: 2,
     maxCountByTH: [0, 1, 1, 2, 2],
-    desc: '超远射程重型曲射等离子炮，落地触发大范围高能冲击波，但近身区域存在射击盲区。',
+    desc: '超远射程的重型曲射迫击炮，重弹落地范围轰炸人群，但近身存在盲区。',
     levels: [
       { level: 1, costGold: 900, costElixir: 0, buildTimeSec: 10, hp: 460, damage: 58, range: 9.0, fireRate: 0.28, splash: 1.8, minRange: 2.8 },
       { level: 2, costGold: 2100, costElixir: 0, buildTimeSec: 28, hp: 600, damage: 78, range: 9.2, fireRate: 0.29, splash: 1.85, minRange: 2.8 },
@@ -210,12 +256,12 @@ export const BUILDINGS = {
 
   wizardtower: {
     id: 'wizardtower',
-    name: '电弧棱镜塔',
+    name: '法师塔',
     category: 'defense',
     size: 2,
     unlockTH: 3,
     maxCountByTH: [0, 0, 1, 2, 2],
-    desc: '悬浮高压特斯拉棱镜核心，对密集冲锋的敌军倾泻连锁紫青电弧范围伤害。',
+    desc: '螺旋石塔顶端的奥术晶球，对密集进攻的敌军持续轰出高爆奥术范围魔法。',
     levels: [
       { level: 1, costGold: 2200, costElixir: 0, buildTimeSec: 10, hp: 540, damage: 30, range: 5.6, fireRate: 0.8, splash: 1.35, minRange: 0 },
       { level: 2, costGold: 4200, costElixir: 0, buildTimeSec: 30, hp: 700, damage: 42, range: 5.8, fireRate: 0.82, splash: 1.4, minRange: 0 },
@@ -231,7 +277,9 @@ export const BUILDING_LIST = Object.values(BUILDINGS);
 export const TROOPS = {
   barbarian: {
     id: 'barbarian',
-    name: '赛博突击兵',
+    name: '狂战野蛮人',
+    roleClass: 'assassin',
+    roleTag: '近战突袭',
     unlockTH: 1,
     housing: 1,
     trainCostElixir: 25,
@@ -243,7 +291,7 @@ export const TROOPS = {
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 1,
-    desc: '手持高频光刃的近战先锋，攻防均衡、造价低廉，适合海量集团突击。',
+    desc: '手持重剑的无畏勇士，攻守均衡造价低，适合结队冲锋撕开突破口。',
     levels: [
       { level: 1, hp: 95, dps: 18, upgradeCostElixir: 0 },
       { level: 2, hp: 125, dps: 24, upgradeCostElixir: 600 },
@@ -255,7 +303,9 @@ export const TROOPS = {
 
   archer: {
     id: 'archer',
-    name: '霓虹狙手',
+    name: '精灵弓箭手',
+    roleClass: 'marksman',
+    roleTag: '远程射手',
     unlockTH: 1,
     housing: 1,
     trainCostElixir: 35,
@@ -267,7 +317,7 @@ export const TROOPS = {
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 1,
-    desc: '敏捷的电磁激光射手，能隔着激光防壁远程点射目标，配合前排极具威胁。',
+    desc: '百步穿杨的精灵射手，可隔着城墙远程点杀建筑，搭配前排肉盾威力倍增。',
     levels: [
       { level: 1, hp: 52, dps: 16, upgradeCostElixir: 0 },
       { level: 2, hp: 68, dps: 22, upgradeCostElixir: 700 },
@@ -279,7 +329,9 @@ export const TROOPS = {
 
   giant: {
     id: 'giant',
-    name: '重装机甲',
+    name: '重甲巨人',
+    roleClass: 'tank',
+    roleTag: '前排肉盾',
     unlockTH: 2,
     housing: 5,
     trainCostElixir: 180,
@@ -291,7 +343,7 @@ export const TROOPS = {
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 1,
-    desc: '身披厚重钛金外骨骼的攻坚堡垒，优先摧毁敌方防御塔，为全军吸收海量火力。',
+    desc: '体格魁梧的钢铁壁垒，血厚防高且优先直扑加农炮与箭塔，为后排扛下火力。',
     levels: [
       { level: 1, hp: 480, dps: 24, upgradeCostElixir: 0 },
       { level: 2, hp: 640, dps: 33, upgradeCostElixir: 1200 },
@@ -303,7 +355,9 @@ export const TROOPS = {
 
   goblin: {
     id: 'goblin',
-    name: '数据窃贼',
+    name: '影刃掠夺者',
+    roleClass: 'assassin',
+    roleTag: '极速突袭',
     unlockTH: 2,
     housing: 1,
     trainCostElixir: 30,
@@ -315,7 +369,7 @@ export const TROOPS = {
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 2,
-    desc: '疾风般的暗网渗透者，直扑矿机、能源井与中枢塔，对资源设施造成双倍破坏。',
+    desc: '疾风般的哥布林潜行者，直扑金矿与储金罐，对资源建筑造成双倍破坏。',
     levels: [
       { level: 1, hp: 60, dps: 20, upgradeCostElixir: 0 },
       { level: 2, hp: 80, dps: 27, upgradeCostElixir: 800 },
@@ -327,7 +381,9 @@ export const TROOPS = {
 
   wallbreaker: {
     id: 'wallbreaker',
-    name: '脉冲爆破手',
+    name: '爆破炸弹人',
+    roleClass: 'assassin',
+    roleTag: '破墙突袭',
     unlockTH: 2,
     housing: 2,
     trainCostElixir: 120,
@@ -339,7 +395,7 @@ export const TROOPS = {
     splash: 1.5,
     wallMultiplier: 14,
     resourceMultiplier: 1,
-    desc: '携带高能电磁破壁核心的爆破专家，贴近激光防壁自爆撕开突破口。',
+    desc: '抱着巨型黑铁炸弹冲向城墙，瞬间炸开大缺口引导大军长驱直入。',
     levels: [
       { level: 1, hp: 48, dps: 38, upgradeCostElixir: 0 },
       { level: 2, hp: 64, dps: 54, upgradeCostElixir: 1100 },
@@ -355,7 +411,7 @@ export const TROOP_ORDER = ['barbarian', 'archer', 'giant', 'goblin', 'wallbreak
 export const SPELLS = {
   rage: {
     id: 'rage',
-    name: '超频协议',
+    name: '狂暴法术',
     unlockTH: 2,
     costElixir: 260,
     radius: 3.6,
@@ -365,11 +421,11 @@ export const SPELLS = {
     attackRateBoost: 0.65,
     damageBoost: 0.35,
     color: '#c084fc',
-    desc: '投射紫色量子超频力场，区域内我军移速+55%、攻速+65%、伤害+35%，持续12秒。',
+    desc: '降下紫色狂暴魔法阵，圈内友军移速+55%、攻速+65%、攻击+35%，持续12秒。',
   },
   heal: {
     id: 'heal',
-    name: '纳米修复场',
+    name: '治疗法术',
     unlockTH: 2,
     costElixir: 260,
     radius: 3.6,
@@ -377,7 +433,7 @@ export const SPELLS = {
     power: 68,
     healPerSec: 68,
     color: '#34d399',
-    desc: '释放翠绿纳米修复脉冲圈，每秒为圈内友军持续修补装甲与生命值，稳住前排防线。',
+    desc: '降下金翠疗愈法阵，每秒为圈内友军持续恢复大量生命值，稳住前排肉盾。',
   },
 };
 
@@ -394,7 +450,8 @@ export const HEROES = {
     color: '#f43f5e',
     accent: '#22d3ee',
     traits: ['cyberboss', 'bastion'],
-    role: '近战壁垒',
+    roleClass: 'tank',
+    role: '肉盾·护盾壁垒',
     range: 0.95,
     speed: 1.95,
     attackRate: 0.85,
@@ -418,7 +475,8 @@ export const HEROES = {
     color: '#ec4899',
     accent: '#a3e635',
     traits: ['streetdemon', 'rapidfire'],
-    role: '远程爆发',
+    roleClass: 'marksman',
+    role: '射手·范围爆破',
     range: 4.2,
     speed: 2.25,
     attackRate: 1.15,
@@ -442,7 +500,8 @@ export const HEROES = {
     color: '#38bdf8',
     accent: '#f8fafc',
     traits: ['animasquad', 'rapidfire'],
-    role: '穿甲真伤',
+    roleClass: 'marksman',
+    role: '射手·穿甲真伤',
     range: 4.4,
     speed: 2.4,
     attackRate: 1.25,
@@ -466,7 +525,8 @@ export const HEROES = {
     color: '#f59e0b',
     accent: '#fef08a',
     traits: ['animasquad', 'bastion'],
-    role: '前排控场',
+    roleClass: 'tank',
+    role: '肉盾·日炎群控',
     range: 1.0,
     speed: 1.85,
     attackRate: 0.75,
@@ -490,9 +550,10 @@ export const HEROES = {
     color: '#a3e635',
     accent: '#22d3ee',
     traits: ['exotech', 'rapidfire'],
-    role: '闪电链输出',
-    range: 4.0,
-    speed: 2.6,
+    roleClass: 'assassin',
+    role: '突袭·电弧穿插',
+    range: 2.6,
+    speed: 2.85,
     attackRate: 1.3,
     maxMana: 60,
     startMana: 20,
@@ -514,7 +575,8 @@ export const HEROES = {
     color: '#c084fc',
     accent: '#f472b6',
     traits: ['streetdemon', 'bastion'],
-    role: '群控护盾',
+    roleClass: 'mage',
+    role: '法师·群控护盾',
     range: 1.35,
     speed: 2.05,
     attackRate: 0.85,
@@ -538,7 +600,8 @@ export const HEROES = {
     color: '#fb7185',
     accent: '#fbbf24',
     traits: ['cyberboss', 'streetdemon'],
-    role: '终极BOSS机甲',
+    roleClass: 'tank',
+    role: '肉盾·终极巨擘',
     range: 1.15,
     speed: 1.95,
     attackRate: 0.9,
@@ -562,7 +625,8 @@ export const HEROES = {
     color: '#fbbf24',
     accent: '#22d3ee',
     traits: ['godofnet', 'exotech'],
-    role: '数据风暴领袖',
+    roleClass: 'assassin',
+    role: '突袭·圣剑统帅',
     range: 1.3,
     speed: 2.15,
     attackRate: 0.95,
@@ -768,7 +832,7 @@ export const HACK_AUGMENTS = [
     tierLabel: '银阶协议',
     color: '#ec4899',
     icon: 'graffiti',
-    desc: '战场额外绘出 3 个霓虹签名格，经过或驻足的友军攻击 +25%、生命 +20%。',
+    desc: '战场额外绘出 3 个强攻增益符文格，驻足的友军攻击 +25%、生命 +20%。',
     effectKey: 'extraPaintedHexes',
     params: { count: 3, atkBonus: 0.25, hpBonus: 0.2 },
   },
@@ -790,7 +854,7 @@ export const HACK_AUGMENTS = [
     tierLabel: '金阶协议',
     color: '#fbbf24',
     icon: 'bounty',
-    desc: '本次入侵掠夺信用点与能源提升 75%，每波通关额外掉落 35 枚赛博芯片。',
+    desc: '本次远征掠夺金币与圣水提升 75%，每波通关额外掉落 35 枚赛博芯片。',
     effectKey: 'lootMultiplier',
     params: { goldMult: 1.75, elixirMult: 1.75, bonusChips: 35 },
   },
@@ -834,7 +898,7 @@ export const HACK_AUGMENTS = [
     tierLabel: '银阶协议',
     color: '#fb7185',
     icon: 'wallmelt',
-    desc: '全军对激光防壁造成 2.8 倍熔解伤害，且开战免费支援 2 名脉冲爆破手。',
+    desc: '全军对石砌城墙造成 2.8 倍爆破伤害，且开战免费支援 2 名爆破炸弹人。',
     effectKey: 'wallDamageMult',
     params: { mult: 2.8, bonusWallbreakers: 2 },
   },
@@ -887,8 +951,8 @@ export function getLeague(trophies = 0) {
 export const QUESTS = [
   {
     id: 'q_collect_1',
-    name: '算力开采',
-    desc: '从信用点矿机与霓虹能源井累计收取 500 点资源',
+    name: '初尝丰收',
+    desc: '从部落金矿与圣水收集器累计收取 500 点资源',
     metric: 'resourcesCollected',
     target: 500,
     rewardGold: 220,
@@ -899,7 +963,7 @@ export const QUESTS = [
   {
     id: 'q_recruit_hero',
     name: '酒馆招募',
-    desc: '在弈子酒馆累计招募 3 名赛博英雄弈子',
+    desc: '在英雄酒馆累计招募 3 名赛博之城英雄',
     metric: 'heroesRecruited',
     target: 3,
     rewardGold: 360,
@@ -910,7 +974,7 @@ export const QUESTS = [
   {
     id: 'q_star_up_2',
     name: '三合一升星',
-    desc: '集齐 3 张同名同星弈子，合成 1 位 2★ 赛博英雄',
+    desc: '集齐 3 张同名同星英雄，合成 1 位 2★ 英雄',
     metric: 'maxHeroStar',
     target: 2,
     rewardGold: 550,
@@ -921,7 +985,7 @@ export const QUESTS = [
   {
     id: 'q_train_1',
     name: '整备军团',
-    desc: '在赛博兵营累计训练 15 名战术士兵',
+    desc: '在部落兵营累计训练 15 名部落士兵',
     metric: 'troopsTrained',
     target: 15,
     rewardGold: 260,
@@ -931,8 +995,8 @@ export const QUESTS = [
   },
   {
     id: 'q_first_win',
-    name: '初入霓虹',
-    desc: '在赛博战役或霓虹掠夺中赢得第 1 场进攻胜利',
+    name: '初战告捷',
+    desc: '在部落战役或随机掠夺中赢得第 1 场攻城胜利',
     metric: 'attacksWon',
     target: 1,
     rewardGold: 400,
@@ -943,7 +1007,7 @@ export const QUESTS = [
   {
     id: 'q_arena_win_1',
     name: '弈战首胜',
-    desc: '在 6×4 赛博弈战竞技场赢得 1 场英雄对决',
+    desc: '在 6×4 弈子竞技场赢得 1 场英雄对决',
     metric: 'arenaWins',
     target: 1,
     rewardGold: 500,
@@ -953,8 +1017,8 @@ export const QUESTS = [
   },
   {
     id: 'q_hack_clear_1',
-    name: '协议破壁者',
-    desc: '完整通关 1 次 5 波「黑客入侵协议」远征',
+    name: '秘境破壁者',
+    desc: '完整通关 1 次 5 波「秘境强化」远征',
     metric: 'hackRunsWon',
     target: 1,
     rewardGold: 900,
@@ -965,7 +1029,7 @@ export const QUESTS = [
   {
     id: 'q_three_star_1',
     name: '完美清场',
-    desc: '在进攻战斗中取得 1 次三星完胜',
+    desc: '在攻城战斗中取得 1 次三星完胜',
     metric: 'threeStarWins',
     target: 1,
     rewardGold: 500,
@@ -975,8 +1039,8 @@ export const QUESTS = [
   },
   {
     id: 'q_build_walls',
-    name: '激光矩阵',
-    desc: '据点中激光防壁总数达到 16 块',
+    name: '坚壁清野',
+    desc: '部落领地中石砌城墙总数达到 16 段',
     metric: 'wallCount',
     target: 16,
     rewardGold: 450,
@@ -997,8 +1061,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_2',
-    name: '中枢升级',
-    desc: '将霓虹中枢塔升级至 2 级，解锁 3 人弈子编队与协议法术',
+    name: '主城扩建',
+    desc: '将部落大本营升级至 2 级，解锁 3 人英雄编队与法术',
     metric: 'thLevel',
     target: 2,
     rewardGold: 750,
@@ -1008,8 +1072,8 @@ export const QUESTS = [
   },
   {
     id: 'q_upgrade_troop',
-    name: '义体改装',
-    desc: '累计完成 1 次战术兵种等级研究提升',
+    name: '奥术强化',
+    desc: '累计完成 1 次部落兵种科技升级',
     metric: 'troopUpgrades',
     target: 1,
     rewardGold: 650,
@@ -1019,8 +1083,8 @@ export const QUESTS = [
   },
   {
     id: 'q_campaign_12',
-    name: '制霸暗区',
-    desc: '在赛博战役中累计获得 12 颗星',
+    name: '横扫绿野',
+    desc: '在部落战役中累计获得 12 颗星',
     metric: 'campaignTotalStars',
     target: 12,
     rewardGold: 1300,
@@ -1030,8 +1094,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_3',
-    name: '高空崛起',
-    desc: '将霓虹中枢塔升级至 3 级，解锁电弧棱镜塔与 4 人编队',
+    name: '雄城崛起',
+    desc: '将部落大本营升级至 3 级，解锁法师塔与 4 人编队',
     metric: 'thLevel',
     target: 3,
     rewardGold: 1800,
@@ -1041,7 +1105,7 @@ export const QUESTS = [
   },
   {
     id: 'q_trophies_300',
-    name: '白银黑客',
+    name: '白银统帅',
     desc: '掠夺奖杯数达到 300，晋升白银联赛',
     metric: 'trophies',
     target: 300,
@@ -1052,7 +1116,7 @@ export const QUESTS = [
   },
   {
     id: 'q_defense_3',
-    name: '防线指挥官',
+    name: '防线统帅',
     desc: '累计赢得 3 次家园防线守城演练',
     metric: 'defenseWins',
     target: 3,
@@ -1063,8 +1127,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_4',
-    name: '赛博帝国',
-    desc: '将霓虹中枢塔升级至 4 级，解锁 5 人弈子编队',
+    name: '黄金帝国',
+    desc: '将部落大本营升级至 4 级，解锁 5 人英雄编队',
     metric: 'thLevel',
     target: 4,
     rewardGold: 4000,
@@ -1074,8 +1138,8 @@ export const QUESTS = [
   },
   {
     id: 'q_campaign_30',
-    name: '霓虹霸主',
-    desc: '在赛博战役中累计获得 30 颗星',
+    name: '绿野霸主',
+    desc: '在部落战役中累计获得 30 颗星',
     metric: 'campaignTotalStars',
     target: 30,
     rewardGold: 6500,
@@ -1159,8 +1223,8 @@ function buildValidatedLayout(prefix, items, wallRects = [], wallPoints = []) {
 export const CAMPAIGN_LEVELS = [
   {
     id: 1,
-    name: '黑市前哨',
-    subtitle: '初入霓虹暗区，一鼓作气夺下首胜',
+    name: '绿林前哨',
+    subtitle: '初入绿野部落，一鼓作气夺下首胜',
     difficulty: '新手',
     thLevel: 1,
     rewardGold: 650,
@@ -1182,8 +1246,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 2,
-    name: '霓虹环道',
-    subtitle: '双塔火力网，分散小队快速突破',
+    name: '双塔渡口',
+    subtitle: '加农炮与箭塔协防，分散小队突破',
     difficulty: '简单',
     thLevel: 1,
     rewardGold: 900,
@@ -1210,8 +1274,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 3,
-    name: '源计划冷库',
-    subtitle: '激光防壁初次合围，强攻破门直取中枢',
+    name: '石墙营垒',
+    subtitle: '石砌城墙初次合围，破门直取大本营',
     difficulty: '简单',
     thLevel: 2,
     rewardGold: 1300,
@@ -1235,8 +1299,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 4,
-    name: '街头涂鸦区',
-    subtitle: '等离子迫击炮现身，切忌兵力扎堆',
+    name: '烽火炮台',
+    subtitle: '迫击炮远程轰炸，切忌兵力扎堆',
     difficulty: '普通',
     thLevel: 2,
     rewardGold: 1750,
@@ -1262,7 +1326,7 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 5,
-    name: '双闸货运港',
+    name: '双门关隘',
     subtitle: '左右双门联防，先拆炮塔再收割',
     difficulty: '普通',
     thLevel: 2,
@@ -1292,8 +1356,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 6,
-    name: '电弧中继站',
-    subtitle: '电弧棱镜塔坐镇，重装弈子抗伤最稳妥',
+    name: '奥术高塔',
+    subtitle: '法师塔群伤坐镇，肉盾抗伤最稳妥',
     difficulty: '进阶',
     thLevel: 3,
     rewardGold: 3000,
@@ -1322,8 +1386,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 7,
-    name: '幻灵十字堡',
-    subtitle: '内城重重隔断，脉冲爆破手开路显神威',
+    name: '十字坚城',
+    subtitle: '内城石墙隔断，爆破炸弹人开路显神威',
     difficulty: '进阶',
     thLevel: 3,
     rewardGold: 3900,
@@ -1359,8 +1423,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 8,
-    name: '黑曜数据城',
-    subtitle: '六塔交叉火力网，双层光壁密不透风',
+    name: '黑石要塞',
+    subtitle: '六塔交叉火力网，双层城墙密不透风',
     difficulty: '困难',
     thLevel: 3,
     rewardGold: 5000,
@@ -1394,8 +1458,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 9,
-    name: '超频高架港',
-    subtitle: '双等离子炮交叉轰炸，配合纳米修复推进',
+    name: '双炮高地',
+    subtitle: '双迫击炮交叉轰炸，配合治疗法术推进',
     difficulty: '困难',
     thLevel: 4,
     rewardGold: 6400,
@@ -1429,8 +1493,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 10,
-    name: '暗网棱镜廊',
-    subtitle: '洋红重壁护卫双电弧塔，善用超频协议速破',
+    name: '秘法星廊',
+    subtitle: '重甲城墙护卫双法师塔，狂暴法术速破',
     difficulty: '精英',
     thLevel: 4,
     rewardGold: 8200,
@@ -1465,8 +1529,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 11,
-    name: '赛博核心堡',
-    subtitle: '五级霓虹要塞全面布防，考验顶级羁绊配阵',
+    name: '黄金王城',
+    subtitle: '五级雄城全面布防，考验顶级羁绊配阵',
     difficulty: '史诗',
     thLevel: 5,
     rewardGold: 10800,
@@ -1502,8 +1566,8 @@ export const CAMPAIGN_LEVELS = [
   },
   {
     id: 12,
-    name: '赛博中枢塔',
-    subtitle: '浮空都市终极核心，登顶赛博之城巅峰',
+    name: '圣光王座',
+    subtitle: '绿野终极城堡，登顶部落之巅',
     difficulty: '传说',
     thLevel: 5,
     rewardGold: 15000,
@@ -1543,17 +1607,17 @@ export const CAMPAIGN_LEVELS = [
 // ==================== 随机掠夺 / 黑客入侵 / 守城 / 竞技场生成器 ====================
 
 const CLAN_PREFIXES = [
-  '源计划', '霓虹', '黑曜', '暗网', '超频', '脉冲', '幻灵', '零号',
-  '量子', '街头', '棱镜', '赤焰', '苍穹', '星链', '铁幕', '电弧',
+  '烈焰', '苍穹', '翡翠', '黄金', '雷霆', '赤岩', '星辰', '雄狮',
+  '霜狼', '铁盾', '圣光', '青龙', '风暴', '黑石', '银月', '烽火',
 ];
 const CLAN_SUFFIXES = [
-  '财团', '据点', '议会', '黑市', '中枢', '矩阵', '重工', '战网',
+  '部落', '城堡', '要塞', '营地', '王庭', '堡垒', '军团', '领地',
 ];
 const RAID_SUBTITLES = [
-  '加密金库满溢，速战速决劫掠资源',
-  '激光防线严密，推荐携弈子破阵',
-  '高危赛博据点，胜则斩获丰厚芯片',
-  '暗网浮空平台，防线侧翼存在缺口',
+  '金库圣水满溢，速战速决劫掠资源',
+  '城墙防线严密，推荐携英雄破阵',
+  '高赏金部落要塞，胜则斩获丰厚芯片',
+  '绿野边境堡垒，防线侧翼存在缺口',
 ];
 
 function randInt(min, max) {
@@ -1738,11 +1802,11 @@ export function generateRaidBase(thLevel = 1, trophies = 0) {
 // 创新模式一：黑客入侵协议 5 波远征敌阵生成器（waveIndex: 1..5）
 const HACK_WAVE_META = [
   null,
-  { name: '外围防火墙节点', subtitle: '第 1 波 · 试探外网防线，叠加首个黑客协议', difficulty: '入门入侵' },
-  { name: '加密代理枢纽', subtitle: '第 2 波 · 双协议协同发威，攻破代理服务器', difficulty: '常规入侵' },
-  { name: '源计划防卫矩阵', subtitle: '第 3 波 · 中继火力增强，善用弈子大招破壁', difficulty: '高危入侵' },
-  { name: '棱镜安全内核', subtitle: '第 4 波 · 精英级防御网，多协议联动爆发', difficulty: '极危入侵' },
-  { name: '赛博中枢主脑', subtitle: '第 5 波 · 终极首领节点，通关狂揽海量芯片与宝石！', difficulty: '终极核心' },
+  { name: '边境哨塔阵', subtitle: '第 1 波 · 试探外围防线，叠加首个强化秘技', difficulty: '入门远征' },
+  { name: '双桥守备营', subtitle: '第 2 波 · 双强化协同发威，攻破守备阵地', difficulty: '常规远征' },
+  { name: '黑铁炮垒群', subtitle: '第 3 波 · 炮塔火力增强，善用英雄大招破壁', difficulty: '高危远征' },
+  { name: '秘法内城墙', subtitle: '第 4 波 · 精英级防御网，多强化联动爆发', difficulty: '极危远征' },
+  { name: '圣光大本营', subtitle: '第 5 波 · 终极首领城堡，通关狂揽海量芯片与宝石！', difficulty: '终极王城' },
 ];
 
 export function generateHackWaveBase(waveIndex = 1, thLevel = 1) {
@@ -1787,10 +1851,10 @@ export function generateHackWaveBase(waveIndex = 1, thLevel = 1) {
 
 // 创新模式二：6×4 赛博弈战竞技场对手生成器
 const ARENA_PRESET_COMP = [
-  { name: '街头霓虹暴走团', title: '街头恶魔 · 火力狂徒', heroes: ['poppy', 'jinx', 'neeko', 'vayne', 'kobuko', 'zeri'] },
-  { name: '幻灵轨道护卫队', title: '幻灵战队 · 重装壁垒', heroes: ['leona', 'vayne', 'poppy', 'zeri', 'garen', 'jinx'] },
-  { name: '源计划高压电弧组', title: '源计划 · 网络之神', heroes: ['poppy', 'zeri', 'leona', 'garen', 'vayne', 'neeko'] },
-  { name: '赛博老大终极机甲', title: '赛博老大 · 街头恶魔', heroes: ['poppy', 'jinx', 'kobuko', 'neeko', 'leona', 'garen'] },
+  { name: '烈焰金铲营', title: '街头恶魔 · 火力狂徒', heroes: ['poppy', 'jinx', 'neeko', 'vayne', 'kobuko', 'zeri'] },
+  { name: '幻灵先锋营', title: '幻灵战队 · 重装壁垒', heroes: ['leona', 'vayne', 'poppy', 'zeri', 'garen', 'jinx'] },
+  { name: '雷霆重装团', title: '源计划 · 雷霆锋芒', heroes: ['poppy', 'zeri', 'leona', 'garen', 'vayne', 'neeko'] },
+  { name: '王庭近卫队', title: '赛博老大 · 街头恶魔', heroes: ['poppy', 'jinx', 'kobuko', 'neeko', 'leona', 'garen'] },
 ];
 
 export function generateArenaOpponent(thLevel = 1, arenaRating = 1000) {
@@ -1870,7 +1934,7 @@ export function generateArenaOpponent(thLevel = 1, arenaRating = 1000) {
     title: preset.title,
     rating: enemyRating,
     thLevel: th,
-    difficulty: ratingTier <= 0 ? '赛博新秀' : ratingTier === 1 ? '街头好手' : ratingTier === 2 ? '精英黑客' : '霓虹王者',
+    difficulty: ratingTier <= 0 ? '竞技新秀' : ratingTier === 1 ? '部落好手' : ratingTier === 2 ? '精英统帅' : '传说王者',
     rewardGold,
     rewardElixir,
     rewardChips,
