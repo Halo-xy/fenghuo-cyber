@@ -1,59 +1,56 @@
-// 《烽火部落：赛博之城》4.0 核心游戏配置、1~5级城堡阶梯演进、守城怪物与多模式关卡生成器
+// 《烽火部落：赛博之城》5.0 核心游戏配置、1~5级赛博城堡阶梯演进、守城怪物与单主线关卡生成器
 // 纯原生 ES Module，零外部依赖，100% 简体中文文案
 //
 // 单位约定（供战斗引擎、渲染器与界面统一对齐）：
 // - 基地网格：0 .. GRID_SIZE - 1（18x18），建筑坐标 (x, y) 为左上角整数格，占据 [x, x+size-1] x [y, y+size-1]
-// - 竞技场网格：ARENA_COLS = 6（列 0..5）× ARENA_ROWS = 4（行 0..3，上方 0..1 为敌方，下方 2..3 为我方）
 // - 防御建筑：damage = 单发伤害；fireRate = 每秒开火次数（开火间隔 = 1 / fireRate）；range / minRange / splash = 格数
-// - 兵种、弈子与守城怪物：hp = 生命值；dps = 每秒伤害；attackRate = 每秒攻击次数（单次伤害 = dps / attackRate）；speed = 每秒移动格数
+// - 兵种、英雄与守城怪物：hp = 生命值；dps = 每秒伤害；attackRate = 每秒攻击次数（单次伤害 = dps / attackRate）；speed = 每秒移动格数
 // - 法术：radius = 作用半径（格）；durationSec = 持续秒数；power = 超频倍率(1.55) / 纳米修复每秒回血量(68)
 
 export const GRID_SIZE = 18;
-export const ARENA_COLS = 6;
-export const ARENA_ROWS = 4;
 
 // ==================== 1~5 级赛博城堡阶梯演进体系 ====================
 export const TOWNHALL_TIERS = {
   1: {
     level: 1,
-    name: '拓荒前哨',
-    tagline: '石木营基配微型蓝光能源天线，绿野拓荒的梦想起点',
-    unlocks: ['赛博金矿', '圣水收集井', '能源储金罐', '圣水储能瓶', '赛博兵营', '赛博加农炮', '能量石墙(8段)', '2人英雄编队'],
+    name: '赛博前哨',
+    tagline: '紧凑亮白钛金与枪灰装甲指挥舱配全息天线，阳光绿野建城的起点',
+    unlocks: ['赛博金矿', '晶能收集井', '能源储金罐', '晶能储能瓶', '赛博兵营', '赛博加农炮', '赛博城墙(8段)', '2人英雄编队'],
   },
   2: {
     level: 2,
-    name: '合金石堡',
-    tagline: '加固合金石垒与钛白装甲斜顶，全息部落旗迎风展开',
-    unlocks: ['激光箭塔', '第2座金矿与收集井', '狂暴/治疗法术', '巨人/掠夺者/炸弹人', '3人英雄编队'],
+    name: '合金要塞',
+    tagline: '双层加固钛金重装甲堡垒与雷达穹顶，青蓝全息战旗迎风展开',
+    unlocks: ['激光箭塔', '第2座金矿与收集井', '狂暴/治疗法术', '爆破拆墙兵', '3人英雄编队'],
   },
   3: {
     level: 3,
-    name: '赛博要塞',
-    tagline: '双层立体要塞矗立能量晶塔，护盾环与能源管线交织',
-    unlocks: ['脉冲迫击炮', '奥术科技所', '高阶士兵锻造', '能量石墙(36段)', '4人英雄编队'],
+    name: '能源堡垒',
+    tagline: '双层立体八角要塞矗立中央青蓝能量晶塔，四向护盾发射柱环绕',
+    unlocks: ['脉冲迫击炮', '奥术科技所', '高阶士兵锻造', '赛博城墙(36段)', '4人英雄编队'],
   },
   4: {
     level: 4,
-    name: '霓虹金堡',
-    tagline: '三层浮空晶核主堡披覆鎏金装甲，青金双能量柱耀目生辉',
-    unlocks: ['奥术法师塔', '双迫击炮交叉防线', '能量石墙(54段)', '5人英雄编队'],
+    name: '鎏金晶堡',
+    tagline: '三层白钛鎏金主堡配双子能量尖塔，顶冠悬浮晶核与鎏金全息光环',
+    unlocks: ['奥术法师塔', '双迫击炮交叉防线', '赛博城墙(54段)', '5人英雄编队'],
   },
   5: {
     level: 5,
-    name: '圣光王城',
-    tagline: '宏伟多层鎏金白钛赛博宏殿，悬浮光翼与能量王冠加冕王者',
+    name: '霓虹王城',
+    tagline: '宏伟多层鎏金白钛赛博王殿，双浮空光环与四翼流光能量光翼加冕',
     unlocks: ['全建筑5级满阶进化', '终极防御满编阵列', '6人王牌英雄满编'],
   },
 };
 
-// ==================== 6 步「从零开始」拓荒引导定义 ====================
+// ==================== 6 步「从零开始」建城引导定义 ====================
 export const TUTORIAL_STEPS = [
   { step: 0, title: '修建第 1 座赛博金矿', target: 'goldmine', desc: '点击建造→资源，在绿野空地亲手建起你的第 1 座赛博金矿' },
   { step: 1, title: '修建第 1 座赛博兵营', target: 'barracks', desc: '建起赛博兵营，大幅扩充部落出征人口并集结军团' },
-  { step: 2, title: '修建第 1 座赛博加农炮', target: 'cannon', desc: '架设赛博加农炮，为拓荒前哨筑起第一道城防火力' },
+  { step: 2, title: '修建第 1 座赛博加农炮', target: 'cannon', desc: '架设赛博加农炮，为赛博前哨筑起第一道城防火力' },
   { step: 3, title: '酒馆识职业并招募英雄', target: 'tavern', desc: '前往英雄酒馆认识肉盾/突袭/射手/法师四大职业并招募 1 位英雄' },
   { step: 4, title: '首战攻城打怪拿三星', target: 'campaign1', desc: '出征第 1 关绿林前哨，击溃守城巡逻怪、推平敌堡拿经验升级' },
-  { step: 5, title: '领取首领拓荒大礼包', target: 'reward', desc: '领取丰厚拓荒礼，蓄力升级 2 级大本营进化【合金石堡】！' },
+  { step: 5, title: '领取首领建城大礼包', target: 'reward', desc: '领取丰厚启动资源，升级 2 级大本营进化【合金要塞】！' },
 ];
 
 // ==================== 金铲铲式四大职业定位分类 ====================
@@ -186,7 +183,7 @@ export const BUILDINGS = {
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 2, 3, 3],
-    desc: '高强度钛框水晶储能穹顶，成倍扩容紫色圣水库存，确保大军源源不断整备出征。',
+    desc: '高强度钛框水晶穹顶，大幅扩充圣水存储上限，保障大军持续整备出征。',
     levels: [
       { level: 1, costGold: 180, costElixir: 0, buildTimeSec: 6, hp: 550, capacity: 1600 },
       { level: 2, costGold: 560, costElixir: 0, buildTimeSec: 18, hp: 780, capacity: 3400 },
@@ -206,9 +203,9 @@ export const BUILDINGS = {
     desc: '全息沙盘与石木校场结合的训练营地，建造与升级可显著扩充部落出征兵力上限。',
     levels: [
       { level: 1, costGold: 0, costElixir: 220, buildTimeSec: 6, hp: 420, campSpace: 25, unlockTroop: 'barbarian' },
-      { level: 2, costGold: 0, costElixir: 720, buildTimeSec: 20, hp: 540, campSpace: 35, unlockTroop: 'giant' },
-      { level: 3, costGold: 0, costElixir: 1700, buildTimeSec: 50, hp: 680, campSpace: 45, unlockTroop: 'goblin' },
-      { level: 4, costGold: 0, costElixir: 3600, buildTimeSec: 100, hp: 840, campSpace: 55, unlockTroop: 'wallbreaker' },
+      { level: 2, costGold: 0, costElixir: 720, buildTimeSec: 20, hp: 540, campSpace: 35, unlockTroop: 'wallbreaker' },
+      { level: 3, costGold: 0, costElixir: 1700, buildTimeSec: 50, hp: 680, campSpace: 45, unlockTroop: null },
+      { level: 4, costGold: 0, costElixir: 3600, buildTimeSec: 100, hp: 840, campSpace: 55, unlockTroop: null },
       { level: 5, costGold: 0, costElixir: 7000, buildTimeSec: 160, hp: 1020, campSpace: 65, unlockTroop: null },
     ],
   },
@@ -367,33 +364,33 @@ export const MONSTER_ORDER = ['guardian', 'boss_mech'];
 export const TROOPS = {
   barbarian: {
     id: 'barbarian',
-    name: '狂战野蛮人',
+    name: '近战能源兵',
     roleClass: 'assassin',
     roleTag: '近战突袭',
     unlockTH: 1,
     housing: 1,
     trainCostElixir: 25,
     trainTimeSec: 2,
-    speed: 2.1,
-    range: 0.75,
-    attackRate: 1.0,
+    speed: 2.15,
+    range: 0.78,
+    attackRate: 1.05,
     preferredTarget: 'any',
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 1,
-    desc: '手持重剑的无畏勇士，攻守均衡造价低，适合结队冲锋撕开突破口。',
+    desc: '轻科技白钛护甲近战士兵，手持青蓝能量战刃成群冲锋，造价低且拆城爽快。',
     levels: [
-      { level: 1, hp: 95, dps: 18, upgradeCostElixir: 0 },
-      { level: 2, hp: 125, dps: 24, upgradeCostElixir: 600 },
-      { level: 3, hp: 165, dps: 32, upgradeCostElixir: 1600 },
-      { level: 4, hp: 215, dps: 43, upgradeCostElixir: 3600 },
-      { level: 5, hp: 280, dps: 56, upgradeCostElixir: 7200 },
+      { level: 1, hp: 115, dps: 20, upgradeCostElixir: 0 },
+      { level: 2, hp: 150, dps: 27, upgradeCostElixir: 600 },
+      { level: 3, hp: 195, dps: 36, upgradeCostElixir: 1600 },
+      { level: 4, hp: 255, dps: 48, upgradeCostElixir: 3600 },
+      { level: 5, hp: 330, dps: 62, upgradeCostElixir: 7200 },
     ],
   },
 
   archer: {
     id: 'archer',
-    name: '精灵弓箭手',
+    name: '远程光箭兵',
     roleClass: 'marksman',
     roleTag: '远程射手',
     unlockTH: 1,
@@ -401,102 +398,50 @@ export const TROOPS = {
     trainCostElixir: 35,
     trainTimeSec: 2,
     speed: 2.25,
-    range: 3.6,
-    attackRate: 1.1,
+    range: 3.7,
+    attackRate: 1.15,
     preferredTarget: 'any',
     splash: 0,
     wallMultiplier: 1,
     resourceMultiplier: 1,
-    desc: '百步穿杨的精灵射手，可隔着城墙远程点杀建筑，搭配前排肉盾威力倍增。',
+    desc: '轻科技光弓射手，可隔着赛博城墙远程齐射能量光箭，搭配前排肉盾英雄输出极稳。',
     levels: [
-      { level: 1, hp: 52, dps: 16, upgradeCostElixir: 0 },
-      { level: 2, hp: 68, dps: 22, upgradeCostElixir: 700 },
-      { level: 3, hp: 90, dps: 30, upgradeCostElixir: 1800 },
-      { level: 4, hp: 118, dps: 40, upgradeCostElixir: 4000 },
-      { level: 5, hp: 155, dps: 52, upgradeCostElixir: 7800 },
-    ],
-  },
-
-  giant: {
-    id: 'giant',
-    name: '重甲巨人',
-    roleClass: 'tank',
-    roleTag: '前排肉盾',
-    unlockTH: 2,
-    housing: 5,
-    trainCostElixir: 180,
-    trainTimeSec: 5,
-    speed: 1.35,
-    range: 0.85,
-    attackRate: 0.55,
-    preferredTarget: 'defense',
-    splash: 0,
-    wallMultiplier: 1,
-    resourceMultiplier: 1,
-    desc: '体格魁梧的钢铁壁垒，血厚防高且优先直扑加农炮与箭塔，为后排扛下火力。',
-    levels: [
-      { level: 1, hp: 480, dps: 24, upgradeCostElixir: 0 },
-      { level: 2, hp: 640, dps: 33, upgradeCostElixir: 1200 },
-      { level: 3, hp: 860, dps: 45, upgradeCostElixir: 2800 },
-      { level: 4, hp: 1140, dps: 60, upgradeCostElixir: 5600 },
-      { level: 5, hp: 1500, dps: 78, upgradeCostElixir: 10000 },
-    ],
-  },
-
-  goblin: {
-    id: 'goblin',
-    name: '影刃掠夺者',
-    roleClass: 'assassin',
-    roleTag: '极速突袭',
-    unlockTH: 2,
-    housing: 1,
-    trainCostElixir: 30,
-    trainTimeSec: 2,
-    speed: 3.45,
-    range: 0.7,
-    attackRate: 1.25,
-    preferredTarget: 'resource',
-    splash: 0,
-    wallMultiplier: 1,
-    resourceMultiplier: 2,
-    desc: '疾风般的哥布林潜行者，直扑金矿与储金罐，对资源建筑造成双倍破坏。',
-    levels: [
-      { level: 1, hp: 60, dps: 20, upgradeCostElixir: 0 },
-      { level: 2, hp: 80, dps: 27, upgradeCostElixir: 800 },
-      { level: 3, hp: 108, dps: 36, upgradeCostElixir: 2000 },
-      { level: 4, hp: 142, dps: 48, upgradeCostElixir: 4400 },
-      { level: 5, hp: 188, dps: 64, upgradeCostElixir: 8500 },
+      { level: 1, hp: 58, dps: 18, upgradeCostElixir: 0 },
+      { level: 2, hp: 76, dps: 25, upgradeCostElixir: 700 },
+      { level: 3, hp: 100, dps: 34, upgradeCostElixir: 1800 },
+      { level: 4, hp: 132, dps: 45, upgradeCostElixir: 4000 },
+      { level: 5, hp: 175, dps: 58, upgradeCostElixir: 7800 },
     ],
   },
 
   wallbreaker: {
     id: 'wallbreaker',
-    name: '爆破炸弹人',
+    name: '爆破拆墙兵',
     roleClass: 'assassin',
-    roleTag: '破墙突袭',
+    roleTag: '破墙爆破',
     unlockTH: 2,
     housing: 2,
-    trainCostElixir: 120,
+    trainCostElixir: 110,
     trainTimeSec: 3,
-    speed: 2.55,
+    speed: 2.6,
     range: 0.9,
     attackRate: 1.0,
     preferredTarget: 'wall',
-    splash: 1.5,
-    wallMultiplier: 14,
+    splash: 1.6,
+    wallMultiplier: 15,
     resourceMultiplier: 1,
-    desc: '抱着巨型黑铁炸弹冲向城墙，瞬间炸开大缺口引导大军长驱直入。',
+    desc: '怀抱高能赛博等离子炸弹直扑城墙，瞬间轰开大缺口引导英雄与大军长驱直入。',
     levels: [
-      { level: 1, hp: 48, dps: 38, upgradeCostElixir: 0 },
-      { level: 2, hp: 64, dps: 54, upgradeCostElixir: 1100 },
-      { level: 3, hp: 84, dps: 76, upgradeCostElixir: 2600 },
-      { level: 4, hp: 110, dps: 106, upgradeCostElixir: 5200 },
-      { level: 5, hp: 145, dps: 145, upgradeCostElixir: 9500 },
+      { level: 1, hp: 54, dps: 42, upgradeCostElixir: 0 },
+      { level: 2, hp: 72, dps: 58, upgradeCostElixir: 1100 },
+      { level: 3, hp: 96, dps: 82, upgradeCostElixir: 2600 },
+      { level: 4, hp: 126, dps: 114, upgradeCostElixir: 5200 },
+      { level: 5, hp: 165, dps: 155, upgradeCostElixir: 9500 },
     ],
   },
 };
 
-export const TROOP_ORDER = ['barbarian', 'archer', 'giant', 'goblin', 'wallbreaker'];
+export const TROOP_ORDER = ['barbarian', 'archer', 'wallbreaker'];
 
 export const SPELLS = {
   rage: {
@@ -879,143 +824,6 @@ export function computeActiveTraits(heroList = []) {
   return list;
 }
 
-// ==================== 12 个黑客入侵协议强化（肉鸽三选一） ====================
-
-export const HACK_AUGMENTS = [
-  {
-    id: 'hack_mana_surge',
-    name: '蓝量过载',
-    tier: 'silver',
-    tierLabel: '银阶协议',
-    color: '#94a3b8',
-    icon: 'mana',
-    desc: '所有出战弈子开局额外获得 35 点初始蓝量，闪电起手释放大招。',
-    effectKey: 'startManaBoost',
-    params: { bonusMana: 35 },
-  },
-  {
-    id: 'hack_holo_clone',
-    name: '全息镜像',
-    tier: 'prismatic',
-    tierLabel: '棱彩协议',
-    color: '#f472b6',
-    icon: 'clone',
-    desc: '最强弈子（优先 2★ 及以上）登场时召唤 1 名半透明全息分身并肩作战！',
-    effectKey: 'holoClone',
-    params: { hpRatio: 0.58, dpsRatio: 0.62, minStar: 1 },
-  },
-  {
-    id: 'hack_data_swarm',
-    name: '暗网虫群',
-    tier: 'gold',
-    tierLabel: '金阶协议',
-    color: '#fbbf24',
-    icon: 'swarm',
-    desc: '每摧毁 1 座敌方建筑（不含防壁），立即在废墟召唤 2 名数据窃贼继续冲锋！',
-    effectKey: 'spawnOnDestroy',
-    params: { troopId: 'goblin', count: 2 },
-  },
-  {
-    id: 'hack_neon_graffiti',
-    name: '涂鸦狂潮',
-    tier: 'silver',
-    tierLabel: '银阶协议',
-    color: '#ec4899',
-    icon: 'graffiti',
-    desc: '战场额外绘出 3 个强攻增益符文格，驻足的友军攻击 +25%、生命 +20%。',
-    effectKey: 'extraPaintedHexes',
-    params: { count: 3, atkBonus: 0.25, hpBonus: 0.2 },
-  },
-  {
-    id: 'hack_emp_blackout',
-    name: 'EMP 瘫痪协议',
-    tier: 'gold',
-    tierLabel: '金阶协议',
-    color: '#22d3ee',
-    icon: 'emp',
-    desc: '开战前 7 秒释放电磁脉冲，直接瘫痪敌方最多 3 座最高威胁防御塔！',
-    effectKey: 'openingEmp',
-    params: { durationSec: 7, maxTargets: 3 },
-  },
-  {
-    id: 'hack_bounty_double',
-    name: '黑市翻倍漏洞',
-    tier: 'gold',
-    tierLabel: '金阶协议',
-    color: '#fbbf24',
-    icon: 'bounty',
-    desc: '本次远征掠夺金币与圣水提升 75%，每波通关额外掉落 35 枚赛博芯片。',
-    effectKey: 'lootMultiplier',
-    params: { goldMult: 1.75, elixirMult: 1.75, bonusChips: 35 },
-  },
-  {
-    id: 'hack_vamp_shield',
-    name: '纳米汲取护盾',
-    tier: 'silver',
-    tierLabel: '银阶协议',
-    color: '#34d399',
-    icon: 'shield',
-    desc: '我方英雄弈子获得 25% 伤害吸血，且登场自带最大生命值 25% 的纳米护盾。',
-    effectKey: 'heroLifestealShield',
-    params: { lifesteal: 0.25, openingShieldPct: 0.25 },
-  },
-  {
-    id: 'hack_chain_arc',
-    name: '高压电弧矩阵',
-    tier: 'prismatic',
-    tierLabel: '棱彩协议',
-    color: '#a3e635',
-    icon: 'arc',
-    desc: '我方英雄每第 3 次攻击触发青蓝连锁闪电，弹射 3 个目标造成 65% 额外伤害！',
-    effectKey: 'chainLightning',
-    params: { everyHits: 3, bounces: 3, dmgPct: 0.65 },
-  },
-  {
-    id: 'hack_overclock_army',
-    name: '全军超频指令',
-    tier: 'silver',
-    tierLabel: '银阶协议',
-    color: '#38bdf8',
-    icon: 'haste',
-    desc: '全体战术部队与英雄弈子移速 +28%、攻速 +28%，疾速碾压敌方防线。',
-    effectKey: 'globalHaste',
-    params: { speedBonus: 0.28, atkRateBonus: 0.28 },
-  },
-  {
-    id: 'hack_wall_melter',
-    name: '激光熔解病毒',
-    tier: 'silver',
-    tierLabel: '银阶协议',
-    color: '#fb7185',
-    icon: 'wallmelt',
-    desc: '全军对石砌城墙造成 2.8 倍爆破伤害，且开战免费支援 2 名爆破炸弹人。',
-    effectKey: 'wallDamageMult',
-    params: { mult: 2.8, bonusWallbreakers: 2 },
-  },
-  {
-    id: 'hack_orbital_strike',
-    name: '轨道支援权限',
-    tier: 'prismatic',
-    tierLabel: '棱彩协议',
-    color: '#c084fc',
-    icon: 'orbital',
-    desc: '每 5.5 秒从近地轨道降下高能离子光柱，精准轰击敌方高威胁防御塔！',
-    effectKey: 'periodicOrbital',
-    params: { intervalSec: 5.5, damage: 260, radius: 2.2 },
-  },
-  {
-    id: 'hack_cyber_regen',
-    name: '量子回能回路',
-    tier: 'gold',
-    tierLabel: '金阶协议',
-    color: '#22d3ee',
-    icon: 'regen',
-    desc: '我方所有弈子每秒自动回复 8 点蓝量与 22 点生命值，技能连发续航拉满。',
-    effectKey: 'manaRegenPerSec',
-    params: { manaPerSec: 8, healPerSec: 22 },
-  },
-];
-
 // ==================== 段位与成长任务 ====================
 
 export const LEAGUES = [
@@ -1115,28 +923,6 @@ export const QUESTS = [
     rewardElixir: 400,
     rewardChips: 35,
     rewardGems: 15,
-  },
-  {
-    id: 'q_arena_win_1',
-    name: '弈战首胜',
-    desc: '在 6×4 弈子竞技场赢得 1 场英雄对决',
-    metric: 'arenaWins',
-    target: 1,
-    rewardGold: 500,
-    rewardElixir: 450,
-    rewardChips: 55,
-    rewardGems: 20,
-  },
-  {
-    id: 'q_hack_clear_1',
-    name: '秘境破壁者',
-    desc: '完整通关 1 次 5 波「秘境强化」远征',
-    metric: 'hackRunsWon',
-    target: 1,
-    rewardGold: 900,
-    rewardElixir: 900,
-    rewardChips: 90,
-    rewardGems: 30,
   },
   {
     id: 'q_three_star_1',
@@ -1336,7 +1122,7 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 1,
     name: '绿林前哨',
-    subtitle: '2 名轻甲守城小怪巡逻，1 级拓荒部队轻松打怪拆城稳拿三星',
+    subtitle: '2名轻甲守城小怪巡逻，1级部队轻松打怪拆城稳拿三星',
     difficulty: '新手',
     thLevel: 1,
     guardians: 2,
@@ -1954,154 +1740,7 @@ export function generateRaidBase(thLevel = 1, trophies = 0) {
   };
 }
 
-// 创新模式一：黑客入侵协议 5 波远征敌阵生成器（waveIndex: 1..5）
-const HACK_WAVE_META = [
-  null,
-  { name: '边境哨塔阵', subtitle: '第 1 波 · 试探外围防线，叠加首个强化秘技', difficulty: '入门远征' },
-  { name: '双桥守备营', subtitle: '第 2 波 · 双强化协同发威，攻破守备阵地', difficulty: '常规远征' },
-  { name: '黑铁炮垒群', subtitle: '第 3 波 · 炮塔火力增强，善用英雄大招破壁', difficulty: '高危远征' },
-  { name: '秘法内城墙', subtitle: '第 4 波 · 精英级防御网，多强化联动爆发', difficulty: '极危远征' },
-  { name: '圣光大本营', subtitle: '第 5 波 · 终极首领城堡，通关狂揽海量芯片与宝石！', difficulty: '终极王城' },
-];
-
-export function generateHackWaveBase(waveIndex = 1, thLevel = 1) {
-  const wave = Math.max(1, Math.min(5, Math.round(waveIndex || 1)));
-  const th = Math.max(1, Math.min(5, Math.round(thLevel || 1)));
-
-  // 波次 1 略轻便于开局起飞，波次 2~3 同本强度，波次 4~5 逐级攀升
-  const thOffset = wave === 1 ? -1 : wave <= 3 ? 0 : 1;
-  const targetTH = Math.max(1, Math.min(5, th + thOffset));
-  const defOffset = wave === 1 ? -1 : wave === 5 ? 1 : 0;
-
-  const buildings = generateProceduralBase({
-    prefix: `hack_w${wave}`,
-    targetTH,
-    defenseOffset: defOffset,
-    wallPadding: 2,
-    leaveGateChance: wave <= 2 ? 0.65 : 0.25,
-  });
-
-  const baseGold = [0, 550, 1050, 2100, 3800, 6200][th];
-  const waveMult = [0, 0.65, 0.9, 1.2, 1.55, 2.1][wave];
-  const rewardGold = Math.round((baseGold * waveMult) / 10) * 10;
-  const rewardElixir = Math.round((baseGold * waveMult * 0.95) / 10) * 10;
-  const rewardChips = 20 + wave * 12 + th * 6;
-  const rewardGems = wave === 5 ? 20 + th * 4 : (wave === 3 ? 8 : 0);
-  const meta = HACK_WAVE_META[wave];
-
-  return {
-    waveIndex: wave,
-    totalWaves: 5,
-    name: meta.name,
-    subtitle: meta.subtitle,
-    difficulty: meta.difficulty,
-    thLevel: targetTH,
-    guardians: Math.min(5, wave + 1),
-    hasBoss: wave === 3 || wave === 5,
-    rewardGold,
-    rewardElixir,
-    rewardChips,
-    rewardGems,
-    rewardXp: 65 + wave * 35 + th * 20,
-    buildings,
-  };
-}
-
-// 创新模式二：6×4 赛博弈战竞技场对手生成器
-const ARENA_PRESET_COMP = [
-  { name: '烈焰金铲营', title: '街头恶魔 · 火力狂徒', heroes: ['poppy', 'jinx', 'neeko', 'vayne', 'kobuko', 'zeri'] },
-  { name: '幻灵先锋营', title: '幻灵战队 · 重装壁垒', heroes: ['leona', 'vayne', 'poppy', 'zeri', 'garen', 'jinx'] },
-  { name: '雷霆重装团', title: '源计划 · 雷霆锋芒', heroes: ['poppy', 'zeri', 'leona', 'garen', 'vayne', 'neeko'] },
-  { name: '王庭近卫队', title: '赛博老大 · 街头恶魔', heroes: ['poppy', 'jinx', 'kobuko', 'neeko', 'leona', 'garen'] },
-];
-
-export function generateArenaOpponent(thLevel = 1, arenaRating = 1000) {
-  const th = Math.max(1, Math.min(5, Math.round(thLevel || 1)));
-  const rating = Math.max(800, Math.floor(Number(arenaRating) || 1000));
-  const ratingTier = Math.max(0, Math.floor((rating - 1000) / 120));
-
-  // 编队规模随中枢塔等级 2..6 人平滑成长，与玩家出战上限匹配
-  const squadSize = Math.min(6, Math.max(2, th + 1));
-  const preset = pickRandom(ARENA_PRESET_COMP);
-
-  // 过滤出当前阶段合理出现的英雄池，并优先凑齐羁绊
-  const maxCostAllowed = Math.min(5, th + 1 + (ratingTier >= 2 ? 1 : 0));
-  const pickedIds = [];
-  for (const hid of preset.heroes) {
-    if (pickedIds.length >= squadSize) break;
-    if (HEROES[hid] && HEROES[hid].cost <= maxCostAllowed) {
-      pickedIds.push(hid);
-    }
-  }
-  for (const hid of HERO_ORDER) {
-    if (pickedIds.length >= squadSize) break;
-    if (!pickedIds.includes(hid) && HEROES[hid].cost <= maxCostAllowed) {
-      pickedIds.push(hid);
-    }
-  }
-
-  // 按近战前排 (row=1) / 远程后排 (row=0) 智能落位在 6×2 敌方半场，绝对不重叠
-  const frontCols = [2, 3, 1, 4, 0, 5];
-  const backCols = [2, 3, 1, 4, 0, 5];
-  const usedCells = new Set();
-  const formation = [];
-
-  for (let i = 0; i < pickedIds.length; i++) {
-    const heroId = pickedIds[i];
-    const hCfg = HEROES[heroId];
-    const isRanged = hCfg.range >= 2.5;
-    let star = 1;
-    if (th >= 3 || ratingTier >= 2) {
-      if (i < Math.ceil(squadSize * 0.45)) star = 2;
-    }
-    if (th >= 5 && ratingTier >= 4 && i === 0) {
-      star = 3;
-    }
-
-    const preferRow = isRanged ? 0 : 1;
-    const altRow = isRanged ? 1 : 0;
-    const colOrder = isRanged ? backCols : frontCols;
-
-    let placedCol = 0;
-    let placedRow = preferRow;
-    let found = false;
-    for (const r of [preferRow, altRow]) {
-      for (const c of colOrder) {
-        const key = `${c},${r}`;
-        if (!usedCells.has(key)) {
-          usedCells.add(key);
-          placedCol = c;
-          placedRow = r;
-          found = true;
-          break;
-        }
-      }
-      if (found) break;
-    }
-
-    formation.push({ heroId, star, col: placedCol, row: placedRow });
-  }
-
-  const enemyRating = Math.max(850, rating + randInt(-40, 65));
-  const rewardGold = Math.round((420 + th * 340 + ratingTier * 120) / 10) * 10;
-  const rewardElixir = Math.round((360 + th * 300 + ratingTier * 100) / 10) * 10;
-  const rewardChips = 28 + th * 10 + Math.min(40, ratingTier * 6);
-
-  return {
-    name: `${pickRandom(CLAN_PREFIXES)}·${preset.name}`,
-    title: preset.title,
-    rating: enemyRating,
-    thLevel: th,
-    difficulty: ratingTier <= 0 ? '竞技新秀' : ratingTier === 1 ? '部落好手' : ratingTier === 2 ? '精英统帅' : '传说王者',
-    rewardGold,
-    rewardElixir,
-    rewardChips,
-    formation,
-    activeTraits: computeActiveTraits(formation),
-  };
-}
-
-// 家园防线守城演练波次生成器（保留 1 本第 1 波稳胜、第 2 波起施压的精确平衡数值）
+// 家园防线守城演练波次生成器（全部使用精简后的 3 种轻科技部落士兵）
 export function generateDefenseWave(thLevel = 1, defenseWins = 0) {
   const th = Math.max(1, Math.min(5, Math.round(thLevel || 1)));
   const wins = Math.max(0, Math.floor(defenseWins || 0));
@@ -2114,31 +1753,24 @@ export function generateDefenseWave(thLevel = 1, defenseWins = 0) {
   const enemyWave = [];
 
   if (th === 1 && wins === 0) {
-    // 首次守城体验：6 名近战突击敌军分三波拉长间隔来袭，确保 1 本单加农炮无论摆在大本营哪一侧都能拦截反杀
     enemyWave.push(
       { delaySec: 0.6, troopId: 'barbarian', count: 2, level: 1, edge: 'bottom' },
-      { delaySec: 6.5, troopId: 'goblin', count: 2, level: 1, edge: 'right' },
+      { delaySec: 6.5, troopId: 'archer', count: 2, level: 1, edge: 'right' },
       { delaySec: 12.5, troopId: 'barbarian', count: 2, level: 1, edge: 'left' }
     );
   } else {
     const scale = 1 + Math.min(wins, 6) * 0.14;
-    const barbCount = Math.round((2 + th * 2.5) * scale);
-    const archerCount = Math.round((2 + th * 1.8) * scale);
-    const goblinCount = Math.round((2 + th * 1.6) * scale);
-    const giantCount = th >= 2 || wins >= 1 ? Math.max(1, Math.round((th - 0.4) * scale)) : 0;
-    const wbCount = th >= 2 || wins >= 2 ? Math.max(1, Math.round(th * 0.85)) : 0;
+    const barbCount = Math.round((3 + th * 2.8) * scale);
+    const archerCount = Math.round((2 + th * 2.2) * scale);
+    const wbCount = th >= 2 || wins >= 2 ? Math.max(1, Math.round(th * 0.95)) : 0;
 
-    if (giantCount > 0) {
-      enemyWave.push({ delaySec: 0.6, troopId: 'giant', count: giantCount, level: troopLv, edge: pickEdge(0) });
-    }
-    enemyWave.push({ delaySec: 1.8, troopId: 'barbarian', count: Math.ceil(barbCount * 0.6), level: troopLv, edge: pickEdge(0) });
+    enemyWave.push({ delaySec: 0.8, troopId: 'barbarian', count: Math.ceil(barbCount * 0.55), level: troopLv, edge: pickEdge(0) });
     if (wbCount > 0) {
-      enemyWave.push({ delaySec: 3.2, troopId: 'wallbreaker', count: wbCount, level: troopLv, edge: pickEdge(0) });
+      enemyWave.push({ delaySec: 3.0, troopId: 'wallbreaker', count: wbCount, level: troopLv, edge: pickEdge(0) });
     }
-    enemyWave.push({ delaySec: 5.8, troopId: 'goblin', count: goblinCount, level: troopLv, edge: pickEdge(1) });
-    enemyWave.push({ delaySec: 8.5, troopId: 'archer', count: archerCount, level: troopLv, edge: pickEdge(2) });
-    if (barbCount > 4) {
-      enemyWave.push({ delaySec: 11.5, troopId: 'barbarian', count: Math.floor(barbCount * 0.4), level: troopLv, edge: pickEdge(3) });
+    enemyWave.push({ delaySec: 6.2, troopId: 'archer', count: archerCount, level: troopLv, edge: pickEdge(1) });
+    if (barbCount > 3) {
+      enemyWave.push({ delaySec: 10.5, troopId: 'barbarian', count: Math.floor(barbCount * 0.45), level: troopLv, edge: pickEdge(2) });
     }
   }
 

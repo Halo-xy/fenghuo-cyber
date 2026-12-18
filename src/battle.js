@@ -1,7 +1,5 @@
 import {
   GRID_SIZE,
-  ARENA_COLS,
-  ARENA_ROWS,
   BUILDINGS,
   TROOPS,
   SPELLS,
@@ -9,9 +7,12 @@ import {
   TRAITS,
   MONSTERS,
   CAMPAIGN_LEVELS,
-  HACK_AUGMENTS,
   computeActiveTraits,
 } from './config.js';
+
+const ARENA_COLS = 6;
+const ARENA_ROWS = 4;
+const HACK_AUGMENTS = [];
 
 const DEFENSE_TYPES = new Set(['cannon', 'archertower', 'mortar', 'wizardtower']);
 const RESOURCE_TYPES = new Set(['goldmine', 'collector', 'goldstorage', 'elixirstorage', 'townhall']);
@@ -31,8 +32,6 @@ const ELIXIR_LOOT_WEIGHTS = {
 const TROOP_RADIUS = {
   barbarian: 0.25,
   archer: 0.22,
-  giant: 0.36,
-  goblin: 0.21,
   wallbreaker: 0.24,
 };
 

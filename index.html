@@ -9,14 +9,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="烽火部落" />
   <meta name="format-detection" content="telephone=no" />
-  <title>烽火部落 · 赛博绿洲</title>
+  <title>烽火部落 · 赛博之城</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233d822a' stroke='%23fbbf24' stroke-width='4'/%3E%3Cpath d='M32 10L52 22v18L32 54 12 40V22z' fill='%23b45309' stroke='%23fef08a' stroke-width='3'/%3E%3Cpolygon points='32,18 44,32 32,46 20,32' fill='%2322d3ee' stroke='%23fef9c3' stroke-width='2.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="theme-clan-3">
   <div id="app" class="app-root">
-    <!-- 全屏 2.5D 阳光部落领地 / 6×4 石砖角斗场画布 -->
+    <!-- 全屏 2.5D 阳光绿野部落领地画布 -->
     <canvas id="game-canvas" aria-label="烽火部落游戏画面"></canvas>
 
     <!-- 丝滑场景切换柔雾流光幕布 -->
@@ -24,7 +24,7 @@
 
     <!-- 竖屏友好提示条（横屏游玩体验最佳，竖屏也完全可玩不阻断） -->
     <div id="rotate-hint-bar" class="rotate-hint-bar hidden" role="status">
-      <span class="rotate-hint-text">横屏游玩部落与下棋视野更开阔</span>
+      <span class="rotate-hint-text">横屏游玩建城与攻城视野更开阔</span>
       <button id="btn-try-landscape" class="rotate-hint-btn" type="button">切换横屏</button>
       <button id="btn-close-rotate-hint" class="rotate-hint-close" type="button" aria-label="关闭提示">✕</button>
     </div>
@@ -62,7 +62,7 @@
                 <span id="hud-league-name" class="league-tag">青铜</span>
               </div>
               <div class="player-th-row">
-                <span id="hud-th-badge" class="th-pill">1级·拓荒前哨</span>
+                <span id="hud-th-badge" class="th-pill">1级·赛博前哨</span>
                 <div class="cmd-xp-mini" id="hud-xp-wrap" title="首领等级经验">
                   <div id="hud-xp-fill" class="cmd-xp-fill" style="width: 0%"></div>
                 </div>
@@ -182,10 +182,10 @@
       </footer>
     </div>
 
-    <!-- ================= 实时战斗 / 6×4 角斗场 HUD ================= -->
+    <!-- ================= 实时攻城 / 守城战斗 HUD ================= -->
     <div id="battle-hud" class="hud-layer hidden">
       <header class="battle-top">
-        <!-- 左：敌方名称与可掠战利品 / 竞技场比分 -->
+        <!-- 左：敌方名称与可掠战利品 -->
         <div class="battle-loot-box">
           <div id="battle-opponent-name" class="battle-opponent">部落前哨</div>
           <div id="battle-loot-nums" class="battle-loot-nums">
@@ -199,7 +199,6 @@
               <span id="battle-loot-elixir">0</span>
             </span>
           </div>
-          <div id="battle-arena-score" class="battle-arena-score hidden">我方 0 对 敌方 0</div>
         </div>
 
         <!-- 中：倒计时 -->
@@ -228,7 +227,7 @@
         </div>
       </header>
 
-      <!-- 激活羁绊与秘境强化状态条 -->
+      <!-- 激活羁绊状态条 -->
       <div id="battle-traits-bar" class="battle-traits-bar hidden"></div>
 
       <!-- 英雄大招侧滑播报队列 -->
@@ -237,7 +236,7 @@
       <!-- 战斗操作提示条 -->
       <div id="battle-tip" class="battle-tip hidden">先选蓝色【肉盾】放外圈草地扛炮，再放【射手/突袭】输出！</div>
 
-      <!-- 战斗底部栏（部署 / 守城 / 6×4 角斗场三态切换） -->
+      <!-- 战斗底部栏（攻城部署 / 家园守城切换） -->
       <footer id="battle-bottom" class="battle-bottom">
         <div id="battle-deploy-wrap" class="deploy-bar-wrap">
           <div id="battle-deploy-cards" class="deploy-cards" role="listbox" aria-label="英雄与兵种出战栏"></div>
@@ -261,43 +260,10 @@
             </div>
           </div>
         </div>
-
-        <div id="battle-arena-bar" class="arena-control-bar hidden">
-          <div id="arena-prep-controls" class="arena-prep-controls">
-            <div class="arena-prep-head">
-              <span class="arena-phase-pill">6×4 弈战布阵</span>
-              <span id="arena-prep-hint" class="arena-prep-hint">肉盾放前排扛伤，射手/法师放后排，抢占绿格拿攻防加成！</span>
-            </div>
-            <div id="arena-enemy-traits" class="arena-enemy-traits"></div>
-            <div class="arena-prep-btns">
-              <button id="btn-arena-back" class="game-btn btn-slate btn-sm" type="button">返回部落</button>
-              <button id="btn-arena-reroll" class="game-btn btn-amber btn-sm" type="button">换对手</button>
-              <button id="btn-arena-fight" class="game-btn btn-red btn-sm" type="button">开始对决！</button>
-            </div>
-          </div>
-          <div id="arena-fight-status" class="arena-fight-status hidden">
-            <div class="arena-hp-compare">
-              <div class="arena-hp-side is-ally">
-                <div class="arena-hp-meta"><span class="arena-side-lbl is-ally">我方剩余血量</span><b id="arena-ally-hp-pct" class="arena-hp-num is-ally">100%</b></div>
-                <div class="arena-hp-slot"><div id="arena-ally-hp-bar" class="arena-hp-fill is-ally" style="width:100%"></div></div>
-              </div>
-              <span class="arena-vs-badge">VS</span>
-              <div class="arena-hp-side is-enemy">
-                <div class="arena-hp-meta"><b id="arena-enemy-hp-pct" class="arena-hp-num is-enemy">100%</b><span class="arena-side-lbl is-enemy">敌方剩余血量</span></div>
-                <div class="arena-hp-slot is-rtl"><div id="arena-enemy-hp-bar" class="arena-hp-fill is-enemy" style="width:100%"></div></div>
-              </div>
-            </div>
-            <div class="arena-roster-wrap">
-              <span class="arena-roster-caption">我方阵容</span>
-              <div id="arena-live-roster" class="arena-live-roster"></div>
-            </div>
-            <span id="arena-live-text" class="arena-live-text hidden">英雄自动激战中，蓝条满自动释放终极技能！</span>
-          </div>
-        </div>
       </footer>
     </div>
 
-    <!-- ================= 温暖橡木烫金弹窗 / 横屏宽展面板 ================= -->
+    <!-- ================= 晴天毛玻璃青金细边弹窗 ================= -->
     <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div id="modal-panel" class="modal-panel">
         <div class="modal-header">
@@ -311,11 +277,6 @@
         <div id="modal-body" class="modal-body"></div>
         <div id="modal-footer" class="modal-footer hidden"></div>
       </div>
-    </div>
-
-    <!-- ================= 秘境三选一强化全屏弹层 ================= -->
-    <div id="hack-picker-backdrop" class="hack-picker-backdrop hidden" role="dialog" aria-modal="true" aria-label="选择强化协议">
-      <div id="hack-picker-panel" class="hack-picker-panel"></div>
     </div>
 
     <!-- ================= 战报结算 & 离线收益 & 确认弹层 ================= -->

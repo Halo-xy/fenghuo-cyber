@@ -1,6 +1,6 @@
 /**
- * 《烽火部落 · 赛博绿洲》4.0 主应用总控
- * 集成：从零拓荒 6 步引导 / 1~5 级赛博城堡进化 / 英雄酒馆合星 / 打怪升级闯关 / 秘境强化 / 6×4 角斗场 / 家园守城
+ * 《烽火部落 · 赛博之城》5.0 单主线主应用总控
+ * 专注：从零建城 1~5 级赛博城堡演进 / 金铲铲赛博英雄酒馆合星 / 攻城打怪与守城通关
  */
 
 import {
@@ -12,7 +12,6 @@ import {
   CAMPAIGN_LEVELS,
   generateRaidBase,
   generateDefenseWave,
-  generateArenaOpponent,
 } from './config.js';
 import {
   loadState,
@@ -37,26 +36,17 @@ import {
   brewSpell,
   upgradeTroop,
   getSquadHeroes,
-  getActiveSquadTraits,
-  ensureArenaFormationValid,
   rollHeroShop,
   buyHeroOffer,
   sellHero,
   toggleHeroInSquad,
-  setArenaHeroPos,
-  startHackRun,
-  pickHackAugment,
-  rerollHackChoices,
-  advanceHackRun,
-  abandonHackRun,
-  applyArenaResult,
   applyBattleResult,
   claimQuest,
   claimTutorialReward,
   restartTutorial,
 } from './state.js';
 import { audio } from './audio.js';
-import { BattleEngine, getArenaPaintedHexes } from './battle.js';
+import { BattleEngine } from './battle.js';
 import { GameRenderer } from './renderer.js';
 import { UIController, formatNum } from './ui.js';
 
@@ -66,7 +56,7 @@ const app = {
   state: null,
   renderer: null,
   ui: null,
-  scene: 'village', // 'village' | 'battle' | 'arenaPrep' | 'arenaBattle'
+  scene: 'village', // 'village' | 'battle'
   battle: null,
   battleResultShown: false,
   selectedBuildingId: null,
@@ -75,11 +65,6 @@ const app = {
   hoverTile: null, // { gx, gy, valid }
   raidTarget: null,
   defensePreview: null,
-  arenaOpponent: null,
-  arenaSelectedUid: null,
-  arenaHoverCell: null,
-  arenaDragUid: null,
-  arenaPaintedHexes: [],
   lastFrameMs: 0,
   lastHudSyncMs: 0,
   lastTickMs: 0,
@@ -180,17 +165,8 @@ function getFreshDefensePreview() {
   return app.defensePreview;
 }
 
-function getOrCreateArenaOpponent(forceNew = false) {
-  const th = getTHLevel(app.state);
-  const rating = app.state.arenaStats?.rating || 1000;
-  if (!app.arenaOpponent || forceNew) {
-    app.arenaOpponent = generateArenaOpponent(th, rating);
-  }
-  return app.arenaOpponent;
-}
-
 function pickNextAvailableBattleCard(snapshot, currentCard = null) {
-  if (!snapshot || (snapshot.mode !== 'attack' && snapshot.mode !== 'hack')) return null;
+  if (!snapshot || snapshot.mode !== 'attack') return null;
   const remHeroes = snapshot.remainingHeroes || [];
   const remArmy = snapshot.remainingArmy || {};
   const remSpells = snapshot.remainingSpells || {};
@@ -345,7 +321,7 @@ function confirmPlacement() {
     const maxWalls = BUILDINGS.wall?.maxCountByTH?.[th - 1] ?? 16;
     if (getBuildingCount(app.state, 'wall') >= maxWalls) {
       app.placement = null;
-      app.ui.showToast('石砌城墙已达到当前上限！', 'success');
+      app.ui.showToast('赛博城墙已达到当前上限！', 'success');
     } else {
       let nextX = p.gx + 1;
       let nextY = p.gy;
@@ -385,7 +361,7 @@ function confirmPlacement() {
   syncVillageUiNow();
 }
 
-// ==================== 战斗 & 创新双模式流程 ====================
+// ==================== 实时攻城与家园守城流程 ====================
 
 function startBattleSession(engineOptions, tipText, tipDurationMs = 3800) {
   const enter = () => {
@@ -394,18 +370,15 @@ function startBattleSession(engineOptions, tipText, tipDurationMs = 3800) {
     app.selectedBuildingId = null;
     app.battle = new BattleEngine(engineOptions);
     app.battleResultShown = false;
-    app.scene = engineOptions.mode === 'arena' ? 'arenaBattle' : 'battle';
+    app.scene = 'battle';
     app.hoverTile = null;
 
     const snap = app.battle.getSnapshot();
     app.selectedBattleCard = pickNextAvailableBattleCard(snap);
 
     app.ui.clearToasts();
-    app.ui.hideHackPicker();
-    app.ui.setSceneMode(app.scene);
-    if (app.scene === 'battle') {
-      app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
-    }
+    app.ui.setSceneMode('battle');
+    app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
     app.ui.updateBattleHud(snap, app.selectedBattleCard);
     app.ui.updateTutorial(app.state, false, false);
     if (tipText) app.ui.showBattleTip(tipText, tipDurationMs);
@@ -507,52 +480,6 @@ function startRaidBattle() {
   );
 }
 
-function launchCurrentHackWave() {
-  const run = app.state.hackRun;
-  if (!run || !run.active) return;
-  if (Array.isArray(run.pendingChoices) && run.pendingChoices.length > 0) {
-    app.ui.showHackAugmentPicker(run);
-    return;
-  }
-  if (!hasAnyAttackForces()) {
-    showErrorThrottled('暂无可用英雄或部队！');
-    return;
-  }
-
-  const waveBase = run.currentWaveBase;
-  const buildings = (waveBase?.buildings || []).map((b, idx) => ({
-    id: b.id || `hack_b_${idx}`,
-    type: b.type,
-    x: b.x,
-    y: b.y,
-    level: b.level || 1,
-  }));
-
-  audio.play('hackGlitch');
-  startBattleSession(
-    {
-      mode: 'hack',
-      waveIndex: run.waveIndex,
-      activeHacks: run.activeHacks || [],
-      buildings,
-      playerHeroes: getSquadHeroes(app.state),
-      playerArmy: { ...(app.state.army || {}) },
-      playerSpells: { ...(app.state.spells || {}) },
-      troopLevels: { ...(app.state.troopLevels || {}) },
-      commanderLevel: app.state.commanderLevel || 1,
-      lootGold: waveBase?.rewardGold || 600,
-      lootElixir: waveBase?.rewardElixir || 600,
-      rewardChips: waveBase?.rewardChips || 35,
-      bonusGems: waveBase?.rewardGems || 0,
-      guardians: waveBase?.guardians,
-      hasBoss: Boolean(waveBase?.hasBoss),
-      opponentName: `第${run.waveIndex}波 · ${waveBase?.name || '秘境据点'}`,
-      thLevel: waveBase?.thLevel || getTHLevel(app.state),
-    },
-    `强化协议已注入（${(run.activeHacks || []).length}项生效），点外圈草地派兵！`
-  );
-}
-
 function startDefenseBattle() {
   const preview = getFreshDefensePreview();
   const myBuildings = (app.state.buildings || [])
@@ -578,106 +505,14 @@ function startDefenseBattle() {
       opponentName: preview.title || '家园防线演练',
       thLevel: getTHLevel(app.state),
     },
-    '敌军即将从四周突袭！观察轨道电磁炮与激光壁防线迎敌',
+    '敌军即将从四周突袭！观察赛博加农炮与防线火力迎敌',
     2500
   );
-}
-
-// ---- 创新模式二：6×4 赛博弈战竞技场布阵与对决 ----
-
-function refreshArenaPaintedHexes() {
-  const myTraits = getActiveSquadTraits(app.state);
-  const enemyTraits = app.arenaOpponent?.activeTraits || [];
-  app.arenaPaintedHexes = getArenaPaintedHexes(myTraits, enemyTraits, []);
-}
-
-function enterArenaPrep(forceNewOpponent = false) {
-  resetCanvasPointers();
-  ensureArenaFormationValid(app.state);
-  const squad = getSquadHeroes(app.state);
-  if (squad.length === 0) {
-    showErrorThrottled('请先在英雄酒馆至少上阵 1 名英雄！');
-    app.ui.openModal('tavern');
-    return;
-  }
-
-  const enter = () => {
-    getOrCreateArenaOpponent(forceNewOpponent);
-    refreshArenaPaintedHexes();
-
-    app.scene = 'arenaPrep';
-    app.battle = null;
-    app.battleResultShown = false;
-    app.arenaSelectedUid = null;
-    app.arenaHoverCell = null;
-    app.arenaDragUid = null;
-
-    app.ui.clearToasts();
-    app.ui.hideBattleTip();
-    app.ui.setSceneMode('arenaPrep');
-    app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
-    app.ui.updateTutorial(app.state, false, false);
-    audio.play('tap');
-  };
-  if (app.ui && typeof app.ui.playSceneTransition === 'function') {
-    app.ui.playSceneTransition(enter);
-  } else {
-    enter();
-  }
-}
-
-function startArenaFight() {
-  if (app.scene !== 'arenaPrep') return;
-  const opp = getOrCreateArenaOpponent(false);
-  const allyFormation = getSquadHeroes(app.state);
-  if (allyFormation.length === 0) {
-    showErrorThrottled('至少需要 1 名弈子出战');
-    return;
-  }
-
-  startBattleSession(
-    {
-      mode: 'arena',
-      allyFormation,
-      enemyFormation: opp.formation,
-      paintedHexes: app.arenaPaintedHexes,
-      commanderLevel: app.state.commanderLevel || 1,
-      lootGold: opp.rewardGold,
-      lootElixir: opp.rewardElixir,
-      rewardChips: opp.rewardChips,
-      opponentName: opp.name,
-      opponentTitle: opp.title,
-      opponentRating: opp.rating,
-      playerRating: app.state.arenaStats?.rating || 1000,
-      thLevel: opp.thLevel,
-    },
-    '开战！英雄攒满蓝条自动释放大招！',
-    1100
-  );
-  // 下次重新匹配新对手
-  app.arenaOpponent = null;
 }
 
 function handleBattleFinished(result) {
   resetCanvasPointers();
   app.battleResultShown = true;
-
-  if (result.mode === 'hack') {
-    const hackAdvance = advanceHackRun(app.state, result);
-    if (result.victory) advanceTutorialIfAt(4);
-    app.ui.showBattleResult(result, { hackAdvance });
-    return;
-  }
-
-  if (result.mode === 'arena') {
-    const applied = applyArenaResult(app.state, result);
-    if (result.victory) {
-      audio.play('arenaWin');
-      advanceTutorialIfAt(4);
-    }
-    app.ui.showBattleResult(result, { applied });
-    return;
-  }
 
   const applied = applyBattleResult(app.state, result);
   saveState(app.state);
@@ -705,9 +540,6 @@ function returnToVillage() {
     app.battleResultShown = false;
     app.selectedBattleCard = null;
     app.hoverTile = null;
-    app.arenaSelectedUid = null;
-    app.arenaHoverCell = null;
-    app.arenaDragUid = null;
     app.scene = 'village';
     app.ui.setSceneMode('village');
     app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5);
@@ -737,7 +569,7 @@ let resetCanvasPointers = () => stopContinuousDeploy();
 
 function tryDeployAtScreen(sx, sy) {
   if (app.scene !== 'battle' || !app.battle || app.battle.finished) return false;
-  if (app.battle.mode !== 'attack' && app.battle.mode !== 'hack') return false;
+  if (app.battle.mode !== 'attack') return false;
 
   const card = app.selectedBattleCard;
   if (!card) return false;
@@ -756,6 +588,7 @@ function tryDeployAtScreen(sx, sy) {
   }
 
   if (!res.ok) {
+    app.hoverTile = null;
     showErrorThrottled(res.reason || '此处为城防禁区，请点击外圈可派兵草地！');
     return false;
   }
@@ -802,7 +635,6 @@ function setupCanvasInput(canvas) {
   resetCanvasPointers = () => {
     pointers.clear();
     stopContinuousDeploy();
-    app.arenaDragUid = null;
     gesture.mode = 'idle';
     gesture.moved = false;
     gesture.prevPinchDist = 0;
@@ -811,10 +643,6 @@ function setupCanvasInput(canvas) {
   function getLocalPos(e) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  }
-
-  function findAllyAtArenaCell(col, row) {
-    return getSquadHeroes(app.state).find((h) => h.col === col && h.row === row) || null;
   }
 
   function updatePlacementGhostAt(sx, sy, autoBuildWall = false) {
@@ -841,47 +669,9 @@ function setupCanvasInput(canvas) {
     syncVillageUiNow();
   }
 
-  function handleArenaPrepTap(sx, sy) {
-    const hitHero = app.renderer.hitTestArenaAllyToken(sx, sy, getSquadHeroes(app.state));
-    const cell = hitHero
-      ? { col: hitHero.col, row: hitHero.row, valid: true }
-      : app.renderer.arenaScreenToCell(sx, sy);
-    if (!cell || !cell.valid) {
-      app.arenaSelectedUid = null;
-      app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, null);
-      return;
-    }
-
-    const heroHere = findAllyAtArenaCell(cell.col, cell.row);
-    if (!app.arenaSelectedUid) {
-      if (heroHere) {
-        app.arenaSelectedUid = heroHere.uid;
-        audio.play('tap');
-      }
-    } else if (heroHere && heroHere.uid === app.arenaSelectedUid) {
-      app.arenaSelectedUid = null;
-      audio.play('tap');
-    } else {
-      const res = readResult(setArenaHeroPos(app.state, app.arenaSelectedUid, cell.col, cell.row));
-      if (res.ok) {
-        audio.play('deploy');
-        app.arenaSelectedUid = null;
-      } else {
-        showErrorThrottled(res.reason || '无法移动到该战术格');
-      }
-    }
-    app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
-  }
-
   function handleShortTap(sx, sy) {
-    if (app.scene === 'arenaPrep') {
-      handleArenaPrepTap(sx, sy);
-      return;
-    }
-    if (app.scene === 'arenaBattle') return;
-
     if (app.scene === 'battle') {
-      if (app.battle && (app.battle.mode === 'attack' || app.battle.mode === 'hack')) {
+      if (app.battle && app.battle.mode === 'attack') {
         tryDeployAtScreen(sx, sy);
       }
       return;
@@ -912,7 +702,6 @@ function setupCanvasInput(canvas) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     audio.unlock();
     if (app.ui.isModalOpen()) return;
-    if (app.scene === 'arenaBattle') return;
 
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -922,25 +711,6 @@ function setupCanvasInput(canvas) {
     const pos = getLocalPos(e);
     pointers.set(e.pointerId, pos);
 
-    if (app.scene === 'arenaPrep') {
-      gesture.mode = 'arenaPrep';
-      gesture.startX = pos.x;
-      gesture.startY = pos.y;
-      gesture.moved = false;
-      const hitHero = app.renderer.hitTestArenaAllyToken(pos.x, pos.y, getSquadHeroes(app.state));
-      const cell = hitHero
-        ? { col: hitHero.col, row: hitHero.row, valid: true }
-        : app.renderer.arenaScreenToCell(pos.x, pos.y);
-      app.arenaHoverCell = cell;
-      if (hitHero) {
-        app.arenaDragUid = hitHero.uid;
-      } else if (cell && cell.valid) {
-        const h = findAllyAtArenaCell(cell.col, cell.row);
-        if (h) app.arenaDragUid = h.uid;
-      }
-      return;
-    }
-
     if (pointers.size === 1) {
       gesture.mode = 'pending';
       gesture.startX = pos.x;
@@ -949,12 +719,12 @@ function setupCanvasInput(canvas) {
       gesture.lastY = pos.y;
       gesture.moved = false;
 
-      // 进攻 / 黑客模式选中兵种：按住 150ms 开启 0.16s 连发洒兵！
+      // 攻城模式选中兵种：按住 150ms 开启 0.16s 连发洒兵！
       if (
         app.scene === 'battle' &&
         app.battle &&
         !app.battle.finished &&
-        (app.battle.mode === 'attack' || app.battle.mode === 'hack') &&
+        app.battle.mode === 'attack' &&
         app.selectedBattleCard &&
         app.selectedBattleCard.kind === 'troop'
       ) {
@@ -1013,19 +783,8 @@ function setupCanvasInput(canvas) {
   canvas.addEventListener('pointermove', (e) => {
     const pos = getLocalPos(e);
 
-    if (app.scene === 'arenaPrep') {
-      app.arenaHoverCell = app.renderer.arenaScreenToCell(pos.x, pos.y);
-      if (pointers.has(e.pointerId)) {
-        const dist = Math.hypot(pos.x - gesture.startX, pos.y - gesture.startY);
-        if (dist > 10) gesture.moved = true;
-      }
-      return;
-    }
-
-    if (app.scene === 'arenaBattle') return;
-
     if (!pointers.has(e.pointerId)) {
-      if (app.scene === 'battle' && app.battle && (app.battle.mode === 'attack' || app.battle.mode === 'hack')) {
+      if (app.scene === 'battle' && app.battle && app.battle.mode === 'attack') {
         const { gx, gy } = app.renderer.screenToGrid(pos.x, pos.y);
         const valid =
           app.selectedBattleCard?.kind === 'spell' ? true : !app.battle.isForbiddenTile(gx, gy);
@@ -1082,27 +841,6 @@ function setupCanvasInput(canvas) {
   function finishPointer(e, cancelled = false) {
     const pos = getLocalPos(e);
 
-    if (app.scene === 'arenaPrep') {
-      pointers.delete(e.pointerId);
-      if (!cancelled && gesture.moved && app.arenaDragUid) {
-        const dropCell = app.renderer.arenaScreenToCell(pos.x, pos.y);
-        if (dropCell && dropCell.valid) {
-          const res = readResult(setArenaHeroPos(app.state, app.arenaDragUid, dropCell.col, dropCell.row));
-          if (res.ok) {
-            audio.play('deploy');
-            app.arenaSelectedUid = null;
-          }
-        }
-        app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
-      } else if (!cancelled && !gesture.moved) {
-        handleArenaPrepTap(pos.x, pos.y);
-      }
-      app.arenaDragUid = null;
-      gesture.mode = 'idle';
-      gesture.moved = false;
-      return;
-    }
-
     const wasDeployHold = gesture.mode === 'deployHold' && deployHold.active;
     const wasSingleShortTap = !cancelled && pointers.size === 1 && !gesture.moved && !wasDeployHold;
 
@@ -1137,7 +875,7 @@ function setupCanvasInput(canvas) {
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (app.ui.isModalOpen() || app.scene === 'arenaPrep' || app.scene === 'arenaBattle') return;
+      if (app.ui.isModalOpen()) return;
       e.preventDefault();
       const pos = getLocalPos(e);
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
@@ -1213,8 +951,8 @@ const actions = {
     }
     app.ui.showToast(
       res.data?.alreadyClaimed
-        ? '欢迎回到烽火部落，快升级 2 级大本营进化为【合金石堡】！'
-        : '首领拓荒大礼包已入库！攒资源升级 2 级大本营，进化为【合金石堡】！',
+        ? '欢迎回到烽火部落，快升级 2 级大本营进化为【合金要塞】！'
+        : '首领拓荒大礼包已入库！攒资源升级 2 级大本营，进化为【合金要塞】！',
       'success'
     );
     syncVillageUiNow();
@@ -1235,11 +973,7 @@ const actions = {
       showErrorThrottled(res.reason || '刷新商店失败');
       return;
     }
-    if (res.data?.isHackedShop) {
-      audio.play('hackGlitch');
-    } else {
-      audio.play('shopRoll');
-    }
+    audio.play('shopRoll');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1490,7 +1224,7 @@ const actions = {
     syncVillageUiNow();
   },
 
-  // ---- 五大出征模式 ----
+  // ---- 出征模式（闯关 / 掠夺 / 守城） ----
   getCurrentRaidTarget: () => getOrCreateRaidTarget(false),
   getRaidRerollCost: () => RAID_REROLL_COST,
   onRerollRaid: () => {
@@ -1510,67 +1244,6 @@ const actions = {
   onStartRaid: () => startRaidBattle(),
   getDefenseWavePreview: () => getFreshDefensePreview(),
   onStartDefense: () => startDefenseBattle(),
-
-  onStartHackRun: () => {
-    const res = readResult(startHackRun(app.state));
-    if (!res.ok) {
-      showErrorThrottled(res.reason || '启动黑客入侵协议失败');
-      return;
-    }
-    audio.play('hackGlitch');
-    app.ui.showHackAugmentPicker(app.state.hackRun);
-  },
-
-  onOpenHackPicker: () => {
-    if (app.state.hackRun && app.state.hackRun.active) {
-      if (app.state.hackRun.pendingChoices?.length > 0) {
-        audio.play('hackGlitch');
-        app.ui.showHackAugmentPicker(app.state.hackRun);
-      } else {
-        launchCurrentHackWave();
-      }
-    }
-  },
-
-  onPickHackAugment: (augmentId) => {
-    const res = readResult(pickHackAugment(app.state, augmentId));
-    if (!res.ok) {
-      showErrorThrottled(res.reason || '注入黑客协议失败');
-      return;
-    }
-    app.ui.hideHackPicker();
-    audio.play('spell');
-    launchCurrentHackWave();
-  },
-
-  onRerollHackChoices: () => {
-    const res = readResult(rerollHackChoices(app.state));
-    if (!res.ok) {
-      showErrorThrottled(res.reason || '本波已无法刷新');
-      return;
-    }
-    audio.play('shopRoll');
-    app.ui.showHackAugmentPicker(app.state.hackRun);
-  },
-
-  onLaunchHackWave: () => launchCurrentHackWave(),
-
-  onAbandonHackRun: () => {
-    abandonHackRun(app.state);
-    audio.play('tap');
-    app.ui.renderActiveModal(false);
-  },
-
-  getCurrentArenaOpponent: () => getOrCreateArenaOpponent(false),
-  onEnterArenaPrep: (forceNew = false) => enterArenaPrep(forceNew),
-  onExitArenaPrep: () => returnToVillage(),
-  onRerollArenaOpponent: () => {
-    getOrCreateArenaOpponent(true);
-    refreshArenaPaintedHexes();
-    audio.play('shopRoll');
-    app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, app.arenaSelectedUid);
-  },
-  onStartArenaFight: () => startArenaFight(),
 
   // ---- 任务与存档 ----
   onClaimQuest: (questId) => {
@@ -1602,7 +1275,6 @@ const actions = {
     app.selectedBuildingId = null;
     app.placement = null;
     app.raidTarget = null;
-    app.arenaOpponent = null;
     audio.play('upgradeComplete');
     app.ui.closeModal(true);
     app.ui.showToast('档案已恢复成功！', 'success');
@@ -1615,7 +1287,6 @@ const actions = {
     app.selectedBuildingId = null;
     app.placement = null;
     app.raidTarget = null;
-    app.arenaOpponent = null;
     audio.play('tap');
     app.ui.closeModal(true);
     app.ui.showToast('部落存档已重置，欢迎重新起航！', 'success');
@@ -1625,7 +1296,7 @@ const actions = {
 
   // ---- 战斗内控制 ----
   onSelectBattleCard: (card) => {
-    if (!app.battle || (app.battle.mode !== 'attack' && app.battle.mode !== 'hack')) return;
+    if (!app.battle || app.battle.mode !== 'attack') return;
     const snap = app.battle.getSnapshot();
     let available = false;
     if (card.kind === 'hero') {
@@ -1653,21 +1324,14 @@ const actions = {
   },
 
   onRequestSurrender: () => {
-    if (app.scene === 'arenaPrep') {
-      returnToVillage();
-      return;
-    }
     if (!app.battle || app.battle.finished) return;
     const isDef = app.battle.mode === 'defense';
-    const isArena = app.battle.mode === 'arena';
     app.ui.showConfirmDialog({
-      title: isArena ? '退出本场弈战？' : isDef ? '结束防线演练？' : '确认撤退？',
-      message: isArena
-        ? '提前退出将判为惜败，仍可领取少量实战芯片补贴。'
-        : isDef
-          ? '提前结束将按未守住结算，不会损失你金库原有资源。'
-          : '立即撤退将按当前已掠夺资源与摧毁星数进行结算。',
-      confirmText: isArena || isDef ? '确认结束' : '确认撤退',
+      title: isDef ? '结束防线演练？' : '确认撤退？',
+      message: isDef
+        ? '提前结束将按未守住结算，不会损失你金库原有资源。'
+        : '立即撤退将按当前已掠夺资源与摧毁星数进行结算。',
+      confirmText: isDef ? '确认结束' : '确认撤退',
       confirmStyle: 'btn-red',
       onConfirm: () => {
         if (app.battle && !app.battle.finished) {
@@ -1743,42 +1407,7 @@ function mainLoop(perfNow) {
       app.lastHudSyncMs = nowMs;
       app.ui.updateVillageHud(app.state, viewCtx);
     }
-  } else if (app.scene === 'arenaPrep') {
-    const myUnits = getSquadHeroes(app.state).map((h) => ({
-      uid: h.uid,
-      heroId: h.heroId,
-      star: h.star,
-      col: h.col,
-      row: h.row,
-      team: 'ally',
-      maxMana: HEROES[h.heroId]?.maxMana || 100,
-      mana: HEROES[h.heroId]?.startMana || 0,
-    }));
-    const enemyUnits = (app.arenaOpponent?.formation || []).map((e, i) => ({
-      uid: `enemy_prep_${i}`,
-      heroId: e.heroId,
-      star: e.star || 1,
-      col: e.col,
-      row: e.row,
-      team: 'enemy',
-      maxMana: HEROES[e.heroId]?.maxMana || 100,
-      mana: HEROES[e.heroId]?.startMana || 0,
-    }));
-
-    const selHero = app.arenaSelectedUid ? myUnits.find((u) => u.uid === app.arenaSelectedUid) : null;
-    app.renderer.renderArena(
-      { phase: 'prep', paintedHexes: app.arenaPaintedHexes },
-      {
-        phase: 'prep',
-        prepUnits: [...myUnits, ...enemyUnits],
-        paintedHexes: app.arenaPaintedHexes,
-        hoverCell: app.arenaHoverCell,
-        selectedCell: selHero ? { col: selHero.col, row: selHero.row } : null,
-        selectedUid: app.arenaSelectedUid,
-        nowMs,
-      }
-    );
-  } else if ((app.scene === 'battle' || app.scene === 'arenaBattle') && app.battle) {
+  } else if (app.scene === 'battle' && app.battle) {
     if (!app.battle.finished) {
       app.battle.update(dtSec);
     }
@@ -1789,21 +1418,17 @@ function mainLoop(perfNow) {
     }
 
     const snap = app.battle.getSnapshot();
-    if (app.scene === 'arenaBattle') {
-      app.renderer.renderArena(snap, { phase: 'battle', nowMs });
-    } else {
-      const showForbidden =
-        (snap.mode === 'attack' || snap.mode === 'hack') &&
-        !snap.finished &&
-        Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell');
+    const showForbidden =
+      snap.mode === 'attack' &&
+      !snap.finished &&
+      Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell');
 
-      app.renderer.renderBattle(snap, {
-        selectedCard: app.selectedBattleCard,
-        hoverTile: app.hoverTile,
-        showForbidden,
-        nowMs,
-      });
-    }
+    app.renderer.renderBattle(snap, {
+      selectedCard: app.selectedBattleCard,
+      hoverTile: app.hoverTile,
+      showForbidden,
+      nowMs,
+    });
 
     app.ui.updateBattleHud(snap, app.selectedBattleCard);
 

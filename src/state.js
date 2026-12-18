@@ -1,10 +1,8 @@
-// 《烽火部落：赛博之城》4.0 核心游戏状态机、从零拓荒、首领经验等级、弈子酒馆与存档兼容模块
-// 纯原生 ES Module，零外部依赖，兼容 1.0~3.0 旧存档自动平滑升级
+// 《烽火部落：赛博之城》5.0 核心游戏状态机（单主线瘦身版：1~5 级赛博建城 + 金铲铲赛博英雄养成 + 攻城打怪通关）
+// 纯原生 ES Module，零外部依赖，全新 5.0 存档格式（不再兼容旧版杂乱模式存档）
 
 import {
   GRID_SIZE,
-  ARENA_COLS,
-  ARENA_ROWS,
   TOWNHALL_TIERS,
   HERO_COST_META,
   BUILDINGS,
@@ -14,16 +12,14 @@ import {
   SPELL_ORDER,
   HEROES,
   HERO_ORDER,
-  HACK_AUGMENTS,
   QUESTS,
   CAMPAIGN_LEVELS,
   computeActiveTraits,
-  generateHackWaveBase,
   getLeague,
 } from './config.js';
 
-export const STORAGE_KEY = 'clash_pocket_save_v1';
-const SAVE_CODE_PREFIX = 'FHBL1:';
+export const STORAGE_KEY = 'fenghuo_cyber_v5';
+const SAVE_CODE_PREFIX = 'FHBL5:';
 export const BENCH_MAX_SIZE = 18;
 const SHOP_OFFER_COUNT = 5;
 const SHOP_ROLL_GOLD_COST = 120;
@@ -138,91 +134,14 @@ function createInitialShop(thLevel = 1) {
   }
   return {
     offers,
-    isHackedShop: false,
-    hackTag: '',
     freeRerolls: 2,
   };
-}
-
-function drawAugmentChoices(excludeIds = []) {
-  const excluded = new Set(excludeIds);
-  const pool = HACK_AUGMENTS.filter((a) => !excluded.has(a.id));
-  const src = pool.length >= 3 ? [...pool] : [...HACK_AUGMENTS];
-  for (let i = src.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [src[i], src[j]] = [src[j], src[i]];
-  }
-  return src.slice(0, 3).map((a) => ({ ...a, params: { ...(a.params || {}) } }));
-}
-
-function assignDefaultArenaPos(state, uid, heroId) {
-  const cfg = HEROES[heroId];
-  const isRanged = cfg ? cfg.range >= 2.5 : false;
-  const preferRow = isRanged ? 3 : 2;
-  const altRow = isRanged ? 2 : 3;
-  const cols = [2, 3, 1, 4, 0, 5];
-
-  const occupied = new Set();
-  for (const [otherUid, pos] of Object.entries(state.arenaFormation || {})) {
-    if (otherUid === uid || !state.heroSquad.includes(otherUid)) continue;
-    if (pos && Number.isInteger(pos.col) && Number.isInteger(pos.row)) {
-      occupied.add(`${pos.col},${pos.row}`);
-    }
-  }
-
-  for (const r of [preferRow, altRow]) {
-    for (const c of cols) {
-      if (!occupied.has(`${c},${r}`)) {
-        state.arenaFormation[uid] = { col: c, row: r };
-        return state.arenaFormation[uid];
-      }
-    }
-  }
-  state.arenaFormation[uid] = { col: 0, row: preferRow };
-  return state.arenaFormation[uid];
-}
-
-export function ensureArenaFormationValid(state) {
-  if (!state.arenaFormation || typeof state.arenaFormation !== 'object') {
-    state.arenaFormation = {};
-  }
-  const squadSet = new Set(state.heroSquad || []);
-  const used = new Set();
-
-  // 清除已不在编队中的旧站位并修复冲突
-  for (const uid of Object.keys(state.arenaFormation)) {
-    if (!squadSet.has(uid)) {
-      delete state.arenaFormation[uid];
-    }
-  }
-
-  for (const uid of state.heroSquad || []) {
-    const hero = (state.heroBench || []).find((h) => h.uid === uid);
-    if (!hero) continue;
-    const pos = state.arenaFormation[uid];
-    const valid =
-      pos &&
-      Number.isInteger(pos.col) &&
-      Number.isInteger(pos.row) &&
-      pos.col >= 0 &&
-      pos.col < ARENA_COLS &&
-      pos.row >= 2 &&
-      pos.row < ARENA_ROWS &&
-      !used.has(`${pos.col},${pos.row}`);
-
-    if (valid) {
-      used.add(`${pos.col},${pos.row}`);
-    } else {
-      const assigned = assignDefaultArenaPos(state, uid, hero.heroId);
-      used.add(`${assigned.col},${assigned.row}`);
-    }
-  }
 }
 
 export function createInitialState() {
   const now = Date.now();
   return {
-    version: 4,
+    version: 5,
     villageName: '烽火部落',
     gold: 900,
     elixir: 750,
@@ -236,16 +155,14 @@ export function createInitialState() {
     tutorialRewardClaimed: false,
     nextBuildingId: 30,
     nextHeroUid: 10,
-    // 4.0 真正的「从零开始」拓荒开局：整片阳光绿野上只有 1 座 1 级赛博大本营（拓荒前哨）！
+    // 5.0 真正的「从零开始」建城开局：整片《部落冲突》阳光大草坪上只有 1 座 1 级赛博前哨大本营！
     buildings: [
       makeBuilding('b_1', 'townhall', 7, 7, 1, 0),
     ],
-    // 开局少量侦察小队，助玩家建营招将后即可打第 1 关攻城怪拿经验升级
+    // 精简保留 3 种轻科技部落士兵（近战能源兵 / 远程光箭兵 / 爆破拆墙兵）
     army: {
       barbarian: 6,
       archer: 4,
-      giant: 0,
-      goblin: 0,
       wallbreaker: 0,
     },
     spells: {
@@ -255,28 +172,15 @@ export function createInitialState() {
     troopLevels: {
       barbarian: 1,
       archer: 1,
-      giant: 1,
-      goblin: 1,
       wallbreaker: 1,
     },
     trainingQueue: [],
-    // 4.0 拓荒开局赠送 1 位前排肉盾英雄 1★ 铁壁·波比 并自动上阵，酒馆招募第 2 位伙伴即可满编
+    // 开局赠送 1 位 1★ 赛博波比并自动上阵，酒馆招募第 2 位即可满编
     heroBench: [
       { uid: 'h_1', heroId: 'poppy', star: 1 },
     ],
     heroSquad: ['h_1'],
     shop: createInitialShop(1),
-    hackRun: null,
-    arenaStats: {
-      wins: 0,
-      losses: 0,
-      streak: 0,
-      bestStreak: 0,
-      rating: 1000,
-    },
-    arenaFormation: {
-      h_1: { col: 2, row: 2 },
-    },
     campaignStars: {},
     defenseWins: 0,
     claimedQuests: {},
@@ -298,9 +202,6 @@ export function createInitialState() {
       heroesRecruited: 0,
       heroStarUps: 0,
       maxHeroStar: 1,
-      hackRunsWon: 0,
-      hackWavesCleared: 0,
-      arenaWins: 0,
       monstersKilled: 0,
       bossesKilled: 0,
       xpGained: 0,
@@ -311,21 +212,13 @@ export function createInitialState() {
 
 function normalizeState(raw) {
   const base = createInitialState();
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.buildings)) {
+  if (!raw || typeof raw !== 'object' || Number(raw.version) !== 5 || !Array.isArray(raw.buildings)) {
     return base;
-  }
-
-  const rawVersion = Number(raw.version) || 1;
-  const isLegacyV1 = rawVersion < 2;
-
-  let tutorialStep = typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep;
-  if (rawVersion < 4 && tutorialStep >= 5 && tutorialStep < 99) {
-    tutorialStep = raw.tutorialRewardClaimed ? 99 : 5;
   }
 
   const state = {
     ...base,
-    version: 4,
+    version: 5,
     villageName:
       typeof raw.villageName === 'string' && raw.villageName.trim()
         ? raw.villageName.trim().slice(0, 16)
@@ -339,9 +232,9 @@ function normalizeState(raw) {
         : base.chips,
     builders: Math.max(1, Math.min(5, Math.floor(Number(raw.builders) || base.builders))),
     trophies: Math.max(0, Math.floor(Number(raw.trophies) || 0)),
-    commanderLevel: 1,
+    commanderLevel: Math.max(1, Math.min(50, Math.floor(Number(raw.commanderLevel) || 1))),
     commanderXp: Math.max(0, Math.floor(Number(raw.commanderXp) || 0)),
-    tutorialStep,
+    tutorialStep: typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep,
     tutorialRewardClaimed: Boolean(raw.tutorialRewardClaimed),
     nextBuildingId: Math.max(30, Math.floor(Number(raw.nextBuildingId) || 30)),
     nextHeroUid: Math.max(10, Math.floor(Number(raw.nextHeroUid) || 10)),
@@ -353,13 +246,6 @@ function normalizeState(raw) {
     heroBench: [],
     heroSquad: [],
     shop: null,
-    hackRun: null,
-    arenaStats: {
-      ...base.arenaStats,
-      ...(raw.arenaStats && typeof raw.arenaStats === 'object' ? raw.arenaStats : {}),
-    },
-    arenaFormation:
-      raw.arenaFormation && typeof raw.arenaFormation === 'object' ? { ...raw.arenaFormation } : {},
     campaignStars: raw.campaignStars && typeof raw.campaignStars === 'object' ? { ...raw.campaignStars } : {},
     defenseWins: Math.max(0, Math.floor(Number(raw.defenseWins) || 0)),
     claimedQuests: raw.claimedQuests && typeof raw.claimedQuests === 'object' ? { ...raw.claimedQuests } : {},
@@ -392,15 +278,6 @@ function normalizeState(raw) {
     return base;
   }
 
-  // 首领等级与经验平滑迁移（老存档自动按大本营等级补齐合理初始首领等级）
-  const migratedThLevel = getTHLevel(state);
-  if (raw.commanderLevel !== undefined && Number.isFinite(Number(raw.commanderLevel)) && Number(raw.commanderLevel) >= 1) {
-    state.commanderLevel = Math.max(1, Math.min(50, Math.floor(Number(raw.commanderLevel))));
-  } else {
-    state.commanderLevel = Math.max(1, migratedThLevel);
-  }
-  state.commanderXp = Math.max(0, Math.floor(Number(raw.commanderXp) || 0));
-
   for (const tid of TROOP_ORDER) {
     state.army[tid] = Math.max(0, Math.floor(Number(raw.army?.[tid]) || 0));
     state.troopLevels[tid] = Math.max(1, Math.min(5, Math.floor(Number(raw.troopLevels?.[tid]) || 1)));
@@ -419,7 +296,6 @@ function normalizeState(raw) {
     }
   }
 
-  // 赛博弈子数据迁移与校验（1.0 古老存档若无英雄则补齐初始铁壁·波比，现有存档完整保留全部英雄）
   if (Array.isArray(raw.heroBench) && raw.heroBench.length > 0) {
     const seenHeroUids = new Set();
     for (const h of raw.heroBench) {
@@ -437,9 +313,7 @@ function normalizeState(raw) {
   }
 
   if (state.heroBench.length === 0) {
-    state.heroBench = [
-      { uid: 'h_1', heroId: 'poppy', star: 1 },
-    ];
+    state.heroBench = [{ uid: 'h_1', heroId: 'poppy', star: 1 }];
     state.heroSquad = ['h_1'];
   } else {
     const validUids = new Set(state.heroBench.map((h) => h.uid));
@@ -458,14 +332,12 @@ function normalizeState(raw) {
     }
   }
 
-  // 最高弈子星级回填
   let maxStar = state.stats.maxHeroStar || 1;
   for (const h of state.heroBench) {
     if (h.star > maxStar) maxStar = h.star;
   }
   state.stats.maxHeroStar = maxStar;
 
-  // 商店结构校验
   const th = getTHLevel(state);
   if (raw.shop && Array.isArray(raw.shop.offers) && raw.shop.offers.length === SHOP_OFFER_COUNT) {
     const cleanOffers = raw.shop.offers.map((o, i) => {
@@ -478,84 +350,18 @@ function normalizeState(raw) {
         originalCostGold: Math.max(40, Math.floor(Number(o?.originalCostGold) || orig)),
         costChips: Math.max(0, Math.floor(Number(o?.costChips) || 0)),
         purchased: !!o?.purchased,
-        hackedBonus: typeof o?.hackedBonus === 'string' ? o.hackedBonus : '',
+        hackedBonus: '',
       };
     });
     state.shop = {
       offers: cleanOffers,
-      isHackedShop: !!raw.shop.isHackedShop,
-      hackTag: typeof raw.shop.hackTag === 'string' ? raw.shop.hackTag : '',
       freeRerolls: Math.max(0, Math.floor(Number(raw.shop.freeRerolls) || 0)),
     };
   } else {
     state.shop = createInitialShop(th);
   }
 
-  // 黑客入侵进行中存档保留与校验
-  if (raw.hackRun && typeof raw.hackRun === 'object' && raw.hackRun.active) {
-    const waveIdx = Math.max(1, Math.min(5, Math.floor(Number(raw.hackRun.waveIndex) || 1)));
-    const activeHacks = Array.isArray(raw.hackRun.activeHacks)
-      ? raw.hackRun.activeHacks
-          .map((a) => {
-            const id = typeof a === 'string' ? a : a?.id;
-            const found = HACK_AUGMENTS.find((x) => x.id === id);
-            return found ? { ...found, params: { ...found.params } } : null;
-          })
-          .filter(Boolean)
-      : [];
-    const pendingChoices = Array.isArray(raw.hackRun.pendingChoices)
-      ? raw.hackRun.pendingChoices
-          .map((a) => {
-            const id = typeof a === 'string' ? a : a?.id;
-            const found = HACK_AUGMENTS.find((x) => x.id === id);
-            return found ? { ...found, params: { ...found.params } } : null;
-          })
-          .filter(Boolean)
-      : [];
-    const waveBase =
-      raw.hackRun.currentWaveBase && Array.isArray(raw.hackRun.currentWaveBase.buildings)
-        ? raw.hackRun.currentWaveBase
-        : generateHackWaveBase(waveIdx, th);
-
-    const rawRerolls = raw.hackRun.rerollsLeft;
-    const rerollsLeft =
-      rawRerolls !== undefined && rawRerolls !== null && Number.isFinite(Number(rawRerolls))
-        ? Math.max(0, Math.floor(Number(rawRerolls)))
-        : pendingChoices.length > 0
-          ? 1
-          : 0;
-
-    state.hackRun = {
-      active: true,
-      waveIndex: waveIdx,
-      totalWaves: 5,
-      pendingChoices,
-      rerollsLeft,
-      activeHacks,
-      currentWaveBase: waveBase,
-      totalLootGold: Math.max(0, Math.floor(Number(raw.hackRun.totalLootGold) || 0)),
-      totalLootElixir: Math.max(0, Math.floor(Number(raw.hackRun.totalLootElixir) || 0)),
-      totalLootChips: Math.max(0, Math.floor(Number(raw.hackRun.totalLootChips) || 0)),
-      totalLootGems: Math.max(0, Math.floor(Number(raw.hackRun.totalLootGems) || 0)),
-      completedWaves: Math.max(0, Math.floor(Number(raw.hackRun.completedWaves) || 0)),
-      finished: false,
-      victory: false,
-    };
-  }
-
-  state.arenaStats = {
-    wins: Math.max(0, Math.floor(Number(state.arenaStats.wins) || 0)),
-    losses: Math.max(0, Math.floor(Number(state.arenaStats.losses) || 0)),
-    streak: Math.max(0, Math.floor(Number(state.arenaStats.streak) || 0)),
-    bestStreak: Math.max(0, Math.floor(Number(state.arenaStats.bestStreak) || 0)),
-    rating: Math.max(800, Math.floor(Number(state.arenaStats.rating) || 1000)),
-  };
-
-  if (isLegacyV1) {
-    state.stats.arenaWins = state.arenaStats.wins;
-  }
   state.stats.defenseWins = Math.max(state.stats.defenseWins || 0, state.defenseWins);
-  ensureArenaFormationValid(state);
   return state;
 }
 
@@ -568,11 +374,7 @@ export function loadState() {
   }
   try {
     const parsed = JSON.parse(raw);
-    const normalized = normalizeState(parsed);
-    if (!parsed.version || Number(parsed.version) < 4) {
-      saveState(normalized);
-    }
-    return normalized;
+    return normalizeState(parsed);
   } catch {
     const fresh = createInitialState();
     saveState(fresh);
@@ -1002,13 +804,10 @@ export function getSquadHeroes(state) {
   for (const uid of state?.heroSquad || []) {
     const h = benchMap.get(uid);
     if (!h || !HEROES[h.heroId]) continue;
-    const pos = state?.arenaFormation?.[uid] || null;
     result.push({
       uid: h.uid,
       heroId: h.heroId,
       star: h.star,
-      col: pos ? pos.col : 2,
-      row: pos ? pos.row : 2,
     });
   }
   return result;
@@ -1078,40 +877,11 @@ export function rollHeroShop(state, useChip = false) {
     costGold = SHOP_ROLL_GOLD_COST;
   }
 
-  // 22% 概率触发「黑客入侵商店」彩蛋
-  const isHackedShop = Math.random() < 0.22;
-  let hackTag = '';
-  let discountRatio = 1;
-  let highTierBoost = false;
-  let hackedBonus = '';
-
-  if (isHackedShop) {
-    const modeRoll = Math.random();
-    if (modeRoll < 0.38) {
-      hackTag = '黑客半价漏洞 · 全场五折';
-      discountRatio = 0.5;
-      hackedBonus = '五折';
-    } else if (modeRoll < 0.74) {
-      hackTag = '暗网高费注入 · 稀缺弈子暴增';
-      highTierBoost = true;
-      hackedBonus = '高阶';
-    } else {
-      hackTag = '算力溢出彩蛋 · 附赠1次免费刷新';
-      state.shop.freeRerolls += 1;
-      hackedBonus = '加刷';
-    }
-  }
-
-  state.shop.offers = buildShopOffers(th, { discountRatio, highTierBoost, hackedBonus });
-  state.shop.isHackedShop = isHackedShop;
-  state.shop.hackTag = hackTag;
-
+  state.shop.offers = buildShopOffers(th);
   saveState(state);
   return {
     ok: true,
     shop: state.shop,
-    isHackedShop,
-    hackTag,
     usedFree,
     costGold,
     costChips,
@@ -1178,8 +948,6 @@ export function buyHeroOffer(state, index) {
         const sacIds = new Set([sac1.uid, sac2.uid]);
         state.heroBench = state.heroBench.filter((h) => !sacIds.has(h.uid));
         state.heroSquad = state.heroSquad.filter((uid) => !sacIds.has(uid));
-        delete state.arenaFormation[sac1.uid];
-        delete state.arenaFormation[sac2.uid];
 
         keepHero = keep;
         merged.push({ heroId: keep.heroId, uid: keep.uid, newStar: keep.star });
@@ -1191,7 +959,7 @@ export function buyHeroOffer(state, index) {
     }
   }
 
-  // 若出战编队仍有空位，且小队里尚未上阵同款弈子，自动加入出战小队
+  // 若出战编队仍有空位，且小队里尚未上阵同款英雄，自动加入出战小队
   const squadLimit = getHeroSquadLimit(state);
   const squadHeroIds = new Set(getSquadHeroes(state).map((h) => h.heroId));
   if (
@@ -1200,10 +968,8 @@ export function buyHeroOffer(state, index) {
     !squadHeroIds.has(keepHero.heroId)
   ) {
     state.heroSquad.push(keepHero.uid);
-    assignDefaultArenaPos(state, keepHero.uid, keepHero.heroId);
   }
 
-  ensureArenaFormationValid(state);
   let xpGained = 0;
   let xpResult = null;
   if (merged.length > 0) {
@@ -1216,46 +982,40 @@ export function buyHeroOffer(state, index) {
 
 export function sellHero(state, uid) {
   const idx = state.heroBench.findIndex((h) => h.uid === uid);
-  if (idx < 0) return { ok: false, reason: '未找到该赛博弈子' };
+  if (idx < 0) return { ok: false, reason: '未找到该赛博英雄' };
   if (state.heroBench.length <= 1) {
-    return { ok: false, reason: '至少需保留 1 名赛博弈子' };
+    return { ok: false, reason: '至少需保留 1 名赛博英雄' };
   }
 
   const hero = state.heroBench[idx];
   const val = getHeroSellValue(hero);
   state.heroBench.splice(idx, 1);
   state.heroSquad = state.heroSquad.filter((id) => id !== uid);
-  delete state.arenaFormation[uid];
 
   // 确保小队永不为空
   if (state.heroSquad.length === 0 && state.heroBench.length > 0) {
     const best = [...state.heroBench].sort((a, b) => b.star - a.star || (HEROES[b.heroId]?.cost || 1) - (HEROES[a.heroId]?.cost || 1))[0];
     state.heroSquad.push(best.uid);
-    assignDefaultArenaPos(state, best.uid, best.heroId);
   }
 
-  // 出售弈子全额返还金币与芯片，避免满仓时意外吞没退款
   const refundGold = val.gold;
   state.gold += refundGold;
   state.chips = (state.chips || 0) + val.chips;
 
-  ensureArenaFormationValid(state);
   saveState(state);
   return { ok: true, hero, refundGold, refundChips: val.chips };
 }
 
 export function toggleHeroInSquad(state, uid) {
   const hero = state.heroBench.find((h) => h.uid === uid);
-  if (!hero) return { ok: false, reason: '未找到该赛博弈子' };
+  if (!hero) return { ok: false, reason: '未找到该赛博英雄' };
 
   const inIdx = state.heroSquad.indexOf(uid);
   if (inIdx >= 0) {
     if (state.heroSquad.length <= 1) {
-      return { ok: false, reason: '出战小队至少需要保留 1 名弈子' };
+      return { ok: false, reason: '出战小队至少需要保留 1 名英雄' };
     }
     state.heroSquad.splice(inIdx, 1);
-    delete state.arenaFormation[uid];
-    ensureArenaFormationValid(state);
     saveState(state);
     return { ok: true, inSquad: false, hero };
   }
@@ -1266,313 +1026,8 @@ export function toggleHeroInSquad(state, uid) {
   }
 
   state.heroSquad.push(uid);
-  assignDefaultArenaPos(state, uid, hero.heroId);
-  ensureArenaFormationValid(state);
   saveState(state);
   return { ok: true, inSquad: true, hero };
-}
-
-export function setArenaHeroPos(state, uid, col, row) {
-  const hero = state.heroBench.find((h) => h.uid === uid);
-  if (!hero) return { ok: false, reason: '未找到该弈子' };
-  if (!state.heroSquad.includes(uid)) {
-    return { ok: false, reason: '请先将该弈子编入出战小队' };
-  }
-
-  const c = Math.floor(Number(col));
-  const r = Math.floor(Number(row));
-  if (c < 0 || c >= ARENA_COLS || r < 2 || r >= ARENA_ROWS) {
-    return { ok: false, reason: '请放置在我方后两排战术格内' };
-  }
-
-  ensureArenaFormationValid(state);
-  const oldPos = state.arenaFormation[uid] ? { ...state.arenaFormation[uid] } : null;
-
-  // 若目标格已有其他友方弈子，自动互换位置
-  let swappedUid = null;
-  for (const otherUid of state.heroSquad) {
-    if (otherUid === uid) continue;
-    const pos = state.arenaFormation[otherUid];
-    if (pos && pos.col === c && pos.row === r) {
-      swappedUid = otherUid;
-      if (oldPos) {
-        state.arenaFormation[otherUid] = oldPos;
-      } else {
-        assignDefaultArenaPos(state, otherUid, state.heroBench.find((h) => h.uid === otherUid)?.heroId);
-      }
-      break;
-    }
-  }
-
-  state.arenaFormation[uid] = { col: c, row: r };
-  saveState(state);
-  return { ok: true, uid, col: c, row: r, swappedUid };
-}
-
-// ==================== 2.0 创新模式：黑客入侵协议 & 赛博弈战竞技场 ====================
-
-export function startHackRun(state) {
-  const th = getTHLevel(state);
-  const waveBase = generateHackWaveBase(1, th);
-  const pendingChoices = drawAugmentChoices([]);
-  state.hackRun = {
-    active: true,
-    waveIndex: 1,
-    totalWaves: 5,
-    pendingChoices,
-    rerollsLeft: 1,
-    activeHacks: [],
-    currentWaveBase: waveBase,
-    totalLootGold: 0,
-    totalLootElixir: 0,
-    totalLootChips: 0,
-    totalLootGems: 0,
-    completedWaves: 0,
-    finished: false,
-    victory: false,
-  };
-  saveState(state);
-  return { ok: true, hackRun: state.hackRun };
-}
-
-export function pickHackAugment(state, augmentId) {
-  const run = state.hackRun;
-  if (!run || !run.active) {
-    return { ok: false, reason: '当前没有进行中的黑客入侵协议' };
-  }
-  if (!Array.isArray(run.pendingChoices) || run.pendingChoices.length === 0) {
-    return { ok: false, reason: '当前波次无需选择协议强化' };
-  }
-  const targetId = typeof augmentId === 'string' ? augmentId : augmentId?.id;
-  const picked = run.pendingChoices.find((a) => a.id === targetId);
-  if (!picked) {
-    return { ok: false, reason: '未在候选中找到该强化协议' };
-  }
-
-  run.activeHacks.push({ ...picked, params: { ...(picked.params || {}) } });
-  run.pendingChoices = [];
-  run.rerollsLeft = 0;
-  saveState(state);
-  return { ok: true, augment: picked, hackRun: run };
-}
-
-export function rerollHackChoices(state) {
-  const run = state.hackRun;
-  if (!run || !run.active) {
-    return { ok: false, reason: '当前没有进行中的黑客入侵协议' };
-  }
-  if (!Array.isArray(run.pendingChoices) || run.pendingChoices.length === 0) {
-    return { ok: false, reason: '当前暂无可刷新的协议候选' };
-  }
-  if ((run.rerollsLeft ?? 0) <= 0) {
-    return { ok: false, reason: '本波免费刷新次数已用完' };
-  }
-  const ownedIds = (run.activeHacks || []).map((a) => a.id);
-  const prevIds = (run.pendingChoices || []).map((a) => a.id);
-  let nextChoices = drawAugmentChoices([...ownedIds, ...prevIds]);
-  if (nextChoices.length < 3) {
-    nextChoices = drawAugmentChoices(ownedIds);
-  }
-  run.pendingChoices = nextChoices;
-  run.rerollsLeft = Math.max(0, (run.rerollsLeft ?? 1) - 1);
-  saveState(state);
-  return { ok: true, hackRun: run };
-}
-
-export function advanceHackRun(state, battleResult) {
-  const run = state.hackRun;
-  if (!run || !run.active) {
-    return { ok: false, reason: '当前没有活跃的黑客入侵远征' };
-  }
-
-  const caps = getStorageCaps(state);
-  const th = getTHLevel(state);
-  const victory = !!battleResult?.victory;
-  const waveBase = run.currentWaveBase || generateHackWaveBase(run.waveIndex, th);
-
-  const hasBountyHack = run.activeHacks.some((h) => h.id === 'hack_bounty_double');
-  const bountyAug = HACK_AUGMENTS.find((h) => h.id === 'hack_bounty_double');
-  const goldMult = hasBountyHack ? bountyAug.params.goldMult : 1;
-  const elixirMult = hasBountyHack ? bountyAug.params.elixirMult : 1;
-  const extraHackChips = hasBountyHack ? bountyAug.params.bonusChips : 0;
-
-  const hasEngineGold = typeof battleResult?.lootedGold === 'number' && Number.isFinite(battleResult.lootedGold);
-  const hasEngineElixir = typeof battleResult?.lootedElixir === 'number' && Number.isFinite(battleResult.lootedElixir);
-  const rawGold = hasEngineGold
-    ? Math.max(0, Math.floor(battleResult.lootedGold))
-    : Math.floor((victory ? waveBase.rewardGold : 0) * goldMult);
-  const rawElixir = hasEngineElixir
-    ? Math.max(0, Math.floor(battleResult.lootedElixir))
-    : Math.floor((victory ? waveBase.rewardElixir : 0) * elixirMult);
-  let chipsAdded = victory ? (waveBase.rewardChips || 25) + extraHackChips : Math.floor((waveBase.rewardChips || 20) * 0.35);
-  let gemsAdded = victory ? (waveBase.rewardGems || 0) : 0;
-
-  let runFinished = false;
-  let runVictory = false;
-
-  if (victory) {
-    run.completedWaves += 1;
-    state.stats.hackWavesCleared = (state.stats.hackWavesCleared || 0) + 1;
-    state.stats.attacksWon = (state.stats.attacksWon || 0) + 1;
-    if ((battleResult?.stars || 0) >= 3) {
-      state.stats.threeStarWins = (state.stats.threeStarWins || 0) + 1;
-    }
-
-    if (run.waveIndex >= run.totalWaves) {
-      // 全部 5 波通关！发放终极奖励
-      runFinished = true;
-      runVictory = true;
-      run.active = false;
-      run.finished = true;
-      run.victory = true;
-      chipsAdded += 60;
-      gemsAdded += 20 + th * 4;
-      state.stats.hackRunsWon = (state.stats.hackRunsWon || 0) + 1;
-    } else {
-      run.waveIndex += 1;
-      run.currentWaveBase = generateHackWaveBase(run.waveIndex, th);
-      run.pendingChoices = drawAugmentChoices(run.activeHacks.map((a) => a.id));
-      run.rerollsLeft = 1;
-    }
-  } else {
-    runFinished = true;
-    runVictory = false;
-    run.active = false;
-    run.finished = true;
-    run.victory = false;
-  }
-
-  state.stats.attacksPlayed = (state.stats.attacksPlayed || 0) + 1;
-
-  const goldAdded = Math.min(rawGold, Math.max(0, caps.gold - state.gold));
-  const elixirAdded = Math.min(rawElixir, Math.max(0, caps.elixir - state.elixir));
-  state.gold += goldAdded;
-  state.elixir += elixirAdded;
-  state.chips = (state.chips || 0) + chipsAdded;
-  state.gems += gemsAdded;
-
-  run.totalLootGold += goldAdded;
-  run.totalLootElixir += elixirAdded;
-  run.totalLootChips += chipsAdded;
-  run.totalLootGems += gemsAdded;
-
-  state.stats.goldLooted = (state.stats.goldLooted || 0) + rawGold;
-  state.stats.elixirLooted = (state.stats.elixirLooted || 0) + rawElixir;
-
-  const monstersKilled = Math.max(0, Math.floor(Number(battleResult?.monstersKilled) || 0));
-  const bossesKilled = Math.max(0, Math.floor(Number(battleResult?.bossesKilled) || 0));
-  if (monstersKilled > 0) state.stats.monstersKilled = (state.stats.monstersKilled || 0) + monstersKilled;
-  if (bossesKilled > 0) state.stats.bossesKilled = (state.stats.bossesKilled || 0) + bossesKilled;
-
-  const rawXp =
-    typeof battleResult?.xpGained === 'number' && Number.isFinite(battleResult.xpGained) && battleResult.xpGained > 0
-      ? Math.floor(battleResult.xpGained)
-      : victory
-        ? (waveBase.rewardXp || 65 + run.waveIndex * 35)
-        : 15;
-  const xpResult = grantCommanderXp(state, rawXp);
-
-  saveState(state);
-  return {
-    ok: true,
-    hackRun: run,
-    victory,
-    goldAdded,
-    elixirAdded,
-    chipsAdded,
-    gemsAdded,
-    monstersKilled,
-    bossesKilled,
-    xpAdded: xpResult.xpAdded,
-    xpResult,
-    commanderLevelUp: xpResult.leveledUp ? xpResult : null,
-    runFinished,
-    runVictory,
-  };
-}
-
-export function abandonHackRun(state) {
-  state.hackRun = null;
-  saveState(state);
-  return { ok: true };
-}
-
-export function applyArenaResult(state, result) {
-  if (!result || typeof result !== 'object') {
-    return { ok: false, reason: '竞技场战报为空' };
-  }
-  if (!state.arenaStats) {
-    state.arenaStats = { wins: 0, losses: 0, streak: 0, bestStreak: 0, rating: 1000 };
-  }
-
-  const victory = !!result.victory;
-  const caps = getStorageCaps(state);
-  let ratingDelta = 0;
-  let goldAdded = 0;
-  let elixirAdded = 0;
-  let chipsAdded = 0;
-  let gemsAdded = 0;
-
-  if (victory) {
-    state.arenaStats.wins += 1;
-    state.arenaStats.streak += 1;
-    state.arenaStats.bestStreak = Math.max(state.arenaStats.bestStreak || 0, state.arenaStats.streak);
-    ratingDelta =
-      typeof result.ratingDelta === 'number' && !Number.isNaN(result.ratingDelta)
-        ? Math.round(result.ratingDelta)
-        : 24 + Math.min(20, state.arenaStats.streak * 4);
-    state.arenaStats.rating += ratingDelta;
-    state.stats.arenaWins = state.arenaStats.wins;
-
-    const rawGold = Math.max(0, Math.floor(Number(result.lootedGold) || 500));
-    const rawElixir = Math.max(0, Math.floor(Number(result.lootedElixir) || 400));
-    const streakChipBonus = Math.min(30, (state.arenaStats.streak - 1) * 6);
-    chipsAdded = Math.max(20, Math.floor(Number(result.rewardChips) || 35)) + streakChipBonus;
-    gemsAdded = state.arenaStats.streak > 0 && state.arenaStats.streak % 3 === 0 ? 12 : 0;
-
-    goldAdded = Math.min(rawGold, Math.max(0, caps.gold - state.gold));
-    elixirAdded = Math.min(rawElixir, Math.max(0, caps.elixir - state.elixir));
-  } else {
-    state.arenaStats.losses = (state.arenaStats.losses || 0) + 1;
-    state.arenaStats.streak = 0;
-    ratingDelta =
-      typeof result.ratingDelta === 'number' && !Number.isNaN(result.ratingDelta)
-        ? Math.round(result.ratingDelta)
-        : -Math.min(Math.max(0, state.arenaStats.rating - 800), 14);
-    state.arenaStats.rating = Math.max(800, state.arenaStats.rating + ratingDelta);
-    // 战败也给予少量实战芯片补贴，保持正反馈
-    chipsAdded = 12;
-  }
-
-  state.gold += goldAdded;
-  state.elixir += elixirAdded;
-  state.chips = (state.chips || 0) + chipsAdded;
-  state.gems += gemsAdded;
-
-  const th = getTHLevel(state);
-  const arenaXp =
-    typeof result.xpGained === 'number' && Number.isFinite(result.xpGained) && result.xpGained > 0
-      ? Math.floor(result.xpGained)
-      : victory
-        ? 45 + th * 12
-        : 15;
-  const xpResult = grantCommanderXp(state, arenaXp);
-
-  saveState(state);
-  return {
-    ok: true,
-    victory,
-    ratingDelta,
-    newRating: state.arenaStats.rating,
-    streak: state.arenaStats.streak,
-    goldAdded,
-    elixirAdded,
-    chipsAdded,
-    gemsAdded,
-    xpAdded: xpResult.xpAdded,
-    xpResult,
-    commanderLevelUp: xpResult.leveledUp ? xpResult : null,
-  };
 }
 
 // ==================== 实时与离线状态推进 ====================
@@ -1990,19 +1445,13 @@ export function quickTrainPreset(state) {
   };
 
   if (th >= 2) {
-    const targetGiants = Math.max(1, Math.min(6, Math.floor(freeSpace / 14)));
-    for (let i = 0; i < targetGiants; i++) {
-      if (!tryAddOne('giant')) break;
-    }
-    const targetWB = Math.max(1, Math.min(4, Math.floor(freeSpace / 18)));
+    const targetWB = Math.max(1, Math.min(4, Math.floor(freeSpace / 16)));
     for (let i = 0; i < targetWB; i++) {
       if (!tryAddOne('wallbreaker')) break;
     }
   }
 
-  const cycle = th >= 2
-    ? ['barbarian', 'archer', 'barbarian', 'goblin', 'archer']
-    : ['barbarian', 'barbarian', 'archer', 'barbarian', 'archer'];
+  const cycle = ['barbarian', 'barbarian', 'archer', 'barbarian', 'archer'];
 
   let safety = 0;
   while (freeSpace > 0 && safety < 300) {
@@ -2103,13 +1552,6 @@ export function upgradeTroop(state, troopId) {
 export function applyBattleResult(state, result) {
   if (!result || typeof result !== 'object') {
     return { ok: false, reason: '战报数据为空' };
-  }
-
-  if (result.mode === 'arena') {
-    return applyArenaResult(state, result);
-  }
-  if (result.mode === 'hack' && state.hackRun?.active) {
-    return advanceHackRun(state, result);
   }
 
   const caps = getStorageCaps(state);
@@ -2306,12 +1748,6 @@ export function getQuestProgress(state, quest) {
       current = maxS;
       break;
     }
-    case 'arenaWins':
-      current = Math.max(state?.arenaStats?.wins || 0, state?.stats?.arenaWins || 0);
-      break;
-    case 'hackRunsWon':
-      current = state?.stats?.hackRunsWon || 0;
-      break;
     case 'monstersKilled':
       current = state?.stats?.monstersKilled || 0;
       break;

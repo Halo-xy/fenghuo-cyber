@@ -5619,3 +5619,419 @@ body.theme-clan-3 .arena-live-roster::-webkit-scrollbar {
 
 
 
+
+
+/* ==========================================================================
+   5.0 晴天浅色毛玻璃 × 青金细边主题 + 高清 3D 透明立绘卡片系统
+   严格响应视觉标准：半透明浅色毛玻璃、青金细边、明亮清爽、零暗黑夜店风
+   ========================================================================== */
+
+.hd-art-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 62%, rgba(224, 242, 254, 0.92) 0%, rgba(255, 255, 255, 0.78) 72%, rgba(241, 245, 249, 0.55) 100%);
+  border: 1px solid rgba(14, 165, 233, 0.24);
+  overflow: visible;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
+.hd-art-thumb img {
+  display: block;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 5px rgba(15, 23, 42, 0.26));
+}
+
+.hd-art-thumb.hero-art-thumb {
+  border-color: color-mix(in srgb, var(--art-rim, #0284c7) 45%, transparent);
+  background: radial-gradient(circle at 50% 70%, rgba(254, 249, 195, 0.55) 0%, rgba(224, 242, 254, 0.85) 58%, rgba(255, 255, 255, 0.72) 100%);
+}
+
+.hd-art-thumb.monster-art-thumb.is-boss {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: radial-gradient(circle at 50% 65%, rgba(254, 215, 170, 0.75) 0%, rgba(255, 247, 237, 0.9) 100%);
+}
+
+.card-avatar .hd-art-thumb,
+.banner-hero-dot .hd-art-thumb,
+.monster-badge-ico .hd-art-thumb {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.monster-badge-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 顶部资源条、首领徽章、快捷按钮：半透明浅色毛玻璃 + 青金细边 */
+body.theme-clan-3 {
+  background-color: #1f5a2c;
+}
+
+body.theme-clan-3 .player-badge,
+body.theme-clan-3 .res-bar,
+body.theme-clan-3 .mini-pill,
+body.theme-clan-3 .icon-btn,
+body.theme-clan-3 .mini-fab,
+body.theme-clan-3 .quest-scroll-fab,
+body.theme-clan-3 .battle-loot-box,
+body.theme-clan-3 .battle-timer-box,
+body.theme-clan-3 .battle-stars-panel {
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(12px) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.36) !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  color: #0f172a !important;
+}
+
+body.theme-clan-3 .trophy-num,
+body.theme-clan-3 .mini-val,
+body.theme-clan-3 .quest-fab-label,
+body.theme-clan-3 .battle-opponent,
+body.theme-clan-3 .battle-timer,
+body.theme-clan-3 .battle-pct,
+body.theme-clan-3 .bloot-item {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+body.theme-clan-3 .league-tag,
+body.theme-clan-3 .battle-timer-label,
+body.theme-clan-3 .pct-label {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+body.theme-clan-3 .th-pill {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9) !important;
+  border: 1px solid rgba(251, 191, 36, 0.72) !important;
+  color: #ffffff !important;
+}
+
+body.theme-clan-3 .res-track {
+  background: rgba(15, 23, 42, 0.14) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+
+body.theme-clan-3 .res-value {
+  color: #0f172a !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  font-weight: 800 !important;
+}
+
+/* 底部三大功能按钮 + 左下进攻按钮 */
+body.theme-clan-3 .dock-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.88) 100%) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.42) !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+}
+
+body.theme-clan-3 .dock-btn.dock-tavern {
+  border-color: rgba(217, 119, 6, 0.56) !important;
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.95) 0%, rgba(254, 243, 199, 0.88) 100%) !important;
+}
+
+body.theme-clan-3 .dock-label {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+body.theme-clan-3 .dock-pill {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+}
+
+body.theme-clan-3 .attack-cta-btn {
+  background: linear-gradient(135deg, #f97316 0%, #ef4444 55%, #dc2626 100%) !important;
+  border: 2px solid rgba(254, 240, 138, 0.92) !important;
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+/* 选中建筑卡片、建造确认条、弹窗面板、结算卡片：通透浅色毛玻璃配青金细边 */
+body.theme-clan-3 .building-card,
+body.theme-clan-3 .placement-bar,
+body.theme-clan-3 .modal-panel,
+body.theme-clan-3 .overlay-card,
+body.theme-clan-3 .tutorial-banner,
+body.theme-clan-3 .deploy-bar-wrap,
+body.theme-clan-3 .defense-status-bar {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(16px) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.25) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.44) !important;
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.2),
+    0 0 0 1px rgba(251, 191, 36, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+}
+
+body.theme-clan-3 .modal-panel::before {
+  background: linear-gradient(90deg, #0ea5e9 0%, #22d3ee 42%, #fbbf24 100%) !important;
+  height: 3px !important;
+}
+
+body.theme-clan-3 .modal-header {
+  background: linear-gradient(180deg, rgba(240, 249, 255, 0.94) 0%, rgba(255, 255, 255, 0.72) 100%) !important;
+  border-bottom: 1px solid rgba(14, 165, 233, 0.2) !important;
+}
+
+body.theme-clan-3 .modal-title,
+body.theme-clan-3 .bcard-name,
+body.theme-clan-3 .placement-title,
+body.theme-clan-3 .tutorial-title,
+body.theme-clan-3 .item-title,
+body.theme-clan-3 .offer-name,
+body.theme-clan-3 .hero-unit-name,
+body.theme-clan-3 .campaign-name,
+body.theme-clan-3 .raid-target-name {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+body.theme-clan-3 .bcard-stats,
+body.theme-clan-3 .placement-sub,
+body.theme-clan-3 .tutorial-desc,
+body.theme-clan-3 .item-desc,
+body.theme-clan-3 .campaign-sub,
+body.theme-clan-3 .raid-target-sub,
+body.theme-clan-3 .summary-hint-txt {
+  color: #475569 !important;
+}
+
+body.theme-clan-3 .modal-close-btn,
+body.theme-clan-3 .bcard-close {
+  background: rgba(241, 245, 249, 0.95) !important;
+  border: 1px solid rgba(148, 163, 184, 0.45) !important;
+  color: #334155 !important;
+}
+
+body.theme-clan-3 .modal-tabs {
+  background: rgba(241, 245, 249, 0.75) !important;
+  border-bottom: 1px solid rgba(14, 165, 233, 0.16) !important;
+}
+
+body.theme-clan-3 .modal-tab-btn {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(14, 165, 233, 0.22) !important;
+  color: #334155 !important;
+}
+
+body.theme-clan-3 .modal-tab-btn.is-active {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9) !important;
+  border-color: rgba(251, 191, 36, 0.85) !important;
+  color: #ffffff !important;
+}
+
+body.theme-clan-3 .p-card,
+body.theme-clan-3 .shop-offer-card,
+body.theme-clan-3 .hero-unit-card,
+body.theme-clan-3 .campaign-card,
+body.theme-clan-3 .quest-card,
+body.theme-clan-3 .raid-preview-box,
+body.theme-clan-3 .section-summary-bar,
+body.theme-clan-3 .tavern-compact-head,
+body.theme-clan-3 .info-box,
+body.theme-clan-3 .result-body-sheet {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border: 1px solid rgba(14, 165, 233, 0.25) !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+
+body.theme-clan-3 .deploy-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.36) !important;
+  color: #0f172a !important;
+}
+
+body.theme-clan-3 .deploy-card.is-selected {
+  background: linear-gradient(180deg, #fffbeb 0%, #e0f2fe 100%) !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55), 0 6px 14px rgba(14, 165, 233, 0.25) !important;
+}
+
+body.theme-clan-3 .deploy-card .card-name {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+body.theme-clan-3 .tutorial-banner.is-gift-center {
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.36), 0 18px 46px rgba(15, 23, 42, 0.26) !important;
+}
+
+body.theme-clan-3 .tutorial-skip {
+  background: rgba(241, 245, 249, 0.92) !important;
+  border: 1px solid rgba(148, 163, 184, 0.45) !important;
+  color: #475569 !important;
+}
+
+body.theme-clan-3 .modal-footer {
+  background: rgba(248, 250, 252, 0.92) !important;
+  border-top: 1px solid rgba(14, 165, 233, 0.18) !important;
+}
+
+body.theme-clan-3 .toast-item {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.45) !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16) !important;
+}
+
+body.theme-clan-3 .toast-item.toast-error {
+  border-color: rgba(239, 68, 68, 0.6) !important;
+  color: #b91c1c !important;
+}
+
+body.theme-clan-3 .toast-item.toast-success {
+  border-color: rgba(16, 185, 129, 0.6) !important;
+  color: #047857 !important;
+}
+
+body.theme-clan-3 .battle-tip {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.48) !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15) !important;
+}
+
+/* ==========================================================================
+   5.1 R1 实机审片精准打磨（聚光灯透亮不罩黑 / 酒馆头像完整 / 羁绊浅色玻璃 / 摧毁零挤压）
+   ========================================================================== */
+
+/* 1. 新手引导聚光灯：极其轻柔通透（绝不把晴天绿野或浅色商店弹窗罩灰暗！） */
+body.theme-clan-3 .tutorial-hole {
+  box-shadow:
+    0 0 0 9999px rgba(15, 23, 42, 0.14),
+    0 0 0 3px rgba(251, 191, 36, 0.95),
+    0 0 18px rgba(14, 165, 233, 0.55) !important;
+  border: 2px solid #ffffff !important;
+}
+
+/* 2. 窄竖屏横屏提示条：改为晴天浅色毛玻璃青金细边，彻底告别黑底残留 */
+body.theme-clan-3 .rotate-hint-bar {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1.5px solid rgba(14, 165, 233, 0.45) !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16) !important;
+  color: #0f172a !important;
+}
+body.theme-clan-3 .rotate-hint-text {
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+body.theme-clan-3 .rotate-hint-close {
+  color: #64748b !important;
+}
+
+/* 3. 英雄酒馆左侧「我的英雄编队」头像完整呈现 + 职业标签挪至左上角不挡脸 */
+body.theme-clan-3 .hero-unit-portrait,
+body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
+  position: relative !important;
+  width: 100% !important;
+  height: 78px !important;
+  min-height: 78px !important;
+  aspect-ratio: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 4px !important;
+  margin: 2px 0 4px !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+body.theme-clan-3 .hero-unit-portrait .hd-art-thumb {
+  width: 70px !important;
+  height: 70px !important;
+}
+body.theme-clan-3 .hero-portrait-role {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  bottom: auto !important;
+  right: auto !important;
+  transform: none !important;
+  z-index: 3 !important;
+}
+
+/* 4. 酒馆招募大厅技能说明加深字色与舒适右边距，高对比度一目了然 */
+body.theme-clan-3 .offer-info {
+  padding-right: 4px !important;
+}
+body.theme-clan-3 .offer-skill {
+  color: #334155 !important;
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+body.theme-clan-3 .offer-skill-name {
+  color: #b45309 !important;
+  font-weight: 800 !important;
+}
+
+/* 5. 战斗左上羁绊浮标：晴天浅色毛玻璃青金细边，彻底消灭暗黑底块 */
+body.theme-clan-3 .battle-traits-bar .trait-chip-mini,
+body.theme-clan-3 .trait-chip-mini {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1.2px solid rgba(14, 165, 233, 0.42) !important;
+  color: #0f172a !important;
+  text-shadow: none !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12) !important;
+}
+body.theme-clan-3 .battle-traits-bar .trait-chip-mini.is-active,
+body.theme-clan-3 .trait-chip-mini.is-active {
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.96), rgba(254, 249, 195, 0.92)) !important;
+  border-color: #d97706 !important;
+  color: #0369a1 !important;
+  font-weight: 800 !important;
+}
+
+/* 6. 战斗右上角「摧毁 0%」清爽横排，零上下挤压 */
+body.theme-clan-3 .battle-stars-panel {
+  gap: 2px !important;
+  padding: 4px 10px !important;
+}
+body.theme-clan-3 .battle-pct-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  line-height: 1.15 !important;
+  margin-top: 1px !important;
+}
+body.theme-clan-3 .battle-pct {
+  font-size: 13.5px !important;
+  line-height: 1.1 !important;
+}
+
+/* 7. 底部 Dock 角标精准偏右上角，绝不挡住图标 */
+body.theme-clan-3 .dock-btn .dock-pill {
+  top: 4px !important;
+  right: 5px !important;
+  left: auto !important;
+  padding: 1px 6px !important;
+  font-size: 9.5px !important;
+}
+
+/* 8. 出征大厅怪物与 BOSS 标签略微精简内边距，防窄屏拥挤 */
+body.theme-clan-3 .monster-badge {
+  padding: 2px 6px !important;
+  font-size: 10.5px !important;
+}
