@@ -4938,3 +4938,684 @@ body.theme-clan-3 .battle-tip {
     min-height: 20px !important;
   }
 }
+
+/* ==========================================================================
+   4.0 阳光生态 × 赛博轻科技融合 UI 升级补丁
+   - 保留 9.4 分温暖羊皮纸/木金亮色主调，注入精致青金/琥珀赛博微光镶边
+   - 新增：首领等级与经验微条、大本营 1~5 级阶梯进化预览、打怪闯关地图大厅、6 步拓荒零遮挡
+   ========================================================================== */
+
+/* 1. 阳光木金 × 赛博青金微光镶边（与赛博生态城堡浑然一体，高对比不黑漆漆） */
+body.theme-clan-3 .player-badge {
+  border-left: 3px solid #22d3ee !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(254, 243, 199, 0.25), 0 0 10px rgba(34, 211, 238, 0.16);
+}
+body.theme-clan-3 .res-bar {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34), inset 0 0 0 0.5px rgba(34, 211, 238, 0.22);
+}
+body.theme-clan-3 .nav-dock {
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(103, 232, 249, 0.28);
+}
+body.theme-clan-3 .modal-header {
+  box-shadow: inset 0 -1.5px 0 rgba(34, 211, 238, 0.48);
+}
+body.theme-clan-3 .building-card {
+  border-top: 2.5px solid #22d3ee !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(34, 211, 238, 0.16);
+}
+
+/* 2. 主城左上角：首领等级徽章 + 紧凑赛博青金经验微进度条 */
+.cmd-lv-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #0891b2 0%, #0284c7 100%);
+  border: 1px solid #67e8f9;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.38);
+  flex-shrink: 0;
+}
+body.theme-clan-3 .player-th-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+body.theme-clan-3 .th-pill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  font-size: 9.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.cmd-xp-mini {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(10, 22, 34, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.58);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.cmd-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4 0%, #38bdf8 55%, #fde047 100%);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+/* 3. 大本营 1~5 级阶梯进化预览条（详情浮卡内） */
+.bcard-th-evo {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(16, 42, 54, 0.88) 0%, rgba(56, 36, 18, 0.9) 100%);
+  border: 1.2px solid rgba(34, 211, 238, 0.55);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.th-evo-steps {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.th-evo-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.th-evo-node.is-done {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+}
+.th-evo-node.is-current {
+  background: linear-gradient(135deg, #0891b2, #0284c7);
+  border-color: #67e8f9;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.55);
+}
+.th-evo-node.is-next {
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px dashed #fbbf24;
+  color: #fde68a;
+}
+.th-evo-arrow {
+  font-size: 9px;
+  color: rgba(253, 224, 71, 0.65);
+  font-weight: 900;
+}
+.th-evo-headline {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fef3c7;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.th-evo-headline .evo-cur {
+  color: #67e8f9;
+}
+.th-evo-headline .evo-next {
+  color: #fde047;
+}
+.th-evo-unlocks {
+  font-size: 10px;
+  font-weight: 700;
+  color: #d6efe8;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4. 4.0 打怪升级闯关地图大厅（部落出征·战役页） */
+.campaign-progress-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 7px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #f3e6cb 0%, #ebf7f8 100%);
+  border: 1.3px solid rgba(8, 145, 178, 0.42);
+  color: #3b2410;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-wrap: wrap;
+}
+.camp-prog-left,
+.camp-prog-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.camp-prog-xp-track {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d8c7a6;
+  border: 1px solid rgba(8, 145, 178, 0.45);
+  overflow: hidden;
+}
+.camp-prog-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #0ea5e9, #f59e0b);
+}
+body.theme-clan-3 .campaign-card {
+  position: relative;
+  padding: 8px 10px !important;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+body.theme-clan-3 .campaign-card.is-recommended {
+  background: linear-gradient(135deg, #fffdf7 0%, #ecfeff 48%, #fef3c7 100%) !important;
+  border: 1.8px solid #0891b2 !important;
+  box-shadow: 0 3px 12px rgba(8, 145, 178, 0.18) !important;
+}
+body.theme-clan-3 .campaign-card.is-boss {
+  background: linear-gradient(135deg, #fffaf0 0%, #fee2e2 100%) !important;
+  border: 1.8px solid #dc2626 !important;
+  box-shadow: 0 3px 12px rgba(220, 38, 38, 0.16) !important;
+}
+body.theme-clan-3 .campaign-card.is-recommended.is-boss {
+  background: linear-gradient(135deg, #fffbeb 0%, #ffedd5 55%, #fee2e2 100%) !important;
+  border: 2px solid #dc2626 !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.24) !important;
+}
+.progress-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0891b2, #0284c7);
+  border: 1px solid #67e8f9;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.boss-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #dc2626, #b45309);
+  border: 1px solid #fde047;
+  color: #fffbeb;
+  font-size: 9.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 1px 5px rgba(185, 28, 28, 0.35);
+}
+.cleared-pill {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #dcfce7;
+  border: 1px solid #16a34a;
+  color: #166534;
+  font-size: 9.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.campaign-monsters-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.monster-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 2px;
+  border-radius: 999px;
+  background: #f1e4c9;
+  border: 1px solid rgba(146, 102, 52, 0.42);
+  color: #4a2f16;
+  font-size: 10px;
+  font-weight: 800;
+}
+.monster-badge.is-boss {
+  background: linear-gradient(90deg, #fef2f2, #fef3c7);
+  border: 1px solid #dc2626;
+  color: #991b1b;
+  font-weight: 900;
+}
+.monster-badge-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffbeb;
+  border: 1px solid rgba(146, 102, 52, 0.35);
+  flex-shrink: 0;
+}
+.xp-reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1px solid #0284c7;
+  color: #0369a1;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* 5. 战斗结算弹窗：击杀怪物 + 首领经验进度 + 升级祝贺条 */
+.result-xp-panel {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #eff6ff 0%, #fffbeb 100%);
+  border: 1.3px solid rgba(8, 145, 178, 0.45);
+  text-align: left;
+  color: #3b2410;
+}
+.result-xp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 900;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.result-xp-gain {
+  color: #0369a1;
+}
+.result-monster-kill {
+  color: #b91c1c;
+}
+.result-xp-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #475569;
+}
+.result-xp-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #dbe4ee;
+  border: 1px solid rgba(2, 132, 199, 0.35);
+  overflow: hidden;
+}
+.result-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #0ea5e9, #f59e0b);
+  transition: width 0.4s ease;
+}
+.result-levelup-banner {
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fef3c7 0%, #e0f2fe 100%);
+  border: 1.6px solid #0284c7;
+  color: #0c4a6e;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.18);
+}
+
+/* 顶部升级 / 进化祝贺横幅（暖金青光高可读版） */
+body.theme-clan-3 .starup-banner {
+  clip-path: none !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, rgba(255, 251, 235, 0.98) 0%, rgba(224, 242, 254, 0.98) 100%) !important;
+  border: 2px solid #0891b2 !important;
+  box-shadow: 0 10px 28px rgba(20, 14, 6, 0.45), 0 0 20px rgba(34, 211, 238, 0.38) !important;
+}
+body.theme-clan-3 .starup-title {
+  color: #b45309 !important;
+}
+body.theme-clan-3 .starup-sub {
+  color: #334155 !important;
+  font-weight: 700;
+}
+
+/* 首领荣誉与联赛弹窗内的首领概览卡 */
+.commander-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.commander-overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.commander-aura-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1px solid #0284c7;
+  color: #0369a1;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+/* 6. 6 步从零拓荒教程：横屏嵌入底中黄金空带，100% 零遮挡绿野与大本营！ */
+body.theme-clan-3 .tutorial-banner {
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.56), inset 0 0 0 1px rgba(34, 211, 238, 0.32);
+}
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe {
+    left: calc(var(--sal) + 148px) !important;
+    right: auto !important;
+    bottom: calc(var(--sab) + 12px) !important;
+    top: auto !important;
+    transform: none !important;
+    width: min(414px, calc(100vw - 422px)) !important;
+    padding: 6px 10px !important;
+    border-radius: 14px !important;
+    gap: 8px !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe .tutorial-guide-avatar {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe .tutorial-title {
+    font-size: 12px !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe .tutorial-desc {
+    font-size: 11px !important;
+    line-height: 1.28 !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe.shifted-up {
+    bottom: auto !important;
+    top: calc(var(--sat) + 48px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(440px, 84vw) !important;
+  }
+}
+
+/* 7. 竖屏 390×844 精细防溢出与防叠压 */
+@media (max-width: 560px) and (orientation: portrait) {
+  body.theme-clan-3 .player-badge {
+    padding: 3px 7px 3px 5px !important;
+    min-width: 0 !important;
+  }
+  body.theme-clan-3 .cmd-lv-pill {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+  body.theme-clan-3 .th-pill {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+  body.theme-clan-3 .cmd-xp-mini {
+    width: 32px;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    bottom: calc(var(--sab) + 114px) !important;
+    top: auto !important;
+    width: min(362px, calc(100vw - 20px)) !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe.shifted-up {
+    bottom: calc(var(--sab) + 216px) !important;
+  }
+  body.theme-clan-3 .th-evo-steps {
+    flex-wrap: wrap;
+  }
+}
+
+/* 8. 横屏战报结算弹窗舒展宽排（4 列单行收益 + 经验升级条一屏尽览，绝不撑出 390px 屏幕） */
+body.theme-clan-3 .overlay-card {
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow-y: auto;
+}
+body.theme-clan-3 .quest-title {
+  color: #3b2410 !important;
+}
+body.theme-clan-3 .quest-reward-line {
+  color: #92400e !important;
+}
+body.theme-clan-3 .quest-prog-text {
+  color: #0369a1 !important;
+}
+body.theme-clan-3 .quest-card.is-claimable {
+  background: linear-gradient(135deg, #fffdf5 0%, #dcfce7 100%) !important;
+  border-color: #16a34a !important;
+}
+body.theme-clan-3 .result-promo-badge {
+  background: linear-gradient(90deg, #fef3c7, #ffedd5) !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .overlay-card {
+    width: min(92vw, 540px) !important;
+    padding: 12px 15px 12px !important;
+  }
+  body.theme-clan-3 .result-banner-title {
+    font-size: 20px !important;
+  }
+  body.theme-clan-3 .result-stars-stage {
+    margin: 6px 0 4px !important;
+  }
+  body.theme-clan-3 .rstar {
+    font-size: 36px !important;
+  }
+  body.theme-clan-3 .rstar:nth-child(2) {
+    font-size: 42px !important;
+    margin-top: -4px !important;
+  }
+  body.theme-clan-3 .result-body-sheet {
+    margin: 6px 0 10px !important;
+    padding: 8px 10px !important;
+  }
+  body.theme-clan-3 .result-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  body.theme-clan-3 .result-metric {
+    padding: 5px 4px !important;
+  }
+  body.theme-clan-3 .result-metric-val {
+    font-size: 13px !important;
+  }
+}
+
+/* ==========================================================================
+   4.1 R1 审片精准修复补丁（教程顶置紧凑零遮底栏 / Toast 数学级避让 / 礼包按钮零溢出）
+   ========================================================================== */
+
+/* 1. 左侧水平指/右侧水平指教程箭头动画 */
+.tutorial-pointer.is-pointing-left {
+  transform: rotate(-90deg);
+  animation: ptrBounceLeft 0.95s ease-in-out infinite;
+}
+@keyframes ptrBounceLeft {
+  0%, 100% { transform: rotate(-90deg) translateY(0); }
+  50% { transform: rotate(-90deg) translateY(-6px); }
+}
+
+/* 2. 横屏主城态教程横幅统一顶置超紧凑条（高度 <= 44px，100% 避开底栏按钮、左上徽章与正中大本营） */
+body.theme-clan-3 .tutorial-banner.is-top-compact {
+  top: calc(var(--sat) + 45px) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(452px, 76vw) !important;
+  padding: 4px 10px !important;
+  gap: 8px !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-guide-avatar {
+  width: 30px !important;
+  height: 30px !important;
+  border-width: 1.8px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-head-row {
+  margin-bottom: 1px !important;
+  gap: 5px !important;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-step-dot {
+  font-size: 9.5px !important;
+  padding: 0 6px !important;
+  line-height: 1.35 !important;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-title {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-desc {
+  font-size: 10.5px !important;
+  line-height: 1.22 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-skip {
+  padding: 3px 7px !important;
+  font-size: 10px !important;
+  align-self: center !important;
+}
+
+/* 竖屏 390×844 下顶置教程横幅避让双行顶栏资源条，放底栏与横屏提示条上方安全区 */
+@media (max-width: 560px) and (orientation: portrait) {
+  body.theme-clan-3 .tutorial-banner.is-top-compact {
+    top: calc(var(--sat) + 102px) !important;
+    width: min(366px, calc(100vw - 20px)) !important;
+    padding: 5px 9px !important;
+  }
+  body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-desc {
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* 3. Toast & 放置确认条遇到顶部教程横幅时自动顺移避让，100% 永不压字 */
+body.theme-clan-3.has-tutorial-top-bar .toast-container:not(.is-modal-open) {
+  top: var(--tut-toast-top, 98px) !important;
+}
+body.theme-clan-3.has-tutorial-top-bar .toast-container.is-below-placement:not(.is-modal-open) {
+  top: calc(var(--tut-toast-top, 98px) + 68px) !important;
+}
+body.theme-clan-3.has-tutorial-top-bar .placement-bar {
+  top: var(--tut-toast-top, 98px) !important;
+}
+
+/* 4. 6/6 居中首领拓荒大礼包卡：橙金按钮严格收在深棕圆角框内，绝不溢出 1px */
+body.theme-clan-3 .tutorial-banner.is-gift-center {
+  top: 50% !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(460px, 90vw) !important;
+  max-width: 90vw !important;
+  padding: 13px 15px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  box-shadow: 0 0 0 9999px rgba(10, 18, 8, 0.52), 0 18px 46px rgba(0, 0, 0, 0.72) !important;
+}
+body.theme-clan-3 .tutorial-banner.is-gift-center .tutorial-content {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden;
+}
+body.theme-clan-3 .tutorial-banner.is-gift-center .tutorial-cta-row {
+  margin-top: 8px;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  box-sizing: border-box;
+}
+body.theme-clan-3 .tutorial-claim-btn {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 7px 12px !important;
+  font-size: 12px !important;
+  line-height: 1.28 !important;
+  white-space: normal !important;
+  text-align: center !important;
+  flex-shrink: 1 !important;
+}
+
+/* ==========================================================================
+   4.2 R2 终版抛光（6×4 角斗场 5~6 人「我方阵容」一屏完整平铺，零截断零滚动条）
+   ========================================================================== */
+body.theme-clan-3 .arena-live-roster {
+  scrollbar-width: none;
+}
+body.theme-clan-3 .arena-live-roster::-webkit-scrollbar {
+  display: none;
+}
+@media (orientation: landscape), (min-width: 660px) {
+  body.theme-clan-3 .battle-bottom {
+    max-width: min(94vw, 720px) !important;
+  }
+  body.theme-clan-3 .arena-roster-wrap {
+    gap: 6px !important;
+  }
+  body.theme-clan-3 .arena-live-roster {
+    gap: 5px !important;
+    overflow-x: hidden !important;
+  }
+  body.theme-clan-3 .arena-mini-unit {
+    flex: 1 1 0 !important;
+    min-width: 82px !important;
+    max-width: 132px !important;
+    padding: 3px 5px !important;
+    gap: 5px !important;
+  }
+  body.theme-clan-3 .arena-mini-avatar {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  body.theme-clan-3 .arena-mini-name {
+    font-size: 10px !important;
+  }
+  body.theme-clan-3 .arena-mini-hpval {
+    font-size: 9.5px !important;
+  }
+}
+
+
+
+

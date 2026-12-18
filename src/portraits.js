@@ -1,24 +1,23 @@
 /**
- * 《烽火部落》3.0 全套高精原画立绘、2.5D 部落建筑精灵与金铲铲职业徽章图标库
- * - 8 位金铲铲 S14 赛博之城英雄：高清内嵌原画立绘
- * - 5 大经典部落冲突兵种：高清内嵌 3D 卡通原画立绘（彻底告别方块小人）
- * - 1 位部落向导女副官艾琳：新手引导专属高清立绘
- * - 11 座 2.5D 扣透立体部落建筑精灵 + 石砌城墙矢量图标
+ * 《烽火部落》4.0 全套高精原画立绘、1~5 级赛博生态建筑精灵、守城怪物徽章与职业图标库
+ * - 8 位金铲铲 S14 赛博之城英雄：高清半身立绘（酒馆/兵营/出兵卡）+ 全身 3D 精灵接口
+ * - 5 大赛博融合部落兵种：高清原画立绘
+ * - 2 种敌方守城怪物与首领 BOSS：`getMonsterPortraitSvg` 闯关关卡预览徽章
+ * - 1~5 级大本营阶梯进化建模缩略图（`TOWNHALL_TIER_SPRITES`）+ 10 座赛博生态设施 + 5 阶能量石墙
  * - 4 大职业定位（肉盾/突袭/射手/法师）与 7 大 S14 羁绊徽章
  */
 
-import {
-  HERO_PORTRAIT_DATA,
-  TROOP_PORTRAIT_DATA,
-  GUIDE_PORTRAIT_DATA,
-  BUILDING_SPRITE_DATA,
-} from './game-art.js';
+import * as GameArt from './game-art.js';
 import { ROLES } from './config.js';
 
 let _svgUid = 0;
 function uid(prefix) {
   _svgUid += 1;
   return `${prefix}_${_svgUid}`;
+}
+
+function getArtMap(key) {
+  return (GameArt && GameArt[key]) || {};
 }
 
 export const COST_META = {
@@ -52,7 +51,9 @@ const TROOP_RIM_COLOR = {
 
 export function getHeroPortraitSvg(heroId, size = 76) {
   const px = Math.max(24, Number(size) || 76);
-  const dataUri = HERO_PORTRAIT_DATA[heroId];
+  const portraitMap = getArtMap('HERO_PORTRAIT_DATA');
+  const fullMap = getArtMap('HERO_FULLBODY_DATA');
+  const dataUri = portraitMap[heroId] || fullMap[heroId];
   const rim = HERO_RIM_COLOR[heroId] || '#fbbf24';
   const p = uid(heroId || 'h');
 
@@ -73,17 +74,32 @@ export function getHeroPortraitSvg(heroId, size = 76) {
       <image href="${dataUri}" x="0" y="0" width="128" height="128" preserveAspectRatio="xMidYMid slice"/>
       <rect width="128" height="128" fill="url(#${p}_vig)"/>
       <rect width="128" height="128" fill="url(#${p}_shine)"/>
-      <rect x="1.5" y="1.5" width="125" height="125" fill="none" stroke="${rim}" stroke-width="2.2" stroke-opacity="0.45"/>
+      <rect x="1.5" y="1.5" width="125" height="125" fill="none" stroke="${rim}" stroke-width="2.2" stroke-opacity="0.48"/>
     </svg>`;
   }
   return getIconSvg('hero', px);
 }
 
-// ==================== 5 大经典《部落冲突》兵种高清 3D 原画立绘 ====================
+export function getHeroFullbodySvg(heroId, size = 76) {
+  const px = Math.max(28, Number(size) || 76);
+  const fullMap = getArtMap('HERO_FULLBODY_DATA');
+  const portraitMap = getArtMap('HERO_PORTRAIT_DATA');
+  const dataUri = fullMap[heroId] || portraitMap[heroId];
+  if (dataUri) {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 128 128" class="inline-svg hero-fullbody-svg" xmlns="http://www.w3.org/2000/svg">
+      <image href="${dataUri}" x="4" y="4" width="120" height="120" preserveAspectRatio="xMidYMid meet"/>
+    </svg>`;
+  }
+  return getHeroPortraitSvg(heroId, px);
+}
+
+// ==================== 5 大赛博生态部落兵种高清原画立绘 ====================
 
 export function getTroopIconSvg(troopId, size = 48) {
   const px = Math.max(24, Number(size) || 48);
-  const dataUri = TROOP_PORTRAIT_DATA[troopId];
+  const portraitMap = getArtMap('TROOP_PORTRAIT_DATA');
+  const fullMap = getArtMap('TROOP_FULLBODY_DATA');
+  const dataUri = portraitMap[troopId] || fullMap[troopId];
   const rim = TROOP_RIM_COLOR[troopId] || '#fbbf24';
   const p = uid(`tr_${troopId || 'u'}`);
 
@@ -99,17 +115,63 @@ export function getTroopIconSvg(troopId, size = 48) {
       <rect width="128" height="128" rx="14" fill="#231911"/>
       <image href="${dataUri}" x="0" y="0" width="128" height="128" preserveAspectRatio="xMidYMid slice"/>
       <rect width="128" height="128" fill="url(#${p}_vig)"/>
-      <rect x="2" y="2" width="124" height="124" rx="12" fill="none" stroke="${rim}" stroke-width="3" stroke-opacity="0.5"/>
+      <rect x="2" y="2" width="124" height="124" rx="12" fill="none" stroke="${rim}" stroke-width="3" stroke-opacity="0.52"/>
     </svg>`;
   }
   return getIconSvg('sword', px);
+}
+
+// ==================== 敌方守城怪物与首领 BOSS 闯关预览徽章 ====================
+
+export function getMonsterPortraitSvg(monsterId = 'guardian', size = 48) {
+  const px = Math.max(20, Number(size) || 48);
+  const monsterMap = getArtMap('MONSTER_SPRITE_DATA');
+  const isBoss = monsterId === 'boss_mech' || String(monsterId).includes('boss');
+  const key = monsterMap[monsterId] ? monsterId : isBoss ? 'boss_mech' : 'guardian';
+  const dataUri = monsterMap[key];
+  const p = uid(`mon_${key}`);
+  const rim = isBoss ? '#fbbf24' : '#f43f5e';
+  const bgTop = isBoss ? '#4c0c18' : '#2e131c';
+  const bgBot = isBoss ? '#1f070c' : '#160a0f';
+
+  if (dataUri) {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 128 128" class="inline-svg monster-portrait-svg ${isBoss ? 'is-boss' : ''}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="${p}_bg" cx="50%" cy="42%" r="60%">
+          <stop offset="0%" stop-color="${isBoss ? '#991b1b' : '#7f1d1d'}" stop-opacity="0.9"/>
+          <stop offset="65%" stop-color="${bgTop}" stop-opacity="0.96"/>
+          <stop offset="100%" stop-color="${bgBot}" stop-opacity="1"/>
+        </radialGradient>
+        <linearGradient id="${p}_rim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${isBoss ? '#fef08a' : '#fda4af'}"/>
+          <stop offset="100%" stop-color="${rim}"/>
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="124" height="124" rx="18" fill="url(#${p}_bg)"/>
+      <circle cx="64" cy="66" r="46" fill="${isBoss ? 'rgba(251,191,36,0.16)' : 'rgba(244,63,94,0.18)'}"/>
+      <image href="${dataUri}" x="8" y="6" width="112" height="114" preserveAspectRatio="xMidYMid meet"/>
+      <rect x="2.5" y="2.5" width="123" height="123" rx="17" fill="none" stroke="url(#${p}_rim)" stroke-width="${isBoss ? 4.2 : 3.2}"/>
+      ${isBoss ? `<polygon points="50,14 57,5 64,12 71,5 78,14" fill="#fbbf24" stroke="#78350f" stroke-width="1.4"/>` : ''}
+    </svg>`;
+  }
+
+  // 离线/未载入精雕赛博守城重甲机甲兜底矢量徽章
+  return `<svg width="${px}" height="${px}" viewBox="0 0 64 64" class="inline-svg monster-portrait-svg ${isBoss ? 'is-boss' : ''}" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2" width="60" height="60" rx="11" fill="${bgTop}" stroke="${rim}" stroke-width="2.4"/>
+    <path d="M18 46L22 20L32 14L42 20L46 46L32 52Z" fill="#27272a" stroke="${rim}" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="22,28 30,31 24,35" fill="${isBoss ? '#fbbf24' : '#fb7185'}"/>
+    <polygon points="42,28 34,31 40,35" fill="${isBoss ? '#fbbf24' : '#fb7185'}"/>
+    <rect x="25" y="40" width="14" height="4" rx="1.5" fill="${isBoss ? '#fde047' : '#f43f5e'}"/>
+    ${isBoss ? `<polygon points="24,14 28,7 32,12 36,7 40,14" fill="#fbbf24"/>` : ''}
+  </svg>`;
 }
 
 // ==================== 新手引导官（部落副官·艾琳）高清原画 ====================
 
 export function getGuidePortraitSvg(size = 76) {
   const px = Math.max(32, Number(size) || 76);
-  const dataUri = GUIDE_PORTRAIT_DATA.irene;
+  const guideMap = getArtMap('GUIDE_PORTRAIT_DATA');
+  const dataUri = guideMap.irene;
   if (dataUri) {
     return `<svg width="${px}" height="${px}" viewBox="0 0 128 128" class="inline-svg hero-portrait-svg" xmlns="http://www.w3.org/2000/svg">
       <image href="${dataUri}" x="0" y="0" width="128" height="128" preserveAspectRatio="xMidYMid slice"/>
@@ -185,27 +247,53 @@ export function getSpellIconSvg(spellId, size = 40) {
   </svg>`;
 }
 
-// ==================== 12 座 2.5D 立体部落建筑高清缩略图 ====================
+// ==================== 12 座 2.5D 立体赛博生态建筑（支持 1~5 级阶梯展示） ====================
 
-export function getBuildingIconSvg(type, size = 44) {
+export function getBuildingIconSvg(type, size = 44, level = 1) {
   const px = Math.max(24, Number(size) || 44);
-  const spriteUri = BUILDING_SPRITE_DATA[type];
+  const lv = Math.max(1, Math.min(5, Math.floor(Number(level) || 1)));
+  const thTiers = getArtMap('TOWNHALL_TIER_SPRITES');
+  const bMap = getArtMap('BUILDING_SPRITE_DATA');
+
+  let spriteUri = null;
+  if (type === 'townhall') {
+    spriteUri = thTiers[lv] || thTiers[String(lv)] || bMap.townhall;
+  } else {
+    spriteUri = bMap[type];
+  }
+
   if (spriteUri) {
+    const auraCol = lv >= 5 ? '#fbbf24' : lv === 4 ? '#f59e0b' : lv === 3 ? '#22d3ee' : '';
+    const auraRing = auraCol
+      ? `<ellipse cx="32" cy="54" rx="24" ry="7.5" fill="${auraCol}" fill-opacity="${lv >= 5 ? '0.28' : '0.18'}" stroke="${auraCol}" stroke-width="1.2" stroke-opacity="0.72"/>`
+      : '';
     return `<svg width="${px}" height="${px}" viewBox="0 0 64 64" class="inline-svg building-sprite-svg" xmlns="http://www.w3.org/2000/svg">
-      <image href="${spriteUri}" x="3" y="3" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+      ${auraRing}
+      <image href="${spriteUri}" x="2" y="2" width="60" height="60" preserveAspectRatio="xMidYMid meet"/>
     </svg>`;
   }
+
   if (type === 'wall') {
     const s = `width="${px}" height="${px}" viewBox="0 0 48 48" class="inline-svg"`;
+    const wallPal = [
+      null,
+      { top: '#dfd2b8', left: '#a98e6a', right: '#806848', stroke: '#543f29', glow: '' },
+      { top: '#e2e8f0', left: '#94a3b8', right: '#64748b', stroke: '#334155', glow: '' },
+      { top: '#e0f2fe', left: '#475569', right: '#334155', stroke: '#0e7490', glow: '#22d3ee' },
+      { top: '#ede9fe', left: '#5b21b6', right: '#3b0764', stroke: '#a855f7', glow: '#c084fc' },
+      { top: '#fef9c3', left: '#d97706', right: '#92400e', stroke: '#78350f', glow: '#fbbf24' },
+    ][lv];
+    const glowLine = wallPal.glow
+      ? `<path d="M9 22L24 29.5L39 22" fill="none" stroke="${wallPal.glow}" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="18" r="2.6" fill="${wallPal.glow}"/>`
+      : '';
     return `<svg ${s}>
-      <polygon points="24,10 42,19 24,28 6,19" fill="#d6c7a9" stroke="#5c4938" stroke-width="1.8" stroke-linejoin="round"/>
-      <polygon points="6,19 24,28 24,41 6,32" fill="#9c8b73" stroke="#4a3a2c" stroke-width="1.6" stroke-linejoin="round"/>
-      <polygon points="42,19 24,28 24,41 42,32" fill="#73634f" stroke="#4a3a2c" stroke-width="1.6" stroke-linejoin="round"/>
-      <polygon points="10,16 16,19 16,14 10,11" fill="#e5d7bd" stroke="#5c4938" stroke-width="1.3"/>
-      <polygon points="20,21 26,24 26,19 20,16" fill="#e5d7bd" stroke="#5c4938" stroke-width="1.3"/>
-      <polygon points="32,16 38,13 38,18 32,21" fill="#b7a68d" stroke="#5c4938" stroke-width="1.3"/>
-      <line x1="15" y1="24" x2="15" y2="36" stroke="#5c4938" stroke-width="1.2"/>
-      <line x1="33" y1="24" x2="33" y2="36" stroke="#4a3a2c" stroke-width="1.2"/>
+      <polygon points="24,10 42,19 24,28 6,19" fill="${wallPal.top}" stroke="${wallPal.stroke}" stroke-width="1.7" stroke-linejoin="round"/>
+      <polygon points="6,19 24,28 24,41 6,32" fill="${wallPal.left}" stroke="${wallPal.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="42,19 24,28 24,41 42,32" fill="${wallPal.right}" stroke="${wallPal.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="10,16 16,19 16,14 10,11" fill="${wallPal.top}" stroke="${wallPal.stroke}" stroke-width="1.2"/>
+      <polygon points="20,21 26,24 26,19 20,16" fill="${wallPal.top}" stroke="${wallPal.stroke}" stroke-width="1.2"/>
+      <polygon points="32,16 38,13 38,18 32,21" fill="${wallPal.left}" stroke="${wallPal.stroke}" stroke-width="1.2"/>
+      ${glowLine}
     </svg>`;
   }
   return getIconSvg('shop', px);
@@ -259,7 +347,7 @@ export function getHackIconSvg(effectKeyOrTier = 'gold', size = 40, tierHint = n
       glyph = `<rect x="17" y="8" width="6" height="16" fill="${accent}" opacity="0.85"/><line x1="20" y1="8" x2="20" y2="25" stroke="#ffffff" stroke-width="2"/><ellipse cx="20" cy="26" rx="10" ry="4" fill="none" stroke="${stroke}" stroke-width="2"/>`;
       break;
     case 'manaRegenPerSec':
-      glyph = `<path d="M12 20c0-4 3-6 6-3l4 6c3 3 6 1 6-3s-3-6-6-3l-4 6c-3 3-6 1-6-3z" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round"/>`;
+      glyph = `<path d="M12 20c0-4 3-6 6-3l4 6c3 3 6 1 6-3s-3-6-6-3l-4 6c3 3 6 1 6-3z" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round"/>`;
       break;
     default:
       glyph = `<path d="M14 14l5 6-5 6M21 26h7" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -273,7 +361,7 @@ export function getHackIconSvg(effectKeyOrTier = 'gold', size = 40, tierHint = n
   </svg>`;
 }
 
-// ==================== 温暖精致部落风系统图标 ====================
+// ==================== 温暖赛博生态部落系统图标 ====================
 
 export function getIconSvg(name, size = 18) {
   const s = `width="${size}" height="${size}" viewBox="0 0 24 24" class="inline-svg"`;
@@ -286,6 +374,12 @@ export function getIconSvg(name, size = 18) {
       return `<svg ${s}><polygon points="12,2 21,8.5 17.5,21 6.5,21 3,8.5" fill="#10b981" stroke="#a7f3d0" stroke-width="1.6" stroke-linejoin="round"/><polygon points="12,5 16.5,9.5 12,18 7.5,9.5" fill="#6ee7b7" opacity="0.68"/></svg>`;
     case 'chip': // 弈子芯片
       return `<svg ${s}><rect x="5" y="5" width="14" height="14" rx="3" fill="#0e7490" stroke="#67e8f9" stroke-width="1.8"/><rect x="9" y="9" width="6" height="6" fill="#22d3ee"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" stroke="#67e8f9" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+    case 'xp':
+    case 'star': // 首领经验星徽
+      return `<svg ${s}><polygon points="12,2 15,8.6 22,9.5 16.8,14.2 18.2,21.2 12,17.7 5.8,21.2 7.2,14.2 2,9.5 9,8.6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    case 'boss':
+    case 'monster': // 守城怪物/BOSS 骷髅战盔徽
+      return `<svg ${s}><path d="M5 10c0-4 3.1-7 7-7s7 3 7 7v4.5c0 2.5-1.6 4.4-4 5v1.5H9v-1.5c-2.4-.6-4-2.5-4-5V10z" fill="#e11d48" stroke="#fecdd3" stroke-width="1.5"/><circle cx="9.3" cy="11.8" r="1.7" fill="#fef08a"/><circle cx="14.7" cy="11.8" r="1.7" fill="#fef08a"/><path d="M9.5 17h5" stroke="#fef08a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
     case 'builder': // 部落工程铁锤
       return `<svg ${s}><path d="M13.5 3.5l7 6.5-2.8 2.8-7-6.5 2.8-2.8z" fill="#cbd5e1" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 10.5L5.2 18.3l-2.2-2.2 7.8-7.8 2.2 2.2z" fill="#d97706" stroke="#78350f" stroke-width="1.4"/></svg>`;
     case 'sword':

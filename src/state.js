@@ -1,10 +1,11 @@
-// 《烽火部落：赛博之城》2.0 核心游戏状态机、弈子酒馆、创新模式与存档兼容模块
-// 纯原生 ES Module，零外部依赖，兼容 1.0 旧存档自动平滑升级
+// 《烽火部落：赛博之城》4.0 核心游戏状态机、从零拓荒、首领经验等级、弈子酒馆与存档兼容模块
+// 纯原生 ES Module，零外部依赖，兼容 1.0~3.0 旧存档自动平滑升级
 
 import {
   GRID_SIZE,
   ARENA_COLS,
   ARENA_ROWS,
+  TOWNHALL_TIERS,
   HERO_COST_META,
   BUILDINGS,
   TROOPS,
@@ -120,9 +121,9 @@ function buildShopOffers(thLevel, { discountRatio = 1, highTierBoost = false, ha
 }
 
 function createInitialShop(thLevel = 1) {
-  // 开局商店保证包含 波比(肉盾) + 金克丝(射手) + 泽丽(突袭)，新玩家一眼看全三大定位并易体验合星
+  // 开局商店保证包含 金克丝(射手) + 泽丽(突袭) + 波比(肉盾)，方便新玩家招募第 2 位主力或凑合星
   const offers = buildShopOffers(thLevel);
-  const starterIds = ['poppy', 'jinx', 'zeri'];
+  const starterIds = ['jinx', 'zeri', 'poppy'];
   for (let i = 0; i < starterIds.length; i++) {
     const hid = starterIds[i];
     offers[i] = {
@@ -221,40 +222,28 @@ export function ensureArenaFormationValid(state) {
 export function createInitialState() {
   const now = Date.now();
   return {
-    version: 2,
+    version: 4,
     villageName: '烽火部落',
-    gold: 950,
-    elixir: 950,
+    gold: 900,
+    elixir: 750,
     gems: 80,
-    chips: 120,
+    chips: 100,
     builders: 2,
     trophies: 0,
+    commanderLevel: 1,
+    commanderXp: 0,
     tutorialStep: 0,
     tutorialRewardClaimed: false,
     nextBuildingId: 30,
     nextHeroUid: 10,
+    // 4.0 真正的「从零开始」拓荒开局：整片阳光绿野上只有 1 座 1 级赛博大本营（拓荒前哨）！
     buildings: [
       makeBuilding('b_1', 'townhall', 7, 7, 1, 0),
-      makeBuilding('b_2', 'goldstorage', 7, 4, 1, 0),
-      makeBuilding('b_3', 'elixirstorage', 10, 4, 1, 0),
-      makeBuilding('b_4', 'archertower', 4, 7, 1, 0),
-      makeBuilding('b_5', 'cannon', 11, 7, 1, 0),
-      makeBuilding('b_6', 'goldmine', 4, 10, 1, 120),
-      makeBuilding('b_7', 'collector', 11, 10, 1, 120),
-      makeBuilding('b_8', 'barracks', 7, 12, 1, 0),
-      // 8 块对称激光防壁：在中枢塔南侧形成双 L 能量护墙
-      makeBuilding('b_9', 'wall', 6, 8, 1, 0),
-      makeBuilding('b_10', 'wall', 6, 9, 1, 0),
-      makeBuilding('b_11', 'wall', 6, 10, 1, 0),
-      makeBuilding('b_12', 'wall', 7, 10, 1, 0),
-      makeBuilding('b_13', 'wall', 9, 10, 1, 0),
-      makeBuilding('b_14', 'wall', 10, 10, 1, 0),
-      makeBuilding('b_15', 'wall', 10, 9, 1, 0),
-      makeBuilding('b_16', 'wall', 10, 8, 1, 0),
     ],
+    // 开局少量侦察小队，助玩家建营招将后即可打第 1 关攻城怪拿经验升级
     army: {
-      barbarian: 10,
-      archer: 6,
+      barbarian: 6,
+      archer: 4,
       giant: 0,
       goblin: 0,
       wallbreaker: 0,
@@ -271,12 +260,11 @@ export function createInitialState() {
       wallbreaker: 1,
     },
     trainingQueue: [],
-    // 2.0 赛博弈子系统：开局赠送 1★ 铁壁·波比 + 1★ 涂鸦·金克丝 并自动编入出战小队
+    // 4.0 拓荒开局赠送 1 位前排肉盾英雄 1★ 铁壁·波比 并自动上阵，酒馆招募第 2 位伙伴即可满编
     heroBench: [
       { uid: 'h_1', heroId: 'poppy', star: 1 },
-      { uid: 'h_2', heroId: 'jinx', star: 1 },
     ],
-    heroSquad: ['h_1', 'h_2'],
+    heroSquad: ['h_1'],
     shop: createInitialShop(1),
     hackRun: null,
     arenaStats: {
@@ -288,7 +276,6 @@ export function createInitialState() {
     },
     arenaFormation: {
       h_1: { col: 2, row: 2 },
-      h_2: { col: 3, row: 3 },
     },
     campaignStars: {},
     defenseWins: 0,
@@ -314,6 +301,9 @@ export function createInitialState() {
       hackRunsWon: 0,
       hackWavesCleared: 0,
       arenaWins: 0,
+      monstersKilled: 0,
+      bossesKilled: 0,
+      xpGained: 0,
     },
     lastTickMs: now,
   };
@@ -325,11 +315,17 @@ function normalizeState(raw) {
     return base;
   }
 
-  const isLegacyV1 = !raw.version || Number(raw.version) < 2;
+  const rawVersion = Number(raw.version) || 1;
+  const isLegacyV1 = rawVersion < 2;
+
+  let tutorialStep = typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep;
+  if (rawVersion < 4 && tutorialStep >= 5 && tutorialStep < 99) {
+    tutorialStep = raw.tutorialRewardClaimed ? 99 : 5;
+  }
 
   const state = {
     ...base,
-    version: 2,
+    version: 4,
     villageName:
       typeof raw.villageName === 'string' && raw.villageName.trim()
         ? raw.villageName.trim().slice(0, 16)
@@ -343,7 +339,9 @@ function normalizeState(raw) {
         : base.chips,
     builders: Math.max(1, Math.min(5, Math.floor(Number(raw.builders) || base.builders))),
     trophies: Math.max(0, Math.floor(Number(raw.trophies) || 0)),
-    tutorialStep: typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep,
+    commanderLevel: 1,
+    commanderXp: Math.max(0, Math.floor(Number(raw.commanderXp) || 0)),
+    tutorialStep,
     tutorialRewardClaimed: Boolean(raw.tutorialRewardClaimed),
     nextBuildingId: Math.max(30, Math.floor(Number(raw.nextBuildingId) || 30)),
     nextHeroUid: Math.max(10, Math.floor(Number(raw.nextHeroUid) || 10)),
@@ -394,6 +392,15 @@ function normalizeState(raw) {
     return base;
   }
 
+  // 首领等级与经验平滑迁移（老存档自动按大本营等级补齐合理初始首领等级）
+  const migratedThLevel = getTHLevel(state);
+  if (raw.commanderLevel !== undefined && Number.isFinite(Number(raw.commanderLevel)) && Number(raw.commanderLevel) >= 1) {
+    state.commanderLevel = Math.max(1, Math.min(50, Math.floor(Number(raw.commanderLevel))));
+  } else {
+    state.commanderLevel = Math.max(1, migratedThLevel);
+  }
+  state.commanderXp = Math.max(0, Math.floor(Number(raw.commanderXp) || 0));
+
   for (const tid of TROOP_ORDER) {
     state.army[tid] = Math.max(0, Math.floor(Number(raw.army?.[tid]) || 0));
     state.troopLevels[tid] = Math.max(1, Math.min(5, Math.floor(Number(raw.troopLevels?.[tid]) || 1)));
@@ -412,7 +419,7 @@ function normalizeState(raw) {
     }
   }
 
-  // 2.0 赛博弈子数据迁移与校验（1.0 旧存档自动补齐 2 位初始弈子与商店）
+  // 赛博弈子数据迁移与校验（1.0 古老存档若无英雄则补齐初始铁壁·波比，现有存档完整保留全部英雄）
   if (Array.isArray(raw.heroBench) && raw.heroBench.length > 0) {
     const seenHeroUids = new Set();
     for (const h of raw.heroBench) {
@@ -432,9 +439,8 @@ function normalizeState(raw) {
   if (state.heroBench.length === 0) {
     state.heroBench = [
       { uid: 'h_1', heroId: 'poppy', star: 1 },
-      { uid: 'h_2', heroId: 'jinx', star: 1 },
     ];
-    state.heroSquad = ['h_1', 'h_2'];
+    state.heroSquad = ['h_1'];
   } else {
     const validUids = new Set(state.heroBench.map((h) => h.uid));
     const limit = getHeroSquadLimit(state);
@@ -563,7 +569,7 @@ export function loadState() {
   try {
     const parsed = JSON.parse(raw);
     const normalized = normalizeState(parsed);
-    if (!parsed.version || Number(parsed.version) < 2) {
+    if (!parsed.version || Number(parsed.version) < 4) {
       saveState(normalized);
     }
     return normalized;
@@ -691,11 +697,136 @@ export function getStorageCaps(state) {
 export function getArmyCapacity(state) {
   let cap = 0;
   for (const b of state?.buildings || []) {
-    if (b.type !== 'barracks' || b.status === 'building') continue;
-    const lvCfg = BUILDINGS.barracks.levels[b.level - 1];
-    if (lvCfg && lvCfg.campSpace) cap += lvCfg.campSpace;
+    if (b.status === 'building') continue;
+    if (b.type === 'townhall') {
+      const lvCfg = BUILDINGS.townhall.levels[b.level - 1];
+      if (lvCfg && lvCfg.outpostSpace) cap += lvCfg.outpostSpace;
+    } else if (b.type === 'barracks') {
+      const lvCfg = BUILDINGS.barracks.levels[b.level - 1];
+      if (lvCfg && lvCfg.campSpace) cap += lvCfg.campSpace;
+    }
   }
   return cap;
+}
+
+// ==================== 4.0 首领经验与等级成长系统（每级全军血攻 +3%） ====================
+
+export function getCommanderXpNeeded(level = 1) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  return 100 + (lv - 1) * 80 + Math.max(0, lv - 2) * (lv - 1) * 15;
+}
+
+export function getCommanderAuraBonus(state) {
+  const level = Math.max(1, Math.floor(Number(state?.commanderLevel) || 1));
+  const auraPct = level * 3;
+  const bonusRatio = Number((auraPct / 100).toFixed(4));
+  const mult = Number((1 + bonusRatio).toFixed(4));
+  return {
+    level,
+    auraPct,
+    bonusRatio,
+    hpMult: mult,
+    dpsMult: mult,
+  };
+}
+
+export function getCommanderXpProgress(state) {
+  const level = Math.max(1, Math.floor(Number(state?.commanderLevel) || 1));
+  const xp = Math.max(0, Math.floor(Number(state?.commanderXp) || 0));
+  const xpForNext = getCommanderXpNeeded(level);
+  const pct = Math.max(0, Math.min(100, Math.round((xp / Math.max(1, xpForNext)) * 100)));
+  const aura = getCommanderAuraBonus(state);
+  return {
+    level,
+    xp,
+    xpForNext,
+    remainingXp: Math.max(0, xpForNext - xp),
+    pct,
+    auraPct: aura.auraPct,
+    hpMult: aura.hpMult,
+    dpsMult: aura.dpsMult,
+  };
+}
+
+export function grantCommanderXp(state, amount = 0) {
+  if (!state) {
+    return {
+      ok: false,
+      xpAdded: 0,
+      oldLevel: 1,
+      newLevel: 1,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUps: [],
+      rewardGold: 0,
+      rewardElixir: 0,
+      rewardGems: 0,
+      progress: getCommanderXpProgress(null),
+    };
+  }
+  const add = Math.max(0, Math.floor(Number(amount) || 0));
+  state.commanderLevel = Math.max(1, Math.floor(Number(state.commanderLevel) || 1));
+  state.commanderXp = Math.max(0, Math.floor(Number(state.commanderXp) || 0));
+  if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+
+  const oldLevel = state.commanderLevel;
+  const levelUps = [];
+  let totalGiftGold = 0;
+  let totalGiftElixir = 0;
+  let totalGiftGems = 0;
+
+  if (add > 0) {
+    state.commanderXp += add;
+    state.stats.xpGained = (state.stats.xpGained || 0) + add;
+
+    while (state.commanderLevel < 50) {
+      const needed = getCommanderXpNeeded(state.commanderLevel);
+      if (state.commanderXp < needed) break;
+      state.commanderXp -= needed;
+      state.commanderLevel += 1;
+      const newLv = state.commanderLevel;
+      const giftGold = 180 + newLv * 90;
+      const giftElixir = 160 + newLv * 80;
+      const giftGems = 8 + Math.min(20, newLv * 2);
+
+      state.gold = (state.gold || 0) + giftGold;
+      state.elixir = (state.elixir || 0) + giftElixir;
+      state.gems = (state.gems || 0) + giftGems;
+
+      totalGiftGold += giftGold;
+      totalGiftElixir += giftElixir;
+      totalGiftGems += giftGems;
+      levelUps.push({
+        newLevel: newLv,
+        rewardGold: giftGold,
+        rewardElixir: giftElixir,
+        rewardGems: giftGems,
+        auraPct: newLv * 3,
+      });
+    }
+    saveState(state);
+  }
+
+  return {
+    ok: true,
+    xpAdded: add,
+    oldLevel,
+    newLevel: state.commanderLevel,
+    leveledUp: state.commanderLevel > oldLevel,
+    levelsGained: state.commanderLevel - oldLevel,
+    levelUps,
+    rewardGold: totalGiftGold,
+    rewardElixir: totalGiftElixir,
+    rewardGems: totalGiftGems,
+    progress: getCommanderXpProgress(state),
+  };
+}
+
+function calcBuildXp(type, level, wasUpgrade) {
+  const lv = Math.max(1, Number(level) || 1);
+  if (type === 'wall') return wasUpgrade ? lv * 6 : 4;
+  if (type === 'townhall') return wasUpgrade ? lv * 70 : 30;
+  return wasUpgrade ? lv * 25 : 25;
 }
 
 export function getArmyUsed(state) {
@@ -772,7 +903,10 @@ export function getNextBuildCost(type, state) {
 
   if (th < cfg.unlockTH) {
     canBuild = false;
-    reason = `需部落大本营 ${cfg.unlockTH} 级解锁`;
+    const tierName = TOWNHALL_TIERS[cfg.unlockTH]?.name;
+    reason = tierName
+      ? `需赛博大本营 ${cfg.unlockTH} 级【${tierName}】解锁`
+      : `需赛博大本营 ${cfg.unlockTH} 级解锁`;
   } else if (count >= maxCount) {
     canBuild = false;
     reason = '当前大本营等级已达建造上限';
@@ -1070,8 +1204,14 @@ export function buyHeroOffer(state, index) {
   }
 
   ensureArenaFormationValid(state);
+  let xpGained = 0;
+  let xpResult = null;
+  if (merged.length > 0) {
+    xpGained = merged.reduce((sum, m) => sum + m.newStar * 40, 0);
+    xpResult = grantCommanderXp(state, xpGained);
+  }
   saveState(state);
-  return { ok: true, hero: keepHero, merged, offer };
+  return { ok: true, hero: keepHero, merged, offer, xpGained, xpResult };
 }
 
 export function sellHero(state, uid) {
@@ -1319,6 +1459,19 @@ export function advanceHackRun(state, battleResult) {
   state.stats.goldLooted = (state.stats.goldLooted || 0) + rawGold;
   state.stats.elixirLooted = (state.stats.elixirLooted || 0) + rawElixir;
 
+  const monstersKilled = Math.max(0, Math.floor(Number(battleResult?.monstersKilled) || 0));
+  const bossesKilled = Math.max(0, Math.floor(Number(battleResult?.bossesKilled) || 0));
+  if (monstersKilled > 0) state.stats.monstersKilled = (state.stats.monstersKilled || 0) + monstersKilled;
+  if (bossesKilled > 0) state.stats.bossesKilled = (state.stats.bossesKilled || 0) + bossesKilled;
+
+  const rawXp =
+    typeof battleResult?.xpGained === 'number' && Number.isFinite(battleResult.xpGained) && battleResult.xpGained > 0
+      ? Math.floor(battleResult.xpGained)
+      : victory
+        ? (waveBase.rewardXp || 65 + run.waveIndex * 35)
+        : 15;
+  const xpResult = grantCommanderXp(state, rawXp);
+
   saveState(state);
   return {
     ok: true,
@@ -1328,6 +1481,11 @@ export function advanceHackRun(state, battleResult) {
     elixirAdded,
     chipsAdded,
     gemsAdded,
+    monstersKilled,
+    bossesKilled,
+    xpAdded: xpResult.xpAdded,
+    xpResult,
+    commanderLevelUp: xpResult.leveledUp ? xpResult : null,
     runFinished,
     runVictory,
   };
@@ -1391,6 +1549,15 @@ export function applyArenaResult(state, result) {
   state.chips = (state.chips || 0) + chipsAdded;
   state.gems += gemsAdded;
 
+  const th = getTHLevel(state);
+  const arenaXp =
+    typeof result.xpGained === 'number' && Number.isFinite(result.xpGained) && result.xpGained > 0
+      ? Math.floor(result.xpGained)
+      : victory
+        ? 45 + th * 12
+        : 15;
+  const xpResult = grantCommanderXp(state, arenaXp);
+
   saveState(state);
   return {
     ok: true,
@@ -1402,6 +1569,9 @@ export function applyArenaResult(state, result) {
     elixirAdded,
     chipsAdded,
     gemsAdded,
+    xpAdded: xpResult.xpAdded,
+    xpResult,
+    commanderLevelUp: xpResult.leveledUp ? xpResult : null,
   };
 }
 
@@ -1419,7 +1589,9 @@ export function tickState(state, nowMs = Date.now()) {
   let goldGained = 0;
   let elixirGained = 0;
 
-  // 1. 结算完工建筑与升级
+  // 1. 结算完工建筑与升级（同步授予首领经验）
+  let commanderXpGained = 0;
+  const commanderLevelUps = [];
   for (const b of state.buildings) {
     if ((b.status === 'building' || b.status === 'upgrading') && nowMs >= b.finishAt) {
       const wasUpgrade = b.status === 'upgrading';
@@ -1433,7 +1605,13 @@ export function tickState(state, nowMs = Date.now()) {
       b.status = 'idle';
       b.finishAt = 0;
       b.buildDurationSec = 0;
-      completedBuilds.push({ id: b.id, type: b.type, level: b.level, wasUpgrade });
+      const gainXp = calcBuildXp(b.type, b.level, wasUpgrade);
+      const xpRes = grantCommanderXp(state, gainXp);
+      commanderXpGained += xpRes.xpAdded;
+      if (xpRes.leveledUp) {
+        commanderLevelUps.push(...xpRes.levelUps);
+      }
+      completedBuilds.push({ id: b.id, type: b.type, level: b.level, wasUpgrade, xpGained: xpRes.xpAdded });
       changed = true;
     }
   }
@@ -1503,7 +1681,7 @@ export function tickState(state, nowMs = Date.now()) {
     saveState(state);
   }
 
-  return { changed, offlineSummary, completedBuilds, completedTroops };
+  return { changed, offlineSummary, completedBuilds, completedTroops, commanderXpGained, commanderLevelUps };
 }
 
 // ==================== 建筑建造、升级、移动与收菜 ====================
@@ -1538,11 +1716,15 @@ export function startBuild(state, type, x, y) {
   };
 
   state.buildings.push(building);
+  let xpGained = 0;
+  let xpResult = null;
   if (isInstant) {
     state.stats.buildingsBuilt = (state.stats.buildingsBuilt || 0) + 1;
+    xpResult = grantCommanderXp(state, calcBuildXp(type, 1, false));
+    xpGained = xpResult.xpAdded;
   }
   saveState(state);
-  return { ok: true, building, instant: isInstant };
+  return { ok: true, building, instant: isInstant, xpGained, xpResult };
 }
 
 export function startUpgrade(state, buildingId) {
@@ -1558,7 +1740,14 @@ export function startUpgrade(state, buildingId) {
   const th = getTHLevel(state);
   const maxLv = getMaxBuildingLevelForTH(building.type, th);
   if (nextLevel > maxLv) {
-    return { ok: false, reason: `请先将部落大本营升级至 ${nextLevel - 1} 级` };
+    const reqTh = nextLevel - 1;
+    const tierName = TOWNHALL_TIERS[reqTh]?.name;
+    return {
+      ok: false,
+      reason: tierName
+        ? `请先将赛博大本营升级至 ${reqTh} 级【${tierName}】`
+        : `请先将赛博大本营升级至 ${reqTh} 级`,
+    };
   }
 
   const nextCfg = cfg.levels[nextLevel - 1];
@@ -1572,9 +1761,13 @@ export function startUpgrade(state, buildingId) {
   state.gold -= nextCfg.costGold;
   state.elixir -= nextCfg.costElixir;
 
+  let xpGained = 0;
+  let xpResult = null;
   if (nextCfg.buildTimeSec <= 0) {
     building.level = nextLevel;
     state.stats.buildingsUpgraded = (state.stats.buildingsUpgraded || 0) + 1;
+    xpResult = grantCommanderXp(state, calcBuildXp(building.type, nextLevel, true));
+    xpGained = xpResult.xpAdded;
   } else {
     building.status = 'upgrading';
     building.buildDurationSec = nextCfg.buildTimeSec;
@@ -1582,7 +1775,7 @@ export function startUpgrade(state, buildingId) {
   }
 
   saveState(state);
-  return { ok: true, building };
+  return { ok: true, building, xpGained, xpResult };
 }
 
 export function instantFinish(state, buildingId) {
@@ -1611,8 +1804,9 @@ export function instantFinish(state, buildingId) {
   building.status = 'idle';
   building.finishAt = 0;
   building.buildDurationSec = 0;
+  const xpResult = grantCommanderXp(state, calcBuildXp(building.type, building.level, wasUpgrade));
   saveState(state);
-  return { ok: true, building, gemCost, wasUpgrade };
+  return { ok: true, building, gemCost, wasUpgrade, xpGained: xpResult.xpAdded, xpResult };
 }
 
 export function moveBuilding(state, buildingId, x, y) {
@@ -1631,9 +1825,9 @@ export function moveBuilding(state, buildingId, x, y) {
 
 export function removeBuildingWall(state, buildingId) {
   const idx = state.buildings.findIndex((b) => b.id === buildingId);
-  if (idx < 0) return { ok: false, reason: '未找到该石砌城墙' };
+  if (idx < 0) return { ok: false, reason: '未找到该能量石墙' };
   const building = state.buildings[idx];
-  if (building.type !== 'wall') return { ok: false, reason: '仅支持拆除石砌城墙' };
+  if (building.type !== 'wall') return { ok: false, reason: '仅支持拆除能量石墙' };
   if (building.status !== 'idle') return { ok: false, reason: '施工中的城墙暂不可拆除' };
 
   state.buildings.splice(idx, 1);
@@ -1665,7 +1859,7 @@ export function collectResource(state, buildingId) {
   if (space <= 0) {
     return {
       ok: false,
-      reason: isGold ? '加密金库已满，请先消耗金币或升级金库' : '量子能罐已满，请先消耗圣水或升级能罐',
+      reason: isGold ? '能源储金罐已满，请先消耗金币或升级储金罐' : '圣水储能瓶已满，请先消耗圣水或升级储能瓶',
       amount: 0,
     };
   }
@@ -1717,12 +1911,17 @@ export function trainTroop(state, troopId, count = 1) {
 
   const th = getTHLevel(state);
   if (th < troop.unlockTH) {
-    return { ok: false, reason: `需部落大本营 ${troop.unlockTH} 级解锁 ${troop.name}` };
+    return { ok: false, reason: `需赛博大本营 ${troop.unlockTH} 级解锁 ${troop.name}` };
+  }
+
+  const hasBuiltBarracks = (state.buildings || []).some((b) => b.type === 'barracks' && b.status !== 'building');
+  if (!hasBuiltBarracks) {
+    return { ok: false, reason: '请先建造赛博兵营' };
   }
 
   const cap = getArmyCapacity(state);
   if (cap <= 0) {
-    return { ok: false, reason: '请先建造部落兵营' };
+    return { ok: false, reason: '请先建造赛博兵营' };
   }
 
   const targetCount = Math.max(1, Math.floor(count || 1));
@@ -1758,6 +1957,10 @@ export function trainTroop(state, troopId, count = 1) {
 }
 
 export function quickTrainPreset(state) {
+  const hasBuiltBarracks = (state.buildings || []).some((b) => b.type === 'barracks' && b.status !== 'building');
+  if (!hasBuiltBarracks) {
+    return { ok: false, reason: '请先建造赛博兵营' };
+  }
   const cap = getArmyCapacity(state);
   let freeSpace = cap - getTotalArmyUsed(state);
   if (freeSpace <= 0) {
@@ -1877,8 +2080,8 @@ export function upgradeTroop(state, troopId) {
     return {
       ok: false,
       reason: builtLab
-        ? `升级至 ${nextLevel} 级需先将义体实验室升级至 ${nextLevel - 2} 级`
-        : `升级至 ${nextLevel} 级需先建造义体实验室`,
+        ? `升级至 ${nextLevel} 级需先将奥术科技所升级至 ${nextLevel - 2} 级`
+        : `升级至 ${nextLevel} 级需先建造奥术科技所（3 级大本营解锁）`,
     };
   }
 
@@ -1890,8 +2093,9 @@ export function upgradeTroop(state, troopId) {
   state.elixir -= nextCfg.upgradeCostElixir;
   state.troopLevels[troopId] = nextLevel;
   state.stats.troopUpgrades = (state.stats.troopUpgrades || 0) + 1;
+  const xpResult = grantCommanderXp(state, nextLevel * 30);
   saveState(state);
-  return { ok: true, troopId, newLevel: nextLevel, costElixir: nextCfg.upgradeCostElixir };
+  return { ok: true, troopId, newLevel: nextLevel, costElixir: nextCfg.upgradeCostElixir, xpGained: xpResult.xpAdded, xpResult };
 }
 
 // ==================== 战果结算与成长任务 ====================
@@ -2012,6 +2216,30 @@ export function applyBattleResult(state, result) {
   const newLeague = getLeague(state.trophies);
   const promotedLeague = newLeague.minTrophies > oldLeague.minTrophies ? newLeague : null;
 
+  // 4.0 打怪与攻城经验结算
+  const monstersKilled = Math.max(0, Math.floor(Number(result.monstersKilled) || 0));
+  const bossesKilled = Math.max(0, Math.floor(Number(result.bossesKilled) || 0));
+  if (monstersKilled > 0) state.stats.monstersKilled = (state.stats.monstersKilled || 0) + monstersKilled;
+  if (bossesKilled > 0) state.stats.bossesKilled = (state.stats.bossesKilled || 0) + bossesKilled;
+
+  let battleXp = 0;
+  if (typeof result.xpGained === 'number' && Number.isFinite(result.xpGained) && result.xpGained > 0) {
+    battleXp = Math.floor(result.xpGained);
+  } else if (victory) {
+    const isCampaign = result.levelId != null && result.levelId !== '';
+    if (isCampaign) {
+      const levelCfg = CAMPAIGN_LEVELS.find((l) => l.id === Number(result.levelId));
+      battleXp = levelCfg?.rewardXp || 80;
+    } else if (result.mode === 'defense') {
+      battleXp = 45 + getTHLevel(state) * 20;
+    } else {
+      battleXp = 65 + getTHLevel(state) * 35;
+    }
+  } else if (monstersKilled > 0) {
+    battleXp = monstersKilled * 18 + bossesKilled * 45;
+  }
+  const xpResult = grantCommanderXp(state, battleXp);
+
   saveState(state);
   return {
     ok: true,
@@ -2023,6 +2251,11 @@ export function applyBattleResult(state, result) {
     leagueBonusGold,
     leagueBonusElixir,
     promotedLeague,
+    monstersKilled,
+    bossesKilled,
+    xpAdded: xpResult.xpAdded,
+    xpResult,
+    commanderLevelUp: xpResult.leveledUp ? xpResult : null,
   };
 }
 
@@ -2079,6 +2312,12 @@ export function getQuestProgress(state, quest) {
     case 'hackRunsWon':
       current = state?.stats?.hackRunsWon || 0;
       break;
+    case 'monstersKilled':
+      current = state?.stats?.monstersKilled || 0;
+      break;
+    case 'commanderLevel':
+      current = Math.max(1, Math.floor(Number(state?.commanderLevel) || 1));
+      break;
     default:
       current = 0;
   }
@@ -2133,18 +2372,20 @@ export function claimTutorialReward(state) {
   state.tutorialStep = 99;
   if (state.tutorialRewardClaimed) {
     saveState(state);
-    return { ok: true, alreadyClaimed: true, rewardGold: 0, rewardElixir: 0, rewardGems: 0 };
+    return { ok: true, alreadyClaimed: true, rewardGold: 0, rewardElixir: 0, rewardGems: 0, rewardXp: 0, xpResult: null };
   }
   state.tutorialRewardClaimed = true;
   const caps = getStorageCaps(state);
   const rewardGold = 500;
   const rewardElixir = 500;
   const rewardGems = 30;
+  const rewardXp = 60;
   state.gold = Math.min(caps.gold, (state.gold || 0) + rewardGold);
   state.elixir = Math.min(caps.elixir, (state.elixir || 0) + rewardElixir);
   state.gems = (state.gems || 0) + rewardGems;
+  const xpResult = grantCommanderXp(state, rewardXp);
   saveState(state);
-  return { ok: true, alreadyClaimed: false, rewardGold, rewardElixir, rewardGems };
+  return { ok: true, alreadyClaimed: false, rewardGold, rewardElixir, rewardGems, rewardXp, xpResult };
 }
 
 export function restartTutorial(state) {

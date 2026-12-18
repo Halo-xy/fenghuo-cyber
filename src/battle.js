@@ -7,6 +7,8 @@ import {
   SPELLS,
   HEROES,
   TRAITS,
+  MONSTERS,
+  CAMPAIGN_LEVELS,
   HACK_AUGMENTS,
   computeActiveTraits,
 } from './config.js';
@@ -395,6 +397,55 @@ export class BattleEngine {
     const thBuilding = this.buildings.find((b) => b.type === 'townhall');
     this.thLevel = Math.max(1, Number(options.thLevel) || (thBuilding ? thBuilding.level : 1));
 
+    // 4.0 首领等级永久统帅光环（每级全军血攻 +3%）
+    this.commanderLevel = Math.max(1, Math.floor(Number(options.commanderLevel) || 1));
+    this.commanderAuraMult =
+      Number.isFinite(Number(options.commanderAuraMult)) && Number(options.commanderAuraMult) > 0
+        ? Number(options.commanderAuraMult)
+        : Number((1 + this.commanderLevel * 0.03).toFixed(4));
+
+    // 4.0 攻城守城怪物与首领经验参数解析（支持自动按战役/秘境/掠夺配置补全）
+    const campaignCfg =
+      this.levelId != null && this.levelId !== ''
+        ? CAMPAIGN_LEVELS.find((l) => l.id === Number(this.levelId))
+        : null;
+    const defaultGuardians = campaignCfg
+      ? Number(campaignCfg.guardians) || 0
+      : this.mode === 'hack'
+        ? Math.min(5, Math.max(2, (Number(this.waveIndex) || 1) + 1))
+        : this.mode === 'attack'
+          ? Math.min(4, Math.max(2, this.thLevel + 1))
+          : 0;
+    const defaultHasBoss = campaignCfg
+      ? Boolean(campaignCfg.hasBoss)
+      : this.mode === 'hack'
+        ? Number(this.waveIndex) === 3 || Number(this.waveIndex) === 5
+        : this.mode === 'attack'
+          ? this.thLevel >= 3
+          : false;
+    const defaultClearXp = campaignCfg
+      ? Number(campaignCfg.rewardXp) || 80
+      : this.mode === 'hack'
+        ? 65 + (Number(this.waveIndex) || 1) * 35 + this.thLevel * 20
+        : this.mode === 'defense'
+          ? 45 + this.thLevel * 20
+          : this.mode === 'arena'
+            ? 45 + this.thLevel * 12
+            : 70 + this.thLevel * 55;
+
+    this._initGuardianCount =
+      options.guardians !== undefined ? Math.max(0, Math.floor(Number(options.guardians) || 0)) : defaultGuardians;
+    this.hasBoss = options.hasBoss !== undefined ? Boolean(options.hasBoss) : defaultHasBoss;
+    this._bossName = options.bossName || campaignCfg?.bossName || '';
+    this.clearRewardXp =
+      options.rewardXp !== undefined ? Math.max(0, Math.floor(Number(options.rewardXp) || 0)) : defaultClearXp;
+    this.monstersTotal = 0;
+    this.monstersKilled = 0;
+    this.bossesKilled = 0;
+    this.monsterBountyGold = 0;
+    this.xpGained = 0;
+    this._baseUnderAttack = false;
+
     // 战利品分配到资源建筑和大本营
     if (this.mode !== 'arena') {
       this._distributeLoot(this.totalLootGold, this.totalLootElixir);
@@ -471,9 +522,10 @@ export class BattleEngine {
     } else if (this.mode === 'arena') {
       this._initArenaBattle(options);
     } else {
-      // attack / hack：基于出战英雄小队计算羁绊并布置街头恶魔签名格
+      // attack / hack：基于出战英雄小队计算羁绊、布置街头恶魔签名格，并在敌堡周边生成守城怪物
       this.activeTraits = safeComputeTraits(this.remainingHeroes);
       this._initBasePaintedHexes();
+      this._initCastleMonsters(this._initGuardianCount, this.hasBoss, this._bossName);
       // 黑客协议：开局 EMP 瘫痪敌方重型防御塔
       if (this._hackMods.openingEmpSec > 0) {
         this._scheduleAction(0.25, () => this._triggerOpeningEmp());
@@ -783,6 +835,144 @@ export class BattleEngine {
         hpBonus: hpBonus || 0.2,
       });
     }
+  }
+
+  // ==================== 4.0 敌方城堡守城怪物与首领 BOSS 生成 ====================
+
+  _findMonsterSpawnPoint(anchorX, anchorY, baseAngle, baseRadius) {
+    const radii = [baseRadius, baseRadius + 0.75, baseRadius - 0.5, baseRadius + 1.5];
+    const angleOffsets = [0, 0.35, -0.35, 0.75, -0.75, Math.PI];
+    for (const r of radii) {
+      if (r < 1.2) continue;
+      for (const ao of angleOffsets) {
+        const ang = baseAngle + ao;
+        const px = clamp(anchorX + Math.cos(ang) * r, 0.8, GRID_SIZE - 0.8);
+        const py = clamp(anchorY + Math.sin(ang) * r, 0.8, GRID_SIZE - 0.8);
+        if (!this._isPointInsideWall(px, py)) {
+          return { x: px, y: py };
+        }
+      }
+    }
+    return {
+      x: clamp(anchorX + Math.cos(baseAngle) * baseRadius, 0.8, GRID_SIZE - 0.8),
+      y: clamp(anchorY + Math.sin(baseAngle) * baseRadius, 0.8, GRID_SIZE - 0.8),
+    };
+  }
+
+  _initCastleMonsters(guardianCount = 0, hasBoss = false, bossName = '') {
+    if (!this.isBaseAssault) return;
+    if (guardianCount <= 0 && !hasBoss) return;
+
+    const th = this.buildings.find((b) => b.type === 'townhall');
+    const anchorX = th ? th.cx : GRID_SIZE * 0.5;
+    const anchorY = th ? th.cy : GRID_SIZE * 0.5;
+
+    if (hasBoss) {
+      const bossSpot = this._findMonsterSpawnPoint(anchorX, anchorY, Math.PI * 0.5, 2.25);
+      this._spawnMonsterEntity('boss_mech', bossSpot.x, bossSpot.y, Math.PI * 0.5, bossName);
+    }
+
+    for (let i = 0; i < guardianCount; i++) {
+      const angle = (i / Math.max(1, guardianCount)) * Math.PI * 2 + Math.PI * 0.2;
+      const dist = 2.55 + (i % 2) * 0.55;
+      const pt = this._findMonsterSpawnPoint(anchorX, anchorY, angle, dist);
+      this._spawnMonsterEntity('guardian', pt.x, pt.y, angle, '');
+    }
+
+    this.monstersTotal = this.troops.filter((u) => u.isMonster && u.team === 'enemy').length;
+  }
+
+  _spawnMonsterEntity(monsterId, gx, gy, patrolAngle = 0, customName = '') {
+    const cfg = (MONSTERS && MONSTERS[monsterId]) || MONSTERS.guardian;
+    const th = clamp(Math.floor(Number(this.thLevel) || 1), 1, 5);
+    const isFirstStageRookie = Number(this.levelId) === 1 && !cfg.isBoss;
+    const hpScale = isFirstStageRookie ? 0.85 : [0, 1.0, 1.45, 2.05, 2.85, 3.8][th];
+    const dpsScale = isFirstStageRookie ? 0.78 : [0, 1.0, 1.32, 1.72, 2.25, 2.9][th];
+    const rewardScale = [0, 1.0, 1.4, 2.0, 2.8, 3.8][th];
+
+    const maxHp = Math.max(40, Math.round((Number(cfg.hp) || 130) * hpScale));
+    const dps = Math.max(6, Number(cfg.dps || 14) * dpsScale);
+    const attackRate = Math.max(0.35, Number(cfg.attackRate) || 0.85);
+    const bountyGold = Math.max(10, Math.round((Number(cfg.bountyGold) || 45) * rewardScale));
+    const rewardXp = Math.max(5, Math.round((Number(cfg.rewardXp) || 18) * rewardScale));
+
+    const monster = {
+      id: this._uid('mn'),
+      troopId: cfg.id,
+      monsterId: cfg.id,
+      isMonster: true,
+      isBoss: Boolean(cfg.isBoss),
+      isHero: false,
+      isClone: false,
+      heroId: null,
+      star: cfg.isBoss ? 3 : 1,
+      name: customName || cfg.name,
+      shortName: cfg.shortName || cfg.name,
+      title: cfg.title || '',
+      color: cfg.color || '#ef4444',
+      accent: cfg.accent || '#fbbf24',
+      team: 'enemy',
+      x: clamp(gx, 0.4, GRID_SIZE - 0.4),
+      y: clamp(gy, 0.4, GRID_SIZE - 0.4),
+      col: Math.floor(gx),
+      row: Math.floor(gy),
+      homeX: clamp(gx, 0.4, GRID_SIZE - 0.4),
+      homeY: clamp(gy, 0.4, GRID_SIZE - 0.4),
+      patrolAngle,
+      alerted: false,
+      aggroRange: Number(cfg.aggroRange) || (cfg.isBoss ? 7.2 : 5.8),
+      hp: maxHp,
+      maxHp,
+      shield: 0,
+      maxShield: 0,
+      mana: 0,
+      maxMana: 0,
+      level: th,
+      radius: Number(cfg.radius) || (cfg.isBoss ? 0.44 : 0.30),
+      state: 'idle',
+      targetId: null,
+      facing: Math.PI * 0.5,
+      attackAnim: 0,
+      attackTimer: 0.2,
+      rageTimer: 0,
+      healFlash: 0,
+      walkPhase: (this._nextUid * 0.7) % (Math.PI * 2),
+      isCyberBossFinal: false,
+      stunTimer: 0,
+      skillCastFlash: 0,
+      overchargeTimer: 0,
+      inPaintedHex: false,
+      rapidfireStacks: 0,
+      damageReduction: 0,
+      omnivamp: 0,
+      bountyGold,
+      rewardXp,
+      _bountyAwarded: false,
+      _speed: Math.max(0.6, Number(cfg.speed) || 1.6),
+      _range: Math.max(0.6, Number(cfg.range) || 0.85),
+      _attackRate: attackRate,
+      _attackInterval: 1 / attackRate,
+      _dps: dps,
+      _damagePerHit: dps / attackRate,
+      _splash: Number(cfg.splash) || 0,
+      _baseAsMult: 1,
+      _preferredTarget: 'ally',
+      _wallMultiplier: 1,
+      _resourceMultiplier: 1,
+      _paintedHpApplied: false,
+      _attackCount: 0,
+      _primaryTargetId: null,
+      _wallTargetId: null,
+      _path: null,
+      _pathIdx: 0,
+      _pathVersion: -1,
+      _repathTimer: 0,
+      _vx: 0,
+      _vy: 0,
+    };
+
+    this.troops.push(monster);
+    return monster;
   }
 
   _triggerOpeningEmp() {
@@ -1298,8 +1488,9 @@ export class BattleEngine {
     const baseAsMult =
       (teamGodOfNet ? 1.18 : 1.0) * (mods ? 1 + mods.globalAtkRateBonus : 1.0);
 
-    const maxHp = Math.max(1, Math.round(Number(lv.hp) || 50));
-    const dps = Math.max(1, Number(lv.dps ?? lv.damage ?? 10));
+    const auraMult = team === 'ally' ? (this.commanderAuraMult || 1) : 1;
+    const maxHp = Math.max(1, Math.round((Number(lv.hp) || 50) * auraMult));
+    const dps = Math.max(1, Number(lv.dps ?? lv.damage ?? 10) * auraMult);
     const attackRate = Math.max(0.15, Number(def.attackRate ?? def.fireRate ?? 1));
     const speed = Math.max(0.4, (Number(def.speed) || 1.6) * spdMult);
     const range = Math.max(0.35, Number(def.range) || 0.5);
@@ -1392,9 +1583,10 @@ export class BattleEngine {
     const bossHpMult = isCyberBossFinal ? 1.4 : 1.0;
     const mods = team === 'ally' && !isArena ? this._hackMods : null;
 
-    let maxHp = Math.max(80, Math.round((Number(st.hp) || 520) * cloneHpScale * bossHpMult));
-    let dps = Math.max(15, Number(st.dps) || 55) * cloneDpsScale;
-    let skillPower = Math.max(40, Number(st.skillPower) || dps * 2.8) * cloneDpsScale * (isCyberBossFinal ? 1.3 : 1);
+    const auraMult = team === 'ally' ? (this.commanderAuraMult || 1) : 1;
+    let maxHp = Math.max(80, Math.round((Number(st.hp) || 520) * cloneHpScale * bossHpMult * auraMult));
+    let dps = Math.max(15, Number(st.dps) || 55) * cloneDpsScale * auraMult;
+    let skillPower = Math.max(40, Number(st.skillPower) || dps * 2.8) * cloneDpsScale * (isCyberBossFinal ? 1.3 : 1) * auraMult;
     const attackRate = Math.max(0.35, Number(def.attackRate) || 0.9);
     const baseSpeed = Math.max(0.8, Number(def.speed) || 1.75) * (mods ? 1 + mods.globalSpeedBonus : 1);
     const range = Math.max(0.75, Number(def.range) || 1.0);
@@ -1724,10 +1916,10 @@ export class BattleEngine {
   }
 
   _updateBaseTraitTriggers(dt) {
-    const aliveAllies = this.troops.filter((u) => u.state !== 'dead' && u.hp > 0);
+    const aliveAllies = this.troops.filter((u) => u.team === 'ally' && u.state !== 'dead' && u.hp > 0);
     if (aliveAllies.length === 0) return;
 
-    // 源计划：每 3 秒由源计划弈子向周围释放赛博线圈电击
+    // 源计划：每 3 秒由源计划弈子向周围释放赛博线圈电击（同步打击建筑与敌方守城怪物）
     if (getTraitTierLevel(this.activeTraits, 'exotech') > 0) {
       this._traitTimers.allyExotech -= dt;
       if (this._traitTimers.allyExotech <= 0) {
@@ -1738,10 +1930,18 @@ export class BattleEngine {
         for (const h of exoHeroes) {
           const r = 3.2;
           let hitAny = false;
+          const shockDmg = 52 + h.star * 32;
           for (const b of this.buildings) {
             if (b.destroyed) continue;
             if (closestPointOnBuilding(h.x, h.y, b).dist <= r) {
-              this._damageBuilding(b, 52 + h.star * 32);
+              this._damageBuilding(b, shockDmg, h);
+              hitAny = true;
+            }
+          }
+          for (const m of this.troops) {
+            if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0) continue;
+            if (Math.hypot(m.x - h.x, m.y - h.y) <= r) {
+              this._damageTroop(m, shockDmg, h);
               hitAny = true;
             }
           }
@@ -1753,7 +1953,7 @@ export class BattleEngine {
       }
     }
 
-    // 幻灵战队：每 4 秒轨道武器轰击高威胁防御塔
+    // 幻灵战队：每 4 秒轨道武器轰击高威胁防御塔或首领机甲
     if (getTraitTierLevel(this.activeTraits, 'animasquad') > 0) {
       this._traitTimers.allyAnima -= dt;
       if (this._traitTimers.allyAnima <= 0) {
@@ -1763,21 +1963,29 @@ export class BattleEngine {
         );
         if (animaHeroes.length > 0) {
           const totalStars = Math.max(2, animaHeroes.reduce((s, h) => s + (h.star || 1), 0));
+          const bossTarget = this.troops.find((u) => u.team === 'enemy' && u.isMonster && u.isBoss && u.alerted && u.hp > 0);
           const target =
+            bossTarget ||
             this.buildings.find((b) => !b.destroyed && b.isDefense) ||
             this.buildings.find((b) => !b.destroyed && !b.isWall);
           if (target) {
             const strikeDmg = 95 + totalStars * 48;
-            this._damageBuilding(target, strikeDmg);
-            this._addEffect('animaStrike', target.cx, target.cy, '#38bdf8', 0.6, 1.7);
-            this._addFloatingText(target.cx, target.cy - 0.5, '幻灵轨道轰击！', '#38bdf8', 1.0);
+            const tx = target.cx !== undefined ? target.cx : target.x;
+            const ty = target.cy !== undefined ? target.cy : target.y;
+            if (target.isMonster) {
+              this._damageTroop(target, strikeDmg, animaHeroes[0]);
+            } else {
+              this._damageBuilding(target, strikeDmg, animaHeroes[0]);
+            }
+            this._addEffect('animaStrike', tx, ty, '#38bdf8', 0.6, 1.7);
+            this._addFloatingText(tx, ty - 0.5, '幻灵轨道轰击！', '#38bdf8', 1.0);
             this._pushSfx('laser', 0.1);
           }
         }
       }
     }
 
-    // 黑客协议：轨道支援权限（按 intervalSec/damage/radius 周期轰炸防御塔及周围建筑）
+    // 黑客协议：轨道支援权限（按 intervalSec/damage/radius 周期轰炸防御塔及周围建筑与守城怪）
     if (this._hackMods.orbitalStrikeInterval > 0) {
       this._traitTimers.hackOrbital -= dt;
       if (this._traitTimers.hackOrbital <= 0) {
@@ -1792,6 +2000,12 @@ export class BattleEngine {
             if (b.destroyed) continue;
             if (closestPointOnBuilding(target.cx, target.cy, b).dist <= r) {
               this._damageBuilding(b, dmg);
+            }
+          }
+          for (const m of this.troops) {
+            if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0) continue;
+            if (Math.hypot(m.x - target.cx, m.y - target.cy) <= r) {
+              this._damageTroop(m, dmg);
             }
           }
           this._addEffect('orbitalBeam', target.cx, target.cy, '#c084fc', 0.68, r);
@@ -2091,7 +2305,8 @@ export class BattleEngine {
 
     const applyHitAt = (unitOrBld, dmg, { trueDamage = false, stunSec = 0 } = {}) => {
       if (!unitOrBld) return;
-      if (isArena) {
+      const isUnitTarget = isArena || Boolean(unitOrBld.isMonster || unitOrBld.team === 'enemy');
+      if (isUnitTarget) {
         this._damageTroop(unitOrBld, dmg, hero, trueDamage);
         if (stunSec > 0 && unitOrBld.hp > 0) {
           unitOrBld.stunTimer = Math.max(unitOrBld.stunTimer, stunSec);
@@ -2110,9 +2325,13 @@ export class BattleEngine {
           (u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0 && Math.hypot(u.x - cx, u.y - cy) <= radius
         );
       }
-      return this.buildings.filter(
+      const bHits = this.buildings.filter(
         (b) => !b.destroyed && closestPointOnBuilding(cx, cy, b).dist <= radius
       );
+      const mHits = this.troops.filter(
+        (u) => u.team !== hero.team && u.isMonster && u.state !== 'dead' && u.hp > 0 && Math.hypot(u.x - cx, u.y - cy) <= radius
+      );
+      return [...mHits, ...bHits];
     };
 
     switch (hero.heroId) {
@@ -2137,6 +2356,7 @@ export class BattleEngine {
           targetId: enemyUnit ? enemyUnit.id : targetBuilding ? targetBuilding.id : null,
           color: '#f43f5e',
           _fromTroop: !isArena,
+          _targetIsUnit: Boolean(enemyUnit && !isArena),
           _isArenaHeroShot: isArena,
           _attackerId: hero.id,
           _attackerTeam: hero.team,
@@ -2167,6 +2387,7 @@ export class BattleEngine {
           targetId: enemyUnit ? enemyUnit.id : targetBuilding ? targetBuilding.id : null,
           color: '#ec4899',
           _fromTroop: !isArena,
+          _targetIsUnit: Boolean(enemyUnit && !isArena),
           _isArenaHeroShot: isArena,
           _attackerId: hero.id,
           _attackerTeam: hero.team,
@@ -2197,11 +2418,12 @@ export class BattleEngine {
             const curTarget = isArena
               ? this._findAliveTroop(enemyUnit ? enemyUnit.id : '') ||
                 this.troops.find((u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0)
-              : (targetBuilding && !targetBuilding.destroyed ? targetBuilding : this._selectPrimaryTarget(hero));
+              : (enemyUnit ? this._findAliveTroop(enemyUnit.id) : null) ||
+                (targetBuilding && !targetBuilding.destroyed ? targetBuilding : this._selectPrimaryTarget(hero));
             if (!curTarget) return;
-            const ex = isArena ? curTarget.x : curTarget.cx;
-            const ey = isArena ? curTarget.y : curTarget.cy;
-            const bonusTrue = (curTarget.maxHp || 300) * (isArena ? 0.06 : 0.045);
+            const ex = curTarget.cx !== undefined ? curTarget.cx : curTarget.x;
+            const ey = curTarget.cy !== undefined ? curTarget.cy : curTarget.y;
+            const bonusTrue = (curTarget.maxHp || 300) * (isArena || curTarget.isMonster ? 0.06 : 0.045);
             applyHitAt(curTarget, boltDmg + bonusTrue, { trueDamage: true });
             this._addEffect('silverLaser', ex, ey, '#38bdf8', 0.32, 0.4, {
               startX: hero.x,
@@ -2238,7 +2460,7 @@ export class BattleEngine {
         if (isArena) {
           this._chainArenaLightning(hero, enemyUnit, chainDmg, jumps);
         } else {
-          this._chainBuildingLightning(hero, targetBuilding, chainDmg, jumps);
+          this._chainBuildingLightning(hero, enemyUnit || targetBuilding, chainDmg, jumps);
         }
         this._pushSfx('lightning', 0.05);
         break;
@@ -2306,8 +2528,8 @@ export class BattleEngine {
         const coneHalfAngle = Math.PI * 0.34;
         const candidates = getTargetsInRadius(hero.x, hero.y, coneRadius);
         for (const c of candidates) {
-          const cx = isArena ? c.x : c.cx;
-          const cy = isArena ? c.y : c.cy;
+          const cx = c.cx !== undefined ? c.cx : c.x;
+          const cy = c.cy !== undefined ? c.cy : c.y;
           const aTo = Math.atan2(cy - hero.y, cx - hero.x);
           if (normalizeAngleDiff(aTo, angle) <= coneHalfAngle || Math.hypot(cx - hero.x, cy - hero.y) <= 1.2) {
             applyHitAt(c, power * 1.42, { trueDamage: true });
@@ -2374,17 +2596,29 @@ export class BattleEngine {
     }
   }
 
-  _chainBuildingLightning(attacker, firstBuilding, dmg, maxTargets) {
+  _chainBuildingLightning(attacker, firstTarget, dmg, maxTargets) {
     const visited = new Set();
     const points = [{ x: attacker.x, y: attacker.y }];
-    let cur = firstBuilding;
+    let cur = firstTarget;
     let curX = attacker.x;
     let curY = attacker.y;
 
     for (let step = 0; step < maxTargets; step++) {
-      if (!cur || cur.destroyed || visited.has(cur.id)) {
+      const invalidCur =
+        !cur ||
+        visited.has(cur.id) ||
+        (cur.isMonster ? cur.state === 'dead' || cur.hp <= 0 : cur.destroyed);
+      if (invalidCur) {
         let nextBest = null;
         let bestD = 4.6;
+        for (const m of this.troops) {
+          if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0 || visited.has(m.id)) continue;
+          const d = Math.hypot(m.x - curX, m.y - curY);
+          if (d < bestD) {
+            bestD = d;
+            nextBest = m;
+          }
+        }
         for (const b of this.buildings) {
           if (b.destroyed || visited.has(b.id)) continue;
           const d = Math.hypot(b.cx - curX, b.cy - curY);
@@ -2397,10 +2631,16 @@ export class BattleEngine {
       }
       if (!cur) break;
       visited.add(cur.id);
-      points.push({ x: cur.cx, y: cur.cy });
-      this._damageBuilding(cur, dmg * Math.pow(0.85, step), attacker);
-      curX = cur.cx;
-      curY = cur.cy;
+      const tx = cur.cx !== undefined ? cur.cx : cur.x;
+      const ty = cur.cy !== undefined ? cur.cy : cur.y;
+      points.push({ x: tx, y: ty });
+      if (cur.isMonster) {
+        this._damageTroop(cur, dmg * Math.pow(0.85, step), attacker);
+      } else {
+        this._damageBuilding(cur, dmg * Math.pow(0.85, step), attacker);
+      }
+      curX = tx;
+      curY = ty;
       cur = null;
     }
 
@@ -2470,7 +2710,7 @@ export class BattleEngine {
       const rSq = sp.radius * sp.radius;
       for (let j = 0; j < this.troops.length; j++) {
         const t = this.troops[j];
-        if (t.state === 'dead' || t.hp <= 0) continue;
+        if (t.team !== 'ally' || t.state === 'dead' || t.hp <= 0) continue;
         const dx = t.x - sp.x;
         const dy = t.y - sp.y;
         if (dx * dx + dy * dy > rSq) continue;
@@ -2736,11 +2976,232 @@ export class BattleEngine {
     return false;
   }
 
+  _selectEnemyMonsterTarget(unit) {
+    if (!this.isBaseAssault || unit.team !== 'ally') return null;
+    if (!unit.isHero && unit.troopId === 'wallbreaker') return null;
+
+    const isRanged = unit._range >= 1.5;
+    const isFocusedBuilder = !unit.isHero && (unit.troopId === 'giant' || unit.troopId === 'goblin');
+    const searchRadius = unit.isHero
+      ? Math.max(unit._range + 3.0, 5.0)
+      : isFocusedBuilder
+        ? 1.75
+        : Math.max(unit._range + 1.8, 3.6);
+
+    let best = null;
+    let bestScore = Infinity;
+    for (let i = 0; i < this.troops.length; i++) {
+      const m = this.troops[i];
+      if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0) continue;
+      const d = Math.hypot(m.x - unit.x, m.y - unit.y);
+      if (d > searchRadius) continue;
+      // 非远程近战单位避免隔墙硬撞未出击的巡逻怪
+      if (!isRanged && !m.alerted && d > 1.8 && this._hasWallBetween(unit.x, unit.y, m.x, m.y)) {
+        continue;
+      }
+      const prioBonus = m.alerted ? -0.9 : 0;
+      const bossBonus = unit.isHero && m.isBoss ? -0.5 : 0;
+      const score = d + prioBonus + bossBonus;
+      if (score < bestScore) {
+        bestScore = score;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  _updateMonsterUnit(m, dt) {
+    this._tickUnitTimers(m, dt);
+    if (m.stunTimer > 0) {
+      m.state = 'idle';
+      m._vx = 0;
+      m._vy = 0;
+      return;
+    }
+
+    const { speedMult, atkSpeedMult, dmgMult } = this._getUnitCombatMultipliers(m);
+    if (m.attackTimer > 0) {
+      m.attackTimer = Math.max(0, m.attackTimer - dt * atkSpeedMult);
+    }
+
+    // 搜寻最近存活的我方入侵单位
+    let target = null;
+    let bestDist = Infinity;
+    for (let j = 0; j < this.troops.length; j++) {
+      const cand = this.troops[j];
+      if (cand.team !== 'ally' || cand.state === 'dead' || cand.hp <= 0) continue;
+      const d = Math.hypot(cand.x - m.x, cand.y - m.y);
+      if (d < bestDist) {
+        bestDist = d;
+        target = cand;
+      }
+    }
+
+    // 进入警戒圈 / 基地受袭 / 自身受伤即刻拉响警报主动迎战！
+    if (!m.alerted && target && (bestDist <= m.aggroRange || this._baseUnderAttack || m.hp < m.maxHp)) {
+      m.alerted = true;
+      this._addFloatingText(
+        m.x,
+        m.y - 0.55,
+        m.isBoss ? '首领迎战！' : '警戒拦截！',
+        m.isBoss ? '#f43f5e' : '#fb923c',
+        0.95
+      );
+    }
+
+    // 未警戒或暂无入侵者：绕出生点柔和巡逻
+    if (!m.alerted || !target) {
+      m.targetId = null;
+      m.state = 'move';
+      m.patrolAngle += dt * (m.isBoss ? 0.55 : 0.9);
+      const orbitR = m.isBoss ? 0.35 : 0.48;
+      const destX = clamp(m.homeX + Math.cos(m.patrolAngle) * orbitR, 0.5, GRID_SIZE - 0.5);
+      const destY = clamp(m.homeY + Math.sin(m.patrolAngle) * orbitR, 0.5, GRID_SIZE - 0.5);
+      const dx = destX - m.x;
+      const dy = destY - m.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.02) {
+        const patrolSpd = 0.55;
+        const step = Math.min(dist, patrolSpd * dt);
+        m.x += (dx / dist) * step;
+        m.y += (dy / dist) * step;
+        m.facing = Math.atan2(dy, dx);
+        m.walkPhase += dt * patrolSpd * 3.8;
+      }
+      m._vx = 0;
+      m._vy = 0;
+      return;
+    }
+
+    m.targetId = target.id;
+    m.facing = Math.atan2(target.y - m.y, target.x - m.x);
+
+    const engageRange = m._range + target.radius + m.radius * 0.4;
+    if (bestDist <= engageRange) {
+      m.state = 'attack';
+      m._vx = 0;
+      m._vy = 0;
+      if (m.attackTimer <= 0) {
+        m.attackTimer = m._attackInterval;
+        m.attackAnim = 1.0;
+        const dmg = m._damagePerHit * dmgMult;
+        if (m.isBoss && m._splash > 0) {
+          const rSq = m._splash * m._splash;
+          for (const ally of this.troops) {
+            if (ally.team !== 'ally' || ally.state === 'dead' || ally.hp <= 0) continue;
+            const dSq = (ally.x - target.x) ** 2 + (ally.y - target.y) ** 2;
+            if (dSq <= rSq) {
+              this._damageTroop(ally, dmg, m);
+            }
+          }
+          this._addEffect('explosion', target.x, target.y, '#fb923c', 0.42, m._splash);
+          this._pushSfx('explosion', 0.14);
+        } else {
+          this._damageTroop(target, dmg, m);
+          this._addEffect('hit', target.x, target.y, m.color || '#ef4444', 0.25, 0.4);
+        }
+      }
+    } else {
+      m.state = 'move';
+      const effSpeed = m._speed * speedMult;
+      const step = Math.min(bestDist - m._range * 0.6, effSpeed * dt);
+      if (step > 0 && bestDist > 1e-4) {
+        const ux = (target.x - m.x) / bestDist;
+        const uy = (target.y - m.y) / bestDist;
+        m._vx = ux * effSpeed;
+        m._vy = uy * effSpeed;
+        m.x = clamp(m.x + ux * step, -0.6, GRID_SIZE + 0.6);
+        m.y = clamp(m.y + uy * step, -0.6, GRID_SIZE + 0.6);
+        m.walkPhase += dt * effSpeed * 4.2;
+      }
+    }
+  }
+
+  _tryUnitAttackMonster(troop, monster, dmgMult) {
+    if (troop.attackTimer > 0) return;
+
+    troop.attackTimer = troop._attackInterval;
+    troop.attackAnim = 1.0;
+
+    if (troop._hasRapidfire && troop.rapidfireStacks < 8) {
+      troop.rapidfireStacks += 1;
+    }
+    if (troop.isHero) {
+      this._gainMana(troop, 12);
+    }
+
+    const dmg = troop._damagePerHit * dmgMult;
+    troop._attackCount = (troop._attackCount || 0) + 1;
+
+    if (
+      troop.isHero &&
+      this._hackMods.chainEveryHits > 0 &&
+      troop._attackCount % this._hackMods.chainEveryHits === 0
+    ) {
+      this._chainBuildingLightning(
+        troop,
+        monster,
+        dmg * (this._hackMods.chainDmgPct || 0.65),
+        this._hackMods.chainBounces || 3
+      );
+      this._pushSfx('lightning', 0.08);
+    }
+
+    if (troop.isHero && troop.heroId === 'zeri' && troop.overchargeTimer > 0) {
+      this._chainBuildingLightning(troop, monster, dmg * 0.5, 3);
+    }
+
+    if (troop._range >= 1.5) {
+      const dist = Math.hypot(monster.x - troop.x, monster.y - troop.y);
+      const duration = clamp(dist / 15, 0.08, 0.32);
+      const kind =
+        troop.isHero && troop.heroId === 'vayne'
+          ? 'laser'
+          : troop.isHero && troop.heroId === 'zeri'
+            ? 'wizard'
+            : troop.isHero && troop.heroId === 'jinx'
+              ? 'cannon'
+              : 'arrow';
+      this.projectiles.push({
+        id: this._uid('pr'),
+        kind,
+        x: troop.x,
+        y: troop.y,
+        startX: troop.x,
+        startY: troop.y,
+        targetX: monster.x,
+        targetY: monster.y,
+        progress: 0,
+        duration,
+        arcHeight: kind === 'laser' ? 0.12 : 0.42,
+        splash: 0,
+        damage: dmg,
+        targetId: monster.id,
+        color: troop.isHero ? troop.color : '#22d3ee',
+        _fromTroop: true,
+        _targetIsUnit: true,
+        _attackerId: troop.id,
+      });
+      this._pushSfx(kind === 'laser' ? 'laser' : kind === 'wizard' ? 'lightning' : 'arrow', 0.09);
+      return;
+    }
+
+    this._damageTroop(monster, dmg, troop);
+    const hitColor = troop.isHero ? troop.color : '#38bdf8';
+    this._addEffect('hit', monster.x, monster.y, hitColor, 0.25, 0.4);
+  }
+
   _updateTroops(dt) {
     const troops = this.troops;
     for (let i = 0; i < troops.length; i++) {
       const t = troops[i];
       if (t.state === 'dead' || t.hp <= 0) continue;
+
+      // 敌方守城怪物独立巡逻与迎战拦截逻辑
+      if (this.isBaseAssault && t.team === 'enemy' && t.isMonster) {
+        this._updateMonsterUnit(t, dt);
+        continue;
+      }
 
       this._tickUnitTimers(t, dt);
       if (t.state === 'move' && t._repathTimer > 0) t._repathTimer -= dt;
@@ -2763,6 +3224,48 @@ export class BattleEngine {
         if (this.isBaseAssault && this._hackMods.healPerSec > 0 && t.hp < t.maxHp) {
           t.hp = Math.min(t.maxHp, t.hp + this._hackMods.healPerSec * dt);
           t.healFlash = 0.22;
+        }
+      }
+
+      // 4.0 我方英雄与部队双向索敌：遇到拦截的敌方守城怪物主动清怪或反击！
+      if (this.isBaseAssault && t.team === 'ally') {
+        const mTarget = this._selectEnemyMonsterTarget(t);
+        if (mTarget) {
+          const mDist = Math.hypot(mTarget.x - t.x, mTarget.y - t.y);
+          t.facing = Math.atan2(mTarget.y - t.y, mTarget.x - t.x);
+          t.targetId = mTarget.id;
+
+          if (t.isHero && t.maxMana > 0 && t.mana >= t.maxMana && mDist <= Math.max(t._range + 1.5, 3.2)) {
+            this._castHeroUltimate(t, mTarget, null, dmgMult);
+            continue;
+          }
+
+          const engageDist = t._range + mTarget.radius + 0.18;
+          if (mDist <= engageDist) {
+            t.state = 'attack';
+            t._vx = 0;
+            t._vy = 0;
+            this._tryUnitAttackMonster(t, mTarget, dmgMult);
+            continue;
+          }
+
+          if (t._range < 1.5 && this._hasWallBetween(t.x, t.y, mTarget.x, mTarget.y)) {
+            // 若守城怪隔在城墙后方，继续按正常建筑/破墙逻辑推进，待其跃墙迎敌再接战
+          } else {
+            t.state = 'move';
+            const effSpeed = t._speed * speedMult;
+            const step = Math.min(mDist - t._range * 0.6, effSpeed * dt);
+            if (step > 0 && mDist > 1e-4) {
+              const ux = (mTarget.x - t.x) / mDist;
+              const uy = (mTarget.y - t.y) / mDist;
+              t._vx = ux * effSpeed;
+              t._vy = uy * effSpeed;
+              t.x += ux * step;
+              t.y += uy * step;
+              t.walkPhase += dt * effSpeed * 4.2;
+            }
+            continue;
+          }
         }
       }
 
@@ -2972,6 +3475,12 @@ export class BattleEngine {
     for (let i = 0; i < n; i++) {
       const t = troops[i];
       if (t.state === 'dead' || t.hp <= 0) continue;
+      // 城堡守城怪物可自由越过自家城墙出击拦截入侵者，永不卡墙
+      if (t.isMonster) {
+        t.x = clamp(t.x, -0.6, GRID_SIZE + 0.6);
+        t.y = clamp(t.y, -0.6, GRID_SIZE + 0.6);
+        continue;
+      }
 
       const cx = Math.floor(t.x) + pad;
       const cy = Math.floor(t.y) + pad;
@@ -3144,6 +3653,9 @@ export class BattleEngine {
     const dmg = Math.max(1, rawDamage);
     b.hp = Math.max(0, b.hp - dmg);
     b.hitFlash = 1.0;
+    if (this.isBaseAssault) {
+      this._baseUnderAttack = true;
+    }
 
     // 英雄全能吸血
     if (attacker && attacker.isHero && attacker.omnivamp > 0 && attacker.hp > 0 && attacker.hp < attacker.maxHp) {
@@ -3226,6 +3738,7 @@ export class BattleEngine {
   _updateDefenses(dt) {
     const troops = this.troops;
     if (troops.length === 0) return;
+    const targetTeam = this.mode === 'defense' ? 'enemy' : 'ally';
 
     for (let i = 0; i < this.buildings.length; i++) {
       const b = this.buildings[i];
@@ -3240,7 +3753,7 @@ export class BattleEngine {
       if (b._targetTroopId) {
         for (let j = 0; j < troops.length; j++) {
           const cand = troops[j];
-          if (cand.id === b._targetTroopId && cand.state !== 'dead' && cand.hp > 0) {
+          if (cand.id === b._targetTroopId && cand.team === targetTeam && cand.state !== 'dead' && cand.hp > 0) {
             const d = Math.hypot(cand.x - b.cx, cand.y - b.cy);
             if (d <= b.range && d >= b.minRange) {
               target = cand;
@@ -3254,7 +3767,7 @@ export class BattleEngine {
         let bestDist = Infinity;
         for (let j = 0; j < troops.length; j++) {
           const cand = troops[j];
-          if (cand.state === 'dead' || cand.hp <= 0) continue;
+          if (cand.team !== targetTeam || cand.state === 'dead' || cand.hp <= 0) continue;
           const d = Math.hypot(cand.x - b.cx, cand.y - b.cy);
           if (d <= b.range && d >= b.minRange && d < bestDist) {
             bestDist = d;
@@ -3331,6 +3844,7 @@ export class BattleEngine {
       damage: shotDamage,
       targetId: target.id,
       _fromTroop: false,
+      _targetTeam: this.mode === 'defense' ? 'enemy' : 'ally',
     });
   }
 
@@ -3339,7 +3853,7 @@ export class BattleEngine {
       const p = this.projectiles[i];
       p.progress += dt / Math.max(0.05, p.duration);
 
-      if (!p._fromTroop && p.kind !== 'mortar' && p.kind !== 'graffitiRocket' && p.targetId) {
+      if ((!p._fromTroop || p._targetIsUnit) && p.kind !== 'mortar' && p.kind !== 'graffitiRocket' && p.targetId) {
         const tgt = this._findAliveTroop(p.targetId);
         if (tgt) {
           p.targetX = tgt.x;
@@ -3401,7 +3915,7 @@ export class BattleEngine {
       return;
     }
 
-    // 我方远程兵 / 英雄射向建筑的弹道
+    // 我方远程兵 / 英雄射向建筑或敌方守城怪物的弹道
     if (p._fromTroop) {
       if (p.splash > 0) {
         for (const b of this.buildings) {
@@ -3413,10 +3927,25 @@ export class BattleEngine {
             }
           }
         }
+        for (const m of this.troops) {
+          if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0) continue;
+          if (Math.hypot(m.x - p.targetX, m.y - p.targetY) <= p.splash) {
+            this._damageTroop(m, p.damage, attacker);
+            if (p._stunSec && m.hp > 0) {
+              m.stunTimer = Math.max(m.stunTimer, p._stunSec);
+            }
+          }
+        }
         this._addEffect(p._fxKind || 'explosion', p.targetX, p.targetY, p.color || '#ec4899', 0.72, p.splash);
         if (p.kind === 'graffitiRocket') {
           this._addEffect('explosion', p.targetX, p.targetY, '#a3e635', 0.48, p.splash * 0.8);
           this._pushSfx('explosion', 0.06);
+        }
+      } else if (p._targetIsUnit) {
+        const m = this._findAliveTroop(p.targetId);
+        if (m) {
+          this._damageTroop(m, p.damage, attacker);
+          this._addEffect('hit', m.x, m.y, p.color || '#38bdf8', 0.24, 0.34);
         }
       } else {
         const b = this._buildingById.get(p.targetId);
@@ -3428,12 +3957,13 @@ export class BattleEngine {
       return;
     }
 
-    // 防御塔范围溅射弹道（等离子迫击炮、电弧棱镜塔）
+    // 防御塔范围溅射弹道（脉冲迫击炮、奥术法师塔，严禁误伤己方守城怪物）
     if (p.splash > 0) {
+      const targetTeam = p._targetTeam || (this.mode === 'defense' ? 'enemy' : 'ally');
       const rSq = p.splash * p.splash;
       for (let i = 0; i < this.troops.length; i++) {
         const t = this.troops[i];
-        if (t.state === 'dead' || t.hp <= 0) continue;
+        if (t.team !== targetTeam || t.state === 'dead' || t.hp <= 0) continue;
         const dx = t.x - p.targetX;
         const dy = t.y - p.targetY;
         const dSq = dx * dx + dy * dy;
@@ -3546,7 +4076,39 @@ export class BattleEngine {
 
     if (t.hp <= 0) {
       t.state = 'dead';
-      this._addEffect('hit', t.x, t.y, t.isHero ? t.color : '#c084fc', 0.4, t.isHero ? 0.75 : 0.45);
+      if (t.isMonster && t.team === 'enemy' && !t._bountyAwarded) {
+        t._bountyAwarded = true;
+        this.monstersKilled += 1;
+        if (t.isBoss) this.bossesKilled += 1;
+        const goldMult = this._hackMods.goldLootMult || 1;
+        const bounty = Math.max(0, Math.round((t.bountyGold || 0) * goldMult));
+        const xp = Math.max(0, Math.round(t.rewardXp || 0));
+        this.monsterBountyGold += bounty;
+        this.lootedGold += bounty;
+        this.xpGained += xp;
+
+        this._addEffect(
+          t.isBoss ? 'destroy' : 'explosion',
+          t.x,
+          t.y,
+          t.isBoss ? '#fbbf24' : '#f43f5e',
+          t.isBoss ? 0.85 : 0.55,
+          t.isBoss ? 1.85 : 1.05
+        );
+        if (t.isBoss) {
+          this._addEffect('mortarWave', t.x, t.y, '#dc2626', 0.65, 2.2);
+          this._addFloatingText(t.x, t.y - 0.95, '首领击破！', '#f43f5e', 1.45);
+        }
+        if (bounty > 0) {
+          this._addFloatingText(t.x - 0.16, t.y - 0.35, `+${bounty}金`, '#fbbf24', 1.15);
+        }
+        if (xp > 0) {
+          this._addFloatingText(t.x + 0.16, t.y - 0.62, `+${xp}经验`, '#38bdf8', 1.2);
+        }
+        this._pushSfx(t.isBoss ? 'star' : 'explosion', 0.05);
+      } else {
+        this._addEffect('hit', t.x, t.y, t.isHero ? t.color : '#c084fc', 0.4, t.isHero ? 0.75 : 0.45);
+      }
     }
   }
 
@@ -3678,11 +4240,12 @@ export class BattleEngine {
         return;
       }
       const remainingArmyCount = this._sumRecord(this.remainingArmy);
+      const aliveAllies = this.troops.filter((u) => u.team === 'ally' && u.state !== 'dead' && u.hp > 0).length;
       const hasTroopArrows = this.projectiles.some((p) => p._fromTroop);
       if (
         remainingArmyCount === 0 &&
         this.remainingHeroes.length === 0 &&
-        this.troops.length === 0 &&
+        aliveAllies === 0 &&
         this.spells.length === 0 &&
         !hasTroopArrows
       ) {
@@ -3746,6 +4309,9 @@ export class BattleEngine {
 
       this._pushSfx(victory ? 'arenaWin' : 'defeat', 0);
 
+      const arenaXp = victory ? Math.max(40, this.clearRewardXp) : 15;
+      this.xpGained = arenaXp;
+
       this.result = {
         mode: 'arena',
         victory,
@@ -3763,6 +4329,11 @@ export class BattleEngine {
         ratingDelta,
         trophyDelta: 0,
         opponentName: this.opponentName,
+        monstersTotal: 0,
+        monstersKilled: 0,
+        bossesKilled: 0,
+        monsterBountyGold: 0,
+        xpGained: this.xpGained,
         usedArmy: {},
         usedSpells: {},
         usedHeroes: [],
@@ -3781,11 +4352,17 @@ export class BattleEngine {
         this._flushBuildingLootText(b);
       }
       if (this.destructionPct >= 100) {
-        this.lootedGold = Math.round(this.totalLootGold * (this._hackMods.goldLootMult || 1));
+        this.lootedGold =
+          Math.round(this.totalLootGold * (this._hackMods.goldLootMult || 1)) + this.monsterBountyGold;
         this.lootedElixir = Math.round(this.totalLootElixir * (this._hackMods.elixirLootMult || 1));
       }
 
       victory = finalStars >= 1;
+      if (victory) {
+        this.xpGained += this.clearRewardXp;
+      } else if (this.destructionPct >= 20) {
+        this.xpGained += Math.round(this.clearRewardXp * (this.destructionPct / 200));
+      }
       const usedTotal =
         this._sumRecord(this.usedArmy) +
         this._sumRecord(this.usedSpells) +
@@ -3855,6 +4432,7 @@ export class BattleEngine {
             ? Math.max(1, Math.round(this._optionsBonusGems * integrity))
             : 3 + finalStars * 2 + this.thLevel;
         trophyDelta = 12 + finalStars * 4;
+        this.xpGained = Math.max(30, this.clearRewardXp);
       } else {
         finalStars = 0;
         this.stars = 0;
@@ -3862,6 +4440,7 @@ export class BattleEngine {
         this.lootedElixir = 0;
         bonusGems = 0;
         trophyDelta = 0;
+        this.xpGained = 10;
       }
     }
 
@@ -3876,6 +4455,11 @@ export class BattleEngine {
       lootedGold: this.lootedGold,
       lootedElixir: this.lootedElixir,
       rewardChips,
+      monstersTotal: this.monstersTotal,
+      monstersKilled: this.monstersKilled,
+      bossesKilled: this.bossesKilled,
+      monsterBountyGold: this.monsterBountyGold,
+      xpGained: this.xpGained,
       usedArmy: { ...this.usedArmy },
       usedSpells: { ...this.usedSpells },
       usedHeroes: this.usedHeroes.map((h) => ({ ...h })),
@@ -3889,6 +4473,7 @@ export class BattleEngine {
   }
 
   getSnapshot() {
+    const monstersAlive = this.troops.filter((u) => u.isMonster && u.team === 'enemy' && u.state !== 'dead' && u.hp > 0).length;
     return {
       mode: this.mode,
       opponentName: this.opponentName,
@@ -3896,6 +4481,8 @@ export class BattleEngine {
       levelId: this.levelId,
       waveIndex: this.waveIndex,
       thLevel: this.thLevel,
+      commanderLevel: this.commanderLevel,
+      commanderAuraPct: Math.round((this.commanderAuraMult - 1) * 100),
       durationSec: this.durationSec,
       elapsedSec: this.elapsedSec,
       remainingSec: Math.max(0, this.durationSec - this.elapsedSec),
@@ -3956,6 +4543,13 @@ export class BattleEngine {
       thDestroyed: this.thDestroyed,
       lootedGold: this.lootedGold,
       lootedElixir: this.lootedElixir,
+      monstersTotal: this.monstersTotal,
+      monstersKilled: this.monstersKilled,
+      monstersAlive,
+      bossesKilled: this.bossesKilled,
+      monsterBountyGold: this.monsterBountyGold,
+      xpGained: this.xpGained,
+      clearRewardXp: this.clearRewardXp,
       finished: this.finished,
       result: this.result,
       totalWaveTroops: this.totalWaveTroops,

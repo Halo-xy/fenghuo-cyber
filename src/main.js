@@ -1,6 +1,6 @@
 /**
- * 《烽火部落：赛博之城》2.0 主应用总控
- * 集成：主城养成 / 弈子酒馆刷卡合星 / 赛博战役与掠夺 / 5波黑客入侵肉鸽 / 6×4 赛博弈战竞技场 / 家园守城
+ * 《烽火部落 · 赛博绿洲》4.0 主应用总控
+ * 集成：从零拓荒 6 步引导 / 1~5 级赛博城堡进化 / 英雄酒馆合星 / 打怪升级闯关 / 秘境强化 / 6×4 角斗场 / 家园守城
  */
 
 import {
@@ -114,6 +114,28 @@ function advanceTutorialIfAt(expectedStep) {
   if (!app.state) return;
   if (app.state.tutorialStep === expectedStep) {
     app.state.tutorialStep = expectedStep + 1;
+    syncTutorialAutoAdvance(false);
+    saveState(app.state);
+  }
+}
+
+function syncTutorialAutoAdvance(shouldSave = true) {
+  if (!app.state) return;
+  let changed = false;
+  // 若玩家提前修好了某一步的拓荒建筑，自动平滑跳过，杜绝卡死
+  if (app.state.tutorialStep === 0 && getBuildingCount(app.state, 'goldmine') >= 1) {
+    app.state.tutorialStep = 1;
+    changed = true;
+  }
+  if (app.state.tutorialStep === 1 && getBuildingCount(app.state, 'barracks') >= 1) {
+    app.state.tutorialStep = 2;
+    changed = true;
+  }
+  if (app.state.tutorialStep === 2 && getBuildingCount(app.state, 'cannon') >= 1) {
+    app.state.tutorialStep = 3;
+    changed = true;
+  }
+  if (changed && shouldSave) {
     saveState(app.state);
   }
 }
@@ -285,7 +307,7 @@ function confirmPlacement() {
   const p = app.placement;
   if (!p) return;
   if (!p.valid) {
-    showErrorThrottled('此处无法部署，请选择空闲全息甲板');
+    showErrorThrottled('此处无法建造，请选择空闲绿地草坪');
     return;
   }
 
@@ -351,7 +373,15 @@ function confirmPlacement() {
     app.ui.showToast(`已动工建造「${cfg?.name || '建筑'}」`, 'success');
   }
 
-  advanceTutorialIfAt(1);
+  if (p.type === 'goldmine') {
+    advanceTutorialIfAt(0);
+  } else if (p.type === 'barracks') {
+    advanceTutorialIfAt(1);
+  } else if (p.type === 'cannon') {
+    advanceTutorialIfAt(2);
+  } else {
+    syncTutorialAutoAdvance(true);
+  }
   syncVillageUiNow();
 }
 
@@ -419,14 +449,20 @@ function startCampaignBattle(levelId) {
       playerArmy: { ...(app.state.army || {}) },
       playerSpells: { ...(app.state.spells || {}) },
       troopLevels: { ...(app.state.troopLevels || {}) },
+      commanderLevel: app.state.commanderLevel || 1,
       lootGold: level.rewardGold,
       lootElixir: level.rewardElixir,
+      rewardChips: level.rewardChips || 24 + Math.max(0, (level.id || 1) - 1) * 8,
+      rewardXp: level.rewardXp || 60,
+      guardians: level.guardians,
+      hasBoss: Boolean(level.hasBoss),
+      bossName: level.bossName || '',
       bonusGems: (app.state.campaignStars?.[level.id] || 0) >= 1 ? 0 : (level.rewardGems || 0),
       levelId: level.id,
       opponentName: `第${level.id}关 · ${level.name}`,
       thLevel: level.thLevel,
     },
-    '点击红区外甲板投放赛博弈子与部队，英雄蓝满自动放炫酷大招！'
+    '先点蓝色【肉盾】放外圈草地扛炮清怪，再派射手与部队拆城！'
   );
 }
 
@@ -455,8 +491,11 @@ function startRaidBattle() {
       playerArmy: { ...(app.state.army || {}) },
       playerSpells: { ...(app.state.spells || {}) },
       troopLevels: { ...(app.state.troopLevels || {}) },
+      commanderLevel: app.state.commanderLevel || 1,
       lootGold: target.rewardGold,
       lootElixir: target.rewardElixir,
+      guardians: target.guardians,
+      hasBoss: Boolean(target.hasBoss),
       trophyGain: target.trophyGain,
       trophyLoss: target.trophyLoss,
       levelId: null,
@@ -464,7 +503,7 @@ function startRaidBattle() {
       opponentTrophies: target.trophies || 0,
       thLevel: target.thLevel,
     },
-    '点击红区外投放弈子与部队，摧毁中枢或过半设施即获胜！'
+    '点击红区外草地投放英雄与部队，清剿守城怪、摧毁敌堡即获胜！'
   );
 }
 
@@ -500,14 +539,17 @@ function launchCurrentHackWave() {
       playerArmy: { ...(app.state.army || {}) },
       playerSpells: { ...(app.state.spells || {}) },
       troopLevels: { ...(app.state.troopLevels || {}) },
+      commanderLevel: app.state.commanderLevel || 1,
       lootGold: waveBase?.rewardGold || 600,
       lootElixir: waveBase?.rewardElixir || 600,
       rewardChips: waveBase?.rewardChips || 35,
       bonusGems: waveBase?.rewardGems || 0,
-      opponentName: `第${run.waveIndex}波 · ${waveBase?.name || '黑客节点'}`,
+      guardians: waveBase?.guardians,
+      hasBoss: Boolean(waveBase?.hasBoss),
+      opponentName: `第${run.waveIndex}波 · ${waveBase?.name || '秘境据点'}`,
       thLevel: waveBase?.thLevel || getTHLevel(app.state),
     },
-    `黑客协议已注入（${(run.activeHacks || []).length}项生效），点外圈部署弈子！`
+    `强化协议已注入（${(run.activeHacks || []).length}项生效），点外圈草地派兵！`
   );
 }
 
@@ -599,6 +641,7 @@ function startArenaFight() {
       allyFormation,
       enemyFormation: opp.formation,
       paintedHexes: app.arenaPaintedHexes,
+      commanderLevel: app.state.commanderLevel || 1,
       lootGold: opp.rewardGold,
       lootElixir: opp.rewardElixir,
       rewardChips: opp.rewardChips,
@@ -621,7 +664,7 @@ function handleBattleFinished(result) {
 
   if (result.mode === 'hack') {
     const hackAdvance = advanceHackRun(app.state, result);
-    if (result.victory) advanceTutorialIfAt(3);
+    if (result.victory) advanceTutorialIfAt(4);
     app.ui.showBattleResult(result, { hackAdvance });
     return;
   }
@@ -630,7 +673,7 @@ function handleBattleFinished(result) {
     const applied = applyArenaResult(app.state, result);
     if (result.victory) {
       audio.play('arenaWin');
-      advanceTutorialIfAt(3);
+      advanceTutorialIfAt(4);
     }
     app.ui.showBattleResult(result, { applied });
     return;
@@ -641,7 +684,7 @@ function handleBattleFinished(result) {
   const promotedLeague = applied?.promotedLeague || null;
 
   if (result.mode === 'attack' && result.victory) {
-    advanceTutorialIfAt(3);
+    advanceTutorialIfAt(4);
   }
 
   let nextCampaignId = null;
@@ -713,7 +756,7 @@ function tryDeployAtScreen(sx, sy) {
   }
 
   if (!res.ok) {
-    showErrorThrottled(res.reason || '此处为防火墙禁区，请点击外圈可部署区！');
+    showErrorThrottled(res.reason || '此处为城防禁区，请点击外圈可派兵草地！');
     return false;
   }
 
@@ -1164,8 +1207,14 @@ const actions = {
     if (th) {
       app.renderer.spawnVillageEffect('upgrade', th.x + 1.5, th.y + 1.5, '');
     }
+    const xpRes = res.data?.xpResult;
+    if (xpRes?.leveledUp) {
+      app.ui.showLevelUpBanner(xpRes.newLevel, xpRes);
+    }
     app.ui.showToast(
-      res.data?.alreadyClaimed ? '欢迎回到烽火部落，自由征战吧！' : '首领大礼包已入库：金币+500、圣水+500、宝石+30！',
+      res.data?.alreadyClaimed
+        ? '欢迎回到烽火部落，快升级 2 级大本营进化为【合金石堡】！'
+        : '首领拓荒大礼包已入库！攒资源升级 2 级大本营，进化为【合金石堡】！',
       'success'
     );
     syncVillageUiNow();
@@ -1211,8 +1260,8 @@ const actions = {
       const hCfg = HEROES[res.data?.hero?.heroId];
       app.ui.showToast(`已招募「${hCfg ? hCfg.name : '赛博弈子'}」`, 'success');
     }
-    advanceTutorialIfAt(2);
-    if (app.state.tutorialStep === 3) {
+    advanceTutorialIfAt(3);
+    if (app.state.tutorialStep === 4) {
       app.ui.closeModal(true);
     } else {
       app.ui.renderActiveModal(true);
@@ -1253,7 +1302,7 @@ const actions = {
     const b = app.state.buildings.find((x) => x.id === buildingId);
     const res = readResult(removeBuildingWall(app.state, buildingId));
     if (!res.ok) {
-      showErrorThrottled(res.reason || '无法拆除该石砌城墙');
+      showErrorThrottled(res.reason || '无法拆除该能量石墙');
       return;
     }
     saveState(app.state);
@@ -1262,7 +1311,7 @@ const actions = {
       app.renderer.spawnVillageEffect('collectGold', b.x + 0.5, b.y + 0.5, `+${res.data?.refundGold || 0}`);
     }
     app.selectedBuildingId = null;
-    app.ui.showToast(`已拆除石砌城墙，返还 ${res.data?.refundGold || 0} 金币`, 'info');
+    app.ui.showToast(`已拆除能量石墙，返还 ${res.data?.refundGold || 0} 金币`, 'info');
     syncVillageUiNow();
   },
 
@@ -1278,14 +1327,22 @@ const actions = {
     if (b) {
       const cfg = BUILDINGS[b.type];
       const sz = cfg?.size || 2;
-      app.renderer.spawnVillageEffect('upgrade', b.x + sz * 0.5, b.y + sz * 0.5, '升级中');
+      const isInstantUp = b.status === 'idle';
+      app.renderer.spawnVillageEffect(isInstantUp ? 'buildDone' : 'upgrade', b.x + sz * 0.5, b.y + sz * 0.5, isInstantUp ? '' : '升级中');
+      if (isInstantUp) {
+        const xpAdd = Number(res.data?.xpGained || res.data?.xpResult?.xpAdded || 0);
+        app.ui.showToast(`${cfg?.name || '建筑'} 升至 ${b.level}级！${xpAdd > 0 ? ` 经验+${xpAdd}` : ''}`, 'success');
+        if (res.data?.xpResult?.leveledUp) {
+          app.ui.showLevelUpBanner(res.data.xpResult.newLevel, res.data.xpResult);
+        }
+      }
     }
-    advanceTutorialIfAt(3);
     syncVillageUiNow();
   },
 
   onInstantFinish: (buildingId) => {
     const b = app.state.buildings.find((x) => x.id === buildingId);
+    const wasUpgrade = b?.status === 'upgrading';
     const res = readResult(instantFinish(app.state, buildingId));
     if (!res.ok) {
       showErrorThrottled(res.reason || '晶体宝石不足');
@@ -1293,12 +1350,23 @@ const actions = {
     }
     saveState(app.state);
     audio.play('upgradeComplete');
+    const xpRes = res.data?.xpResult || null;
+    const xpGained = Number(res.data?.xpGained ?? xpRes?.xpAdded ?? 0);
+    const leveledUp = Boolean(xpRes?.leveledUp || (xpRes?.levelsGained || 0) > 0);
     if (b) {
       const cfg = BUILDINGS[b.type];
       const sz = cfg?.size || 2;
-      app.renderer.spawnVillageEffect('buildDone', b.x + sz * 0.5, b.y + sz * 0.5, `${cfg?.name || '设施'}完工！`);
+      app.renderer.spawnVillageEffect('buildDone', b.x + sz * 0.5, b.y + sz * 0.5, '');
+      if (b.type === 'townhall' && wasUpgrade) {
+        app.ui.showTownhallEvoBanner(b.level);
+      } else if (leveledUp) {
+        app.ui.showLevelUpBanner(xpRes?.newLevel ?? app.state.commanderLevel, xpRes);
+      }
+      const xpSuffix = xpGained > 0 ? ` 经验+${xpGained}` : '';
+      app.ui.showToast(`${cfg?.name || '建筑'} 加速完工！${xpSuffix}`, 'success');
+    } else {
+      app.ui.showToast('加速完工！', 'success');
     }
-    app.ui.showToast('加速完工！', 'success');
     syncVillageUiNow();
   },
 
@@ -1315,7 +1383,6 @@ const actions = {
     const gained = res.data?.amount ?? 0;
     const effectType = b.type === 'goldmine' ? 'collectGold' : 'collectElixir';
     app.renderer.spawnVillageEffect(effectType, b.x + 1, b.y + 1, gained > 0 ? `+${formatNum(gained)}` : '已收取');
-    advanceTutorialIfAt(0);
     syncVillageUiNow();
   },
 
@@ -1328,7 +1395,7 @@ const actions = {
     const g = Math.floor(res.data?.gold || 0);
     const e = Math.floor(res.data?.elixir || 0);
     if (g <= 0 && e <= 0) {
-      app.ui.showToast('仓库已满，升级加密金库或量子能罐提升上限');
+      app.ui.showToast('仓库已满，升级储金罐或圣水瓶提升上限');
       return;
     }
     saveState(app.state);
@@ -1349,7 +1416,6 @@ const actions = {
     if (g > 0) parts.push(`金币 +${formatNum(g)}`);
     if (e > 0) parts.push(`圣水 +${formatNum(e)}`);
     app.ui.showToast(`已收取 ${parts.join('，')}`, 'success');
-    advanceTutorialIfAt(0);
     syncVillageUiNow();
   },
 
@@ -1415,7 +1481,11 @@ const actions = {
     saveState(app.state);
     audio.play('upgradeComplete');
     const lv = app.state.troopLevels?.[troopId] || 2;
-    app.ui.showToast(`${TROOPS[troopId]?.name || '兵种'} 升级至 ${lv}级！`, 'success');
+    const xpAdd = Number(res.data?.xpGained || res.data?.xpResult?.xpAdded || 0);
+    app.ui.showToast(`${TROOPS[troopId]?.name || '兵种'} 升级至 ${lv}级！${xpAdd > 0 ? ` 经验+${xpAdd}` : ''}`, 'success');
+    if (res.data?.xpResult?.leveledUp) {
+      app.ui.showLevelUpBanner(res.data.xpResult.newLevel, res.data.xpResult);
+    }
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1624,6 +1694,7 @@ function mainLoop(perfNow) {
       if (tickRes) {
         if (tickRes.completedBuilds && tickRes.completedBuilds.length > 0) {
           audio.play('upgradeComplete');
+          let shownSpecialBanner = false;
           for (const cb of tickRes.completedBuilds) {
             const b =
               typeof cb === 'object'
@@ -1633,13 +1704,24 @@ function mainLoop(perfNow) {
               const cfg = BUILDINGS[b.type];
               const sz = cfg?.size || 2;
               const isUpgrade = Boolean(typeof cb === 'object' && cb.wasUpgrade);
+              const cbXp = Number((typeof cb === 'object' && cb.xpGained) || tickRes.commanderXpGained || 0);
+              const xpTag = cbXp > 0 ? ` 经验+${cbXp}` : '';
               const toastText = isUpgrade
-                ? `${cfg?.name || '建筑'} 升至 ${b.level}级！`
-                : `${cfg?.name || '建筑'} 建造完工！`;
+                ? `${cfg?.name || '建筑'} 升至 ${b.level}级！${xpTag}`
+                : `${cfg?.name || '建筑'} 建造完工！${xpTag}`;
               // 画布仅播烟花光效，文字交由顶部单一 Toast，避免文字叠压
               app.renderer.spawnVillageEffect('buildDone', b.x + sz * 0.5, b.y + sz * 0.5, '');
               app.ui.showToast(toastText, 'success');
+              if (b.type === 'townhall' && isUpgrade) {
+                app.ui.showTownhallEvoBanner(b.level);
+                shownSpecialBanner = true;
+              }
             }
+          }
+          const levelUps = Array.isArray(tickRes.commanderLevelUps) ? tickRes.commanderLevelUps : [];
+          if (levelUps.length > 0 && !shownSpecialBanner) {
+            const topUp = levelUps[levelUps.length - 1];
+            app.ui.showLevelUpBanner(topUp.level ?? app.state.commanderLevel, topUp);
           }
           if (app.ui.activeModal) app.ui.renderActiveModal(true);
         }
@@ -1797,6 +1879,11 @@ function boot() {
     getScene: () => app.scene,
     getBattleSnapshot: () => (app.battle ? app.battle.getSnapshot() : null),
     openModal: (k, t) => app.ui.openModal(k, t),
+    syncUi: () => syncVillageUiNow(),
+    selectBuilding: (id) => {
+      app.selectedBuildingId = id || null;
+      syncVillageUiNow();
+    },
   };
 
   requestAnimationFrame(mainLoop);

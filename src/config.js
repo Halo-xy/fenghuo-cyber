@@ -1,16 +1,60 @@
-// 《烽火部落：赛博之城》2.0 核心游戏配置、弈子羁绊与多模式关卡生成器
+// 《烽火部落：赛博之城》4.0 核心游戏配置、1~5级城堡阶梯演进、守城怪物与多模式关卡生成器
 // 纯原生 ES Module，零外部依赖，100% 简体中文文案
 //
 // 单位约定（供战斗引擎、渲染器与界面统一对齐）：
 // - 基地网格：0 .. GRID_SIZE - 1（18x18），建筑坐标 (x, y) 为左上角整数格，占据 [x, x+size-1] x [y, y+size-1]
 // - 竞技场网格：ARENA_COLS = 6（列 0..5）× ARENA_ROWS = 4（行 0..3，上方 0..1 为敌方，下方 2..3 为我方）
 // - 防御建筑：damage = 单发伤害；fireRate = 每秒开火次数（开火间隔 = 1 / fireRate）；range / minRange / splash = 格数
-// - 兵种与弈子：hp = 生命值；dps = 每秒伤害；attackRate = 每秒攻击次数（单次伤害 = dps / attackRate）；speed = 每秒移动格数
+// - 兵种、弈子与守城怪物：hp = 生命值；dps = 每秒伤害；attackRate = 每秒攻击次数（单次伤害 = dps / attackRate）；speed = 每秒移动格数
 // - 法术：radius = 作用半径（格）；durationSec = 持续秒数；power = 超频倍率(1.55) / 纳米修复每秒回血量(68)
 
 export const GRID_SIZE = 18;
 export const ARENA_COLS = 6;
 export const ARENA_ROWS = 4;
+
+// ==================== 1~5 级赛博城堡阶梯演进体系 ====================
+export const TOWNHALL_TIERS = {
+  1: {
+    level: 1,
+    name: '拓荒前哨',
+    tagline: '石木营基配微型蓝光能源天线，绿野拓荒的梦想起点',
+    unlocks: ['赛博金矿', '圣水收集井', '能源储金罐', '圣水储能瓶', '赛博兵营', '赛博加农炮', '能量石墙(8段)', '2人英雄编队'],
+  },
+  2: {
+    level: 2,
+    name: '合金石堡',
+    tagline: '加固合金石垒与钛白装甲斜顶，全息部落旗迎风展开',
+    unlocks: ['激光箭塔', '第2座金矿与收集井', '狂暴/治疗法术', '巨人/掠夺者/炸弹人', '3人英雄编队'],
+  },
+  3: {
+    level: 3,
+    name: '赛博要塞',
+    tagline: '双层立体要塞矗立能量晶塔，护盾环与能源管线交织',
+    unlocks: ['脉冲迫击炮', '奥术科技所', '高阶士兵锻造', '能量石墙(36段)', '4人英雄编队'],
+  },
+  4: {
+    level: 4,
+    name: '霓虹金堡',
+    tagline: '三层浮空晶核主堡披覆鎏金装甲，青金双能量柱耀目生辉',
+    unlocks: ['奥术法师塔', '双迫击炮交叉防线', '能量石墙(54段)', '5人英雄编队'],
+  },
+  5: {
+    level: 5,
+    name: '圣光王城',
+    tagline: '宏伟多层鎏金白钛赛博宏殿，悬浮光翼与能量王冠加冕王者',
+    unlocks: ['全建筑5级满阶进化', '终极防御满编阵列', '6人王牌英雄满编'],
+  },
+};
+
+// ==================== 6 步「从零开始」拓荒引导定义 ====================
+export const TUTORIAL_STEPS = [
+  { step: 0, title: '修建第 1 座赛博金矿', target: 'goldmine', desc: '点击建造→资源，在绿野空地亲手建起你的第 1 座赛博金矿' },
+  { step: 1, title: '修建第 1 座赛博兵营', target: 'barracks', desc: '建起赛博兵营，大幅扩充部落出征人口并集结军团' },
+  { step: 2, title: '修建第 1 座赛博加农炮', target: 'cannon', desc: '架设赛博加农炮，为拓荒前哨筑起第一道城防火力' },
+  { step: 3, title: '酒馆识职业并招募英雄', target: 'tavern', desc: '前往英雄酒馆认识肉盾/突袭/射手/法师四大职业并招募 1 位英雄' },
+  { step: 4, title: '首战攻城打怪拿三星', target: 'campaign1', desc: '出征第 1 关绿林前哨，击溃守城巡逻怪、推平敌堡拿经验升级' },
+  { step: 5, title: '领取首领拓荒大礼包', target: 'reward', desc: '领取丰厚拓荒礼，蓄力升级 2 级大本营进化【合金石堡】！' },
+];
 
 // ==================== 金铲铲式四大职业定位分类 ====================
 export const ROLES = {
@@ -69,210 +113,256 @@ export const HERO_COST_META = {
 export const BUILDINGS = {
   townhall: {
     id: 'townhall',
-    name: '部落大本营',
+    name: '赛博大本营',
     category: 'core',
     size: 3,
     unlockTH: 1,
     maxCountByTH: [1, 1, 1, 1, 1],
-    desc: '部落领地的核心城堡。升级大本营可扩编出战英雄席位、解锁强力防御塔与高阶兵种。',
+    desc: '领地核心城堡，随 1~5 级逐步进化（拓荒前哨→合金石堡→赛博要塞→霓虹金堡→圣光王城），解锁新建筑、法术与更多出战英雄席位。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 0, buildTimeSec: 0, hp: 1200, capacity: 1000, spellCapacity: 0 },
-      { level: 2, costGold: 1200, costElixir: 0, buildTimeSec: 25, hp: 1750, capacity: 2000, spellCapacity: 2 },
-      { level: 3, costGold: 3200, costElixir: 0, buildTimeSec: 55, hp: 2400, capacity: 4000, spellCapacity: 3 },
-      { level: 4, costGold: 7500, costElixir: 0, buildTimeSec: 110, hp: 3200, capacity: 7500, spellCapacity: 4 },
-      { level: 5, costGold: 15000, costElixir: 0, buildTimeSec: 170, hp: 4200, capacity: 14000, spellCapacity: 5 },
+      { level: 1, costGold: 0, costElixir: 0, buildTimeSec: 0, hp: 1200, capacity: 1600, outpostSpace: 10, spellCapacity: 0 },
+      { level: 2, costGold: 1200, costElixir: 0, buildTimeSec: 22, hp: 1750, capacity: 2800, outpostSpace: 10, spellCapacity: 2 },
+      { level: 3, costGold: 3000, costElixir: 0, buildTimeSec: 50, hp: 2450, capacity: 5000, outpostSpace: 10, spellCapacity: 3 },
+      { level: 4, costGold: 7000, costElixir: 0, buildTimeSec: 100, hp: 3300, capacity: 9000, outpostSpace: 10, spellCapacity: 4 },
+      { level: 5, costGold: 14000, costElixir: 0, buildTimeSec: 160, hp: 4350, capacity: 16000, outpostSpace: 10, spellCapacity: 5 },
     ],
   },
 
   goldmine: {
     id: 'goldmine',
-    name: '部落金矿',
+    name: '赛博金矿',
     category: 'resource',
     size: 2,
     unlockTH: 1,
-    maxCountByTH: [2, 3, 4, 5, 5],
-    desc: '日夜不停开采部落金币，用于修建城防、升级大本营与酒馆招募英雄。',
+    maxCountByTH: [1, 2, 3, 4, 5],
+    desc: '扎根绿野矿脉的阳光能源钻井，持续开采部落金币，用于修建防御塔、升级大本营与酒馆招贤。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 180, buildTimeSec: 5, hp: 380, prodPerHour: 900, capacity: 900 },
-      { level: 2, costGold: 0, costElixir: 420, buildTimeSec: 18, hp: 470, prodPerHour: 1500, capacity: 1600 },
-      { level: 3, costGold: 0, costElixir: 1100, buildTimeSec: 45, hp: 580, prodPerHour: 2400, capacity: 2800 },
-      { level: 4, costGold: 0, costElixir: 2600, buildTimeSec: 95, hp: 700, prodPerHour: 3600, capacity: 4500 },
-      { level: 5, costGold: 0, costElixir: 5200, buildTimeSec: 150, hp: 840, prodPerHour: 5200, capacity: 7000 },
+      { level: 1, costGold: 0, costElixir: 120, buildTimeSec: 5, hp: 380, prodPerHour: 960, capacity: 960 },
+      { level: 2, costGold: 0, costElixir: 400, buildTimeSec: 16, hp: 470, prodPerHour: 1550, capacity: 1600 },
+      { level: 3, costGold: 0, costElixir: 1050, buildTimeSec: 42, hp: 580, prodPerHour: 2450, capacity: 2800 },
+      { level: 4, costGold: 0, costElixir: 2500, buildTimeSec: 90, hp: 700, prodPerHour: 3700, capacity: 4500 },
+      { level: 5, costGold: 0, costElixir: 5000, buildTimeSec: 145, hp: 850, prodPerHour: 5400, capacity: 7200 },
     ],
   },
 
   collector: {
     id: 'collector',
-    name: '圣水收集器',
+    name: '圣水收集井',
     category: 'resource',
     size: 2,
     unlockTH: 1,
-    maxCountByTH: [2, 3, 4, 5, 5],
-    desc: '从地下灵脉源源不断抽取紫色圣水，用于训练士兵与实验室科技升级。',
+    maxCountByTH: [1, 2, 3, 4, 5],
+    desc: '结合石木井座与透明导能管的收集设施，从地下灵脉持续抽取圣水供给兵营与科技所。',
     levels: [
-      { level: 1, costGold: 180, costElixir: 0, buildTimeSec: 5, hp: 380, prodPerHour: 900, capacity: 900 },
-      { level: 2, costGold: 420, costElixir: 0, buildTimeSec: 18, hp: 470, prodPerHour: 1500, capacity: 1600 },
-      { level: 3, costGold: 1100, costElixir: 0, buildTimeSec: 45, hp: 580, prodPerHour: 2400, capacity: 2800 },
-      { level: 4, costGold: 2600, costElixir: 0, buildTimeSec: 95, hp: 700, prodPerHour: 3600, capacity: 4500 },
-      { level: 5, costGold: 5200, costElixir: 0, buildTimeSec: 150, hp: 840, prodPerHour: 5200, capacity: 7000 },
+      { level: 1, costGold: 120, costElixir: 0, buildTimeSec: 5, hp: 380, prodPerHour: 960, capacity: 960 },
+      { level: 2, costGold: 400, costElixir: 0, buildTimeSec: 16, hp: 470, prodPerHour: 1550, capacity: 1600 },
+      { level: 3, costGold: 1050, costElixir: 0, buildTimeSec: 42, hp: 580, prodPerHour: 2450, capacity: 2800 },
+      { level: 4, costGold: 2500, costElixir: 0, buildTimeSec: 90, hp: 700, prodPerHour: 3700, capacity: 4500 },
+      { level: 5, costGold: 5000, costElixir: 0, buildTimeSec: 145, hp: 850, prodPerHour: 5400, capacity: 7200 },
     ],
   },
 
   goldstorage: {
     id: 'goldstorage',
-    name: '储金罐',
+    name: '能源储金罐',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 2, 3, 3],
-    desc: '包铁橡木打造的厚重金库，大幅提高部落金币储备上限以支撑高本升级。',
+    desc: '合金加固的暖金晶核储库，大幅拓展金币储备上限，支撑 3~5 级城堡宏伟扩建。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 250, buildTimeSec: 6, hp: 550, capacity: 1500 },
-      { level: 2, costGold: 0, costElixir: 600, buildTimeSec: 20, hp: 780, capacity: 3200 },
-      { level: 3, costGold: 0, costElixir: 1500, buildTimeSec: 50, hp: 1050, capacity: 6500 },
-      { level: 4, costGold: 0, costElixir: 3400, buildTimeSec: 100, hp: 1400, capacity: 12000 },
-      { level: 5, costGold: 0, costElixir: 6800, buildTimeSec: 160, hp: 1850, capacity: 20000 },
+      { level: 1, costGold: 0, costElixir: 180, buildTimeSec: 6, hp: 550, capacity: 1600 },
+      { level: 2, costGold: 0, costElixir: 560, buildTimeSec: 18, hp: 780, capacity: 3400 },
+      { level: 3, costGold: 0, costElixir: 1450, buildTimeSec: 46, hp: 1050, capacity: 6800 },
+      { level: 4, costGold: 0, costElixir: 3200, buildTimeSec: 95, hp: 1420, capacity: 12500 },
+      { level: 5, costGold: 0, costElixir: 6500, buildTimeSec: 155, hp: 1900, capacity: 21000 },
     ],
   },
 
   elixirstorage: {
     id: 'elixirstorage',
-    name: '圣水瓶',
+    name: '圣水储能瓶',
     category: 'resource',
     size: 2,
     unlockTH: 1,
     maxCountByTH: [1, 2, 2, 3, 3],
-    desc: '硕大的水晶储液穹顶，扩大紫色圣水储存容量，保障大军持续出征。',
+    desc: '高强度钛框水晶储能穹顶，成倍扩容紫色圣水库存，确保大军源源不断整备出征。',
     levels: [
-      { level: 1, costGold: 250, costElixir: 0, buildTimeSec: 6, hp: 550, capacity: 1500 },
-      { level: 2, costGold: 600, costElixir: 0, buildTimeSec: 20, hp: 780, capacity: 3200 },
-      { level: 3, costGold: 1500, costElixir: 0, buildTimeSec: 50, hp: 1050, capacity: 6500 },
-      { level: 4, costGold: 3400, costElixir: 0, buildTimeSec: 100, hp: 1400, capacity: 12000 },
-      { level: 5, costGold: 6800, costElixir: 0, buildTimeSec: 160, hp: 1850, capacity: 20000 },
+      { level: 1, costGold: 180, costElixir: 0, buildTimeSec: 6, hp: 550, capacity: 1600 },
+      { level: 2, costGold: 560, costElixir: 0, buildTimeSec: 18, hp: 780, capacity: 3400 },
+      { level: 3, costGold: 1450, costElixir: 0, buildTimeSec: 46, hp: 1050, capacity: 6800 },
+      { level: 4, costGold: 3200, costElixir: 0, buildTimeSec: 95, hp: 1420, capacity: 12500 },
+      { level: 5, costGold: 6500, costElixir: 0, buildTimeSec: 155, hp: 1900, capacity: 21000 },
     ],
   },
 
   barracks: {
     id: 'barracks',
-    name: '部落兵营',
+    name: '赛博兵营',
     category: 'army',
     size: 2,
     unlockTH: 1,
-    maxCountByTH: [2, 2, 3, 3, 4],
-    desc: '操练勇士的军营与营火校场，建造和升级兵营可显著扩充出征部队人口容量。',
+    maxCountByTH: [1, 2, 3, 3, 4],
+    desc: '全息沙盘与石木校场结合的训练营地，建造与升级可显著扩充部落出征兵力上限。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 300, buildTimeSec: 8, hp: 420, campSpace: 25, unlockTroop: 'barbarian' },
-      { level: 2, costGold: 0, costElixir: 800, buildTimeSec: 22, hp: 540, campSpace: 35, unlockTroop: 'giant' },
-      { level: 3, costGold: 0, costElixir: 1800, buildTimeSec: 55, hp: 680, campSpace: 45, unlockTroop: 'goblin' },
-      { level: 4, costGold: 0, costElixir: 3800, buildTimeSec: 105, hp: 840, campSpace: 55, unlockTroop: 'wallbreaker' },
-      { level: 5, costGold: 0, costElixir: 7200, buildTimeSec: 165, hp: 1020, campSpace: 65, unlockTroop: null },
+      { level: 1, costGold: 0, costElixir: 220, buildTimeSec: 6, hp: 420, campSpace: 25, unlockTroop: 'barbarian' },
+      { level: 2, costGold: 0, costElixir: 720, buildTimeSec: 20, hp: 540, campSpace: 35, unlockTroop: 'giant' },
+      { level: 3, costGold: 0, costElixir: 1700, buildTimeSec: 50, hp: 680, campSpace: 45, unlockTroop: 'goblin' },
+      { level: 4, costGold: 0, costElixir: 3600, buildTimeSec: 100, hp: 840, campSpace: 55, unlockTroop: 'wallbreaker' },
+      { level: 5, costGold: 0, costElixir: 7000, buildTimeSec: 160, hp: 1020, campSpace: 65, unlockTroop: null },
     ],
   },
 
   lab: {
     id: 'lab',
-    name: '奥术实验室',
+    name: '奥术科技所',
     category: 'army',
     size: 2,
-    unlockTH: 1,
-    maxCountByTH: [1, 1, 1, 1, 1],
-    desc: '部落法师研习战技的高塔，解锁 3~5 级高阶士兵锻造强化，战力飞跃。',
+    unlockTH: 3,
+    maxCountByTH: [0, 0, 1, 1, 1],
+    desc: '3 级【赛博要塞】解锁的能源研习塔，可对全兵种进行 3~5 级高阶晶核锻造强化。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 350, buildTimeSec: 8, hp: 450 },
-      { level: 2, costGold: 0, costElixir: 1000, buildTimeSec: 25, hp: 580 },
-      { level: 3, costGold: 0, costElixir: 2400, buildTimeSec: 55, hp: 720 },
-      { level: 4, costGold: 0, costElixir: 5000, buildTimeSec: 105, hp: 880 },
-      { level: 5, costGold: 0, costElixir: 9000, buildTimeSec: 165, hp: 1060 },
+      { level: 1, costGold: 0, costElixir: 900, buildTimeSec: 10, hp: 480 },
+      { level: 2, costGold: 0, costElixir: 1800, buildTimeSec: 25, hp: 610 },
+      { level: 3, costGold: 0, costElixir: 3200, buildTimeSec: 55, hp: 760 },
+      { level: 4, costGold: 0, costElixir: 5600, buildTimeSec: 105, hp: 920 },
+      { level: 5, costGold: 0, costElixir: 9200, buildTimeSec: 165, hp: 1100 },
     ],
   },
 
   wall: {
     id: 'wall',
-    name: '石砌城墙',
+    name: '能量石墙',
     category: 'defense',
     size: 1,
     unlockTH: 1,
-    maxCountByTH: [16, 28, 42, 58, 76],
-    desc: '坚固厚重的石砌城墙，相邻城墙自动无缝咬合连成防线，1 级瞬间修建方便布阵。',
+    maxCountByTH: [8, 20, 36, 54, 76],
+    desc: '暖岩基座嵌青蓝能量晶棱，相邻城墙自动咬合连成防线，1 级瞬间秒建方便拓荒布阵。',
     levels: [
-      { level: 1, costGold: 30, costElixir: 0, buildTimeSec: 0, hp: 260 },
-      { level: 2, costGold: 100, costElixir: 0, buildTimeSec: 3, hp: 460 },
-      { level: 3, costGold: 280, costElixir: 0, buildTimeSec: 8, hp: 750 },
-      { level: 4, costGold: 650, costElixir: 0, buildTimeSec: 15, hp: 1150 },
-      { level: 5, costGold: 1400, costElixir: 0, buildTimeSec: 25, hp: 1700 },
+      { level: 1, costGold: 25, costElixir: 0, buildTimeSec: 0, hp: 260 },
+      { level: 2, costGold: 90, costElixir: 0, buildTimeSec: 3, hp: 460 },
+      { level: 3, costGold: 260, costElixir: 0, buildTimeSec: 8, hp: 750 },
+      { level: 4, costGold: 620, costElixir: 0, buildTimeSec: 15, hp: 1150 },
+      { level: 5, costGold: 1350, costElixir: 0, buildTimeSec: 25, hp: 1700 },
     ],
   },
 
   cannon: {
     id: 'cannon',
-    name: '加农炮',
+    name: '赛博加农炮',
     category: 'defense',
     size: 2,
     unlockTH: 1,
-    maxCountByTH: [2, 3, 3, 4, 4],
-    desc: '经典黑铁重型加农炮，火力稳健可靠，是拦截敌方突袭与肉盾的核心防线。',
+    maxCountByTH: [1, 2, 3, 4, 4],
+    desc: '石台架设的白钛重型电磁加农炮，火力稳健扎实，是拓荒前哨守卫城防的第一主力。',
     levels: [
-      { level: 1, costGold: 250, costElixir: 0, buildTimeSec: 6, hp: 420, damage: 24, range: 6.2, fireRate: 1.1, splash: 0, minRange: 0 },
-      { level: 2, costGold: 650, costElixir: 0, buildTimeSec: 20, hp: 560, damage: 33, range: 6.4, fireRate: 1.15, splash: 0, minRange: 0 },
-      { level: 3, costGold: 1600, costElixir: 0, buildTimeSec: 50, hp: 740, damage: 45, range: 6.6, fireRate: 1.2, splash: 0, minRange: 0 },
-      { level: 4, costGold: 3600, costElixir: 0, buildTimeSec: 100, hp: 960, damage: 60, range: 6.8, fireRate: 1.25, splash: 0, minRange: 0 },
-      { level: 5, costGold: 7200, costElixir: 0, buildTimeSec: 160, hp: 1220, damage: 78, range: 7.0, fireRate: 1.3, splash: 0, minRange: 0 },
+      { level: 1, costGold: 200, costElixir: 0, buildTimeSec: 6, hp: 440, damage: 26, range: 6.4, fireRate: 1.15, splash: 0, minRange: 0 },
+      { level: 2, costGold: 620, costElixir: 0, buildTimeSec: 18, hp: 580, damage: 35, range: 6.6, fireRate: 1.18, splash: 0, minRange: 0 },
+      { level: 3, costGold: 1550, costElixir: 0, buildTimeSec: 48, hp: 760, damage: 47, range: 6.8, fireRate: 1.22, splash: 0, minRange: 0 },
+      { level: 4, costGold: 3500, costElixir: 0, buildTimeSec: 96, hp: 980, damage: 62, range: 7.0, fireRate: 1.26, splash: 0, minRange: 0 },
+      { level: 5, costGold: 7000, costElixir: 0, buildTimeSec: 155, hp: 1240, damage: 80, range: 7.2, fireRate: 1.32, splash: 0, minRange: 0 },
     ],
   },
 
   archertower: {
     id: 'archertower',
-    name: '箭塔',
+    name: '激光箭塔',
     category: 'defense',
     size: 2,
-    unlockTH: 1,
-    maxCountByTH: [1, 2, 3, 3, 4],
-    desc: '高耸的木石哨塔，射程辽阔、箭矢连发迅速，精准点杀后排脆皮射手。',
+    unlockTH: 2,
+    maxCountByTH: [0, 1, 2, 3, 4],
+    desc: '2 级【合金石堡】解锁的高耸光弩哨塔，射程辽阔连发迅捷，精准点射敌方脆皮输出。',
     levels: [
-      { level: 1, costGold: 350, costElixir: 0, buildTimeSec: 8, hp: 380, damage: 14, range: 7.5, fireRate: 1.6, splash: 0, minRange: 0 },
-      { level: 2, costGold: 850, costElixir: 0, buildTimeSec: 24, hp: 500, damage: 20, range: 7.7, fireRate: 1.65, splash: 0, minRange: 0 },
-      { level: 3, costGold: 2000, costElixir: 0, buildTimeSec: 55, hp: 660, damage: 28, range: 7.9, fireRate: 1.7, splash: 0, minRange: 0 },
-      { level: 4, costGold: 4400, costElixir: 0, buildTimeSec: 110, hp: 860, damage: 38, range: 8.1, fireRate: 1.75, splash: 0, minRange: 0 },
-      { level: 5, costGold: 8500, costElixir: 0, buildTimeSec: 165, hp: 1100, damage: 50, range: 8.3, fireRate: 1.8, splash: 0, minRange: 0 },
+      { level: 1, costGold: 350, costElixir: 0, buildTimeSec: 8, hp: 390, damage: 15, range: 7.5, fireRate: 1.6, splash: 0, minRange: 0 },
+      { level: 2, costGold: 850, costElixir: 0, buildTimeSec: 22, hp: 510, damage: 21, range: 7.7, fireRate: 1.65, splash: 0, minRange: 0 },
+      { level: 3, costGold: 1950, costElixir: 0, buildTimeSec: 52, hp: 670, damage: 29, range: 7.9, fireRate: 1.7, splash: 0, minRange: 0 },
+      { level: 4, costGold: 4300, costElixir: 0, buildTimeSec: 105, hp: 870, damage: 39, range: 8.1, fireRate: 1.75, splash: 0, minRange: 0 },
+      { level: 5, costGold: 8400, costElixir: 0, buildTimeSec: 160, hp: 1120, damage: 52, range: 8.3, fireRate: 1.8, splash: 0, minRange: 0 },
     ],
   },
 
   mortar: {
     id: 'mortar',
-    name: '迫击炮',
+    name: '脉冲迫击炮',
     category: 'defense',
     size: 2,
-    unlockTH: 2,
-    maxCountByTH: [0, 1, 1, 2, 2],
-    desc: '超远射程的重型曲射迫击炮，重弹落地范围轰炸人群，但近身存在盲区。',
+    unlockTH: 3,
+    maxCountByTH: [0, 0, 1, 2, 2],
+    desc: '3 级【赛博要塞】解锁的重型曲射脉冲炮，超远距离范围轰炸密集敌群，近身存在盲区。',
     levels: [
-      { level: 1, costGold: 900, costElixir: 0, buildTimeSec: 10, hp: 460, damage: 58, range: 9.0, fireRate: 0.28, splash: 1.8, minRange: 2.8 },
-      { level: 2, costGold: 2100, costElixir: 0, buildTimeSec: 28, hp: 600, damage: 78, range: 9.2, fireRate: 0.29, splash: 1.85, minRange: 2.8 },
-      { level: 3, costGold: 4200, costElixir: 0, buildTimeSec: 65, hp: 780, damage: 102, range: 9.4, fireRate: 0.30, splash: 1.9, minRange: 2.8 },
-      { level: 4, costGold: 7800, costElixir: 0, buildTimeSec: 120, hp: 1000, damage: 132, range: 9.6, fireRate: 0.31, splash: 1.95, minRange: 2.8 },
-      { level: 5, costGold: 13500, costElixir: 0, buildTimeSec: 175, hp: 1260, damage: 168, range: 9.8, fireRate: 0.32, splash: 2.0, minRange: 2.8 },
+      { level: 1, costGold: 950, costElixir: 0, buildTimeSec: 10, hp: 470, damage: 58, range: 9.0, fireRate: 0.28, splash: 1.8, minRange: 2.8 },
+      { level: 2, costGold: 2100, costElixir: 0, buildTimeSec: 26, hp: 610, damage: 78, range: 9.2, fireRate: 0.29, splash: 1.85, minRange: 2.8 },
+      { level: 3, costGold: 4200, costElixir: 0, buildTimeSec: 62, hp: 790, damage: 102, range: 9.4, fireRate: 0.30, splash: 1.9, minRange: 2.8 },
+      { level: 4, costGold: 7800, costElixir: 0, buildTimeSec: 115, hp: 1010, damage: 132, range: 9.6, fireRate: 0.31, splash: 1.95, minRange: 2.8 },
+      { level: 5, costGold: 13500, costElixir: 0, buildTimeSec: 170, hp: 1280, damage: 168, range: 9.8, fireRate: 0.32, splash: 2.0, minRange: 2.8 },
     ],
   },
 
   wizardtower: {
     id: 'wizardtower',
-    name: '法师塔',
+    name: '奥术法师塔',
     category: 'defense',
     size: 2,
-    unlockTH: 3,
-    maxCountByTH: [0, 0, 1, 2, 2],
-    desc: '螺旋石塔顶端的奥术晶球，对密集进攻的敌军持续轰出高爆奥术范围魔法。',
+    unlockTH: 4,
+    maxCountByTH: [0, 0, 0, 1, 2],
+    desc: '4 级【霓虹金堡】解锁的晶球高塔，向逼近的敌军连环释放高爆奥术能量溅射。',
     levels: [
-      { level: 1, costGold: 2200, costElixir: 0, buildTimeSec: 10, hp: 540, damage: 30, range: 5.6, fireRate: 0.8, splash: 1.35, minRange: 0 },
-      { level: 2, costGold: 4200, costElixir: 0, buildTimeSec: 30, hp: 700, damage: 42, range: 5.8, fireRate: 0.82, splash: 1.4, minRange: 0 },
-      { level: 3, costGold: 7600, costElixir: 0, buildTimeSec: 70, hp: 900, damage: 56, range: 6.0, fireRate: 0.85, splash: 1.45, minRange: 0 },
-      { level: 4, costGold: 12000, costElixir: 0, buildTimeSec: 125, hp: 1150, damage: 74, range: 6.2, fireRate: 0.88, splash: 1.5, minRange: 0 },
-      { level: 5, costGold: 17500, costElixir: 0, buildTimeSec: 180, hp: 1450, damage: 96, range: 6.4, fireRate: 0.9, splash: 1.55, minRange: 0 },
+      { level: 1, costGold: 2200, costElixir: 0, buildTimeSec: 10, hp: 550, damage: 30, range: 5.6, fireRate: 0.8, splash: 1.35, minRange: 0 },
+      { level: 2, costGold: 4200, costElixir: 0, buildTimeSec: 28, hp: 710, damage: 42, range: 5.8, fireRate: 0.82, splash: 1.4, minRange: 0 },
+      { level: 3, costGold: 7600, costElixir: 0, buildTimeSec: 68, hp: 910, damage: 56, range: 6.0, fireRate: 0.85, splash: 1.45, minRange: 0 },
+      { level: 4, costGold: 12000, costElixir: 0, buildTimeSec: 120, hp: 1160, damage: 74, range: 6.2, fireRate: 0.88, splash: 1.5, minRange: 0 },
+      { level: 5, costGold: 17500, costElixir: 0, buildTimeSec: 175, hp: 1460, damage: 96, range: 6.4, fireRate: 0.9, splash: 1.55, minRange: 0 },
     ],
   },
 };
 
 export const BUILDING_LIST = Object.values(BUILDINGS);
+
+// ==================== 4.0 敌方城堡守城怪物与首领 BOSS ====================
+export const MONSTERS = {
+  guardian: {
+    id: 'guardian',
+    name: '赛博城防卫兵',
+    shortName: '守城卫兵',
+    title: '城堡巡逻守卫',
+    isBoss: false,
+    color: '#ef4444',
+    accent: '#fb923c',
+    hp: 130,
+    dps: 14,
+    attackRate: 0.9,
+    speed: 1.75,
+    range: 0.85,
+    splash: 0,
+    aggroRange: 5.8,
+    radius: 0.30,
+    bountyGold: 45,
+    rewardXp: 18,
+    desc: '驻守在敌方城堡周边的重甲巡逻怪，发现入侵者即刻冲出拦截，击杀必掉金币与首领经验。',
+  },
+  boss_mech: {
+    id: 'boss_mech',
+    name: '熔核守城机甲',
+    shortName: '镇守首领',
+    title: '城堡镇守首领 BOSS',
+    isBoss: true,
+    color: '#dc2626',
+    accent: '#fbbf24',
+    hp: 460,
+    dps: 32,
+    attackRate: 0.72,
+    speed: 1.45,
+    range: 1.35,
+    splash: 1.15,
+    aggroRange: 7.2,
+    radius: 0.44,
+    bountyGold: 160,
+    rewardXp: 65,
+    desc: '坐镇高阶城堡核心的绯红熔核巨型首领机甲，挥拳附带范围震荡，击破斩获海量金币与经验！',
+  },
+};
+
+export const MONSTER_ORDER = ['guardian', 'boss_mech'];
 
 export const TROOPS = {
   barbarian: {
@@ -952,13 +1042,35 @@ export const QUESTS = [
   {
     id: 'q_collect_1',
     name: '初尝丰收',
-    desc: '从部落金矿与圣水收集器累计收取 500 点资源',
+    desc: '从赛博金矿与圣水收集井累计收取 500 点资源',
     metric: 'resourcesCollected',
     target: 500,
     rewardGold: 220,
     rewardElixir: 220,
     rewardChips: 25,
     rewardGems: 10,
+  },
+  {
+    id: 'q_kill_monsters',
+    name: '猎魔先锋',
+    desc: '在攻城闯关中累计击杀 5 名敌方守城怪物',
+    metric: 'monstersKilled',
+    target: 5,
+    rewardGold: 380,
+    rewardElixir: 320,
+    rewardChips: 35,
+    rewardGems: 15,
+  },
+  {
+    id: 'q_commander_lv3',
+    name: '统帅晋升',
+    desc: '通过建造与打怪闯关将首领等级提升至 3 级',
+    metric: 'commanderLevel',
+    target: 3,
+    rewardGold: 480,
+    rewardElixir: 420,
+    rewardChips: 45,
+    rewardGems: 20,
   },
   {
     id: 'q_recruit_hero',
@@ -1040,9 +1152,9 @@ export const QUESTS = [
   {
     id: 'q_build_walls',
     name: '坚壁清野',
-    desc: '部落领地中石砌城墙总数达到 16 段',
+    desc: '部落领地中能量石墙总数达到 8 段',
     metric: 'wallCount',
-    target: 16,
+    target: 8,
     rewardGold: 450,
     rewardElixir: 350,
     rewardChips: 30,
@@ -1061,8 +1173,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_2',
-    name: '主城扩建',
-    desc: '将部落大本营升级至 2 级，解锁 3 人英雄编队与法术',
+    name: '合金石堡',
+    desc: '将赛博大本营升级至 2 级【合金石堡】，解锁激光箭塔与 3 人编队',
     metric: 'thLevel',
     target: 2,
     rewardGold: 750,
@@ -1094,8 +1206,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_3',
-    name: '雄城崛起',
-    desc: '将部落大本营升级至 3 级，解锁法师塔与 4 人编队',
+    name: '赛博要塞',
+    desc: '将赛博大本营升级至 3 级【赛博要塞】，解锁脉冲迫击炮、奥术科技所与 4 人编队',
     metric: 'thLevel',
     target: 3,
     rewardGold: 1800,
@@ -1127,8 +1239,8 @@ export const QUESTS = [
   },
   {
     id: 'q_th_4',
-    name: '黄金帝国',
-    desc: '将部落大本营升级至 4 级，解锁 5 人英雄编队',
+    name: '霓虹金堡',
+    desc: '将赛博大本营升级至 4 级【霓虹金堡】，解锁奥术法师塔与 5 人编队',
     metric: 'thLevel',
     target: 4,
     rewardGold: 4000,
@@ -1219,18 +1331,21 @@ function buildValidatedLayout(prefix, items, wallRects = [], wallPoints = []) {
   return buildings;
 }
 
-// 12 个手工排布、零重叠零缺口的赛博都市单人战役据点
+// 12 个手工排布、零重叠零缺口的攻城打怪单人战役关卡（第 3/6/9/12 关设强力首领 BOSS）
 export const CAMPAIGN_LEVELS = [
   {
     id: 1,
     name: '绿林前哨',
-    subtitle: '初入绿野部落，一鼓作气夺下首胜',
+    subtitle: '2 名轻甲守城小怪巡逻，1 级拓荒部队轻松打怪拆城稳拿三星',
     difficulty: '新手',
     thLevel: 1,
+    guardians: 2,
+    hasBoss: false,
     rewardGold: 650,
     rewardElixir: 650,
     rewardChips: 25,
     rewardGems: 10,
+    rewardXp: 80,
     buildings: buildValidatedLayout(
       'c1',
       [
@@ -1247,13 +1362,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 2,
     name: '双塔渡口',
-    subtitle: '加农炮与箭塔协防，分散小队突破',
+    subtitle: '加农炮与激光箭塔协防，3 名守城卫兵巡弋，分散小队突破',
     difficulty: '简单',
     thLevel: 1,
+    guardians: 3,
+    hasBoss: false,
     rewardGold: 900,
     rewardElixir: 900,
     rewardChips: 30,
     rewardGems: 12,
+    rewardXp: 110,
     buildings: buildValidatedLayout(
       'c2',
       [
@@ -1275,13 +1393,17 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 3,
     name: '石墙营垒',
-    subtitle: '石砌城墙初次合围，破门直取大本营',
-    difficulty: '简单',
+    subtitle: '首领战！黑铁熔核机甲坐镇合金石堡，集火斩杀 BOSS 夺丰厚经验',
+    difficulty: '首领',
     thLevel: 2,
-    rewardGold: 1300,
-    rewardElixir: 1300,
-    rewardChips: 35,
-    rewardGems: 15,
+    guardians: 2,
+    hasBoss: true,
+    bossName: '黑铁堡主·熔核机甲',
+    rewardGold: 1350,
+    rewardElixir: 1350,
+    rewardChips: 42,
+    rewardGems: 18,
+    rewardXp: 180,
     buildings: buildValidatedLayout(
       'c3',
       [
@@ -1300,13 +1422,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 4,
     name: '烽火炮台',
-    subtitle: '迫击炮远程轰炸，切忌兵力扎堆',
+    subtitle: '脉冲迫击炮远程轰炸配合巡逻守卫，切忌兵力扎堆',
     difficulty: '普通',
     thLevel: 2,
+    guardians: 3,
+    hasBoss: false,
     rewardGold: 1750,
     rewardElixir: 1750,
-    rewardChips: 42,
+    rewardChips: 45,
     rewardGems: 18,
+    rewardXp: 195,
     buildings: buildValidatedLayout(
       'c4',
       [
@@ -1327,13 +1452,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 5,
     name: '双门关隘',
-    subtitle: '左右双门联防，先拆炮塔再收割',
+    subtitle: '左右双门联防与 4 名城防卫兵迎敌，先清怪拆塔再收割',
     difficulty: '普通',
     thLevel: 2,
+    guardians: 4,
+    hasBoss: false,
     rewardGold: 2300,
     rewardElixir: 2300,
-    rewardChips: 50,
+    rewardChips: 52,
     rewardGems: 20,
+    rewardXp: 235,
     buildings: buildValidatedLayout(
       'c5',
       [
@@ -1357,13 +1485,17 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 6,
     name: '奥术高塔',
-    subtitle: '法师塔群伤坐镇，肉盾抗伤最稳妥',
-    difficulty: '进阶',
+    subtitle: '首领战！奥术守卫长机甲镇守赛博要塞，肉盾抗伤英雄放大招破阵',
+    difficulty: '首领',
     thLevel: 3,
-    rewardGold: 3000,
-    rewardElixir: 3000,
-    rewardChips: 60,
-    rewardGems: 25,
+    guardians: 3,
+    hasBoss: true,
+    bossName: '奥术守卫长·熔核机甲',
+    rewardGold: 3100,
+    rewardElixir: 3100,
+    rewardChips: 68,
+    rewardGems: 28,
+    rewardXp: 320,
     buildings: buildValidatedLayout(
       'c6',
       [
@@ -1387,13 +1519,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 7,
     name: '十字坚城',
-    subtitle: '内城石墙隔断，爆破炸弹人开路显神威',
+    subtitle: '内城能量石墙隔断，爆破炸弹人开路协同清怪显神威',
     difficulty: '进阶',
     thLevel: 3,
+    guardians: 4,
+    hasBoss: false,
     rewardGold: 3900,
     rewardElixir: 3900,
     rewardChips: 72,
     rewardGems: 28,
+    rewardXp: 345,
     buildings: buildValidatedLayout(
       'c7',
       [
@@ -1424,13 +1559,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 8,
     name: '黑石要塞',
-    subtitle: '六塔交叉火力网，双层城墙密不透风',
+    subtitle: '六塔交叉火力网与重甲卫兵联防，双层城墙密不透风',
     difficulty: '困难',
     thLevel: 3,
+    guardians: 4,
+    hasBoss: false,
     rewardGold: 5000,
     rewardElixir: 5000,
     rewardChips: 85,
     rewardGems: 32,
+    rewardXp: 400,
     buildings: buildValidatedLayout(
       'c8',
       [
@@ -1459,13 +1597,17 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 9,
     name: '双炮高地',
-    subtitle: '双迫击炮交叉轰炸，配合治疗法术推进',
-    difficulty: '困难',
+    subtitle: '首领战！炽金统领机甲亲率精锐守城，配合治疗法术正面攻坚',
+    difficulty: '首领',
     thLevel: 4,
-    rewardGold: 6400,
-    rewardElixir: 6400,
-    rewardChips: 100,
-    rewardGems: 38,
+    guardians: 4,
+    hasBoss: true,
+    bossName: '炽金统领·熔核机甲',
+    rewardGold: 6600,
+    rewardElixir: 6600,
+    rewardChips: 110,
+    rewardGems: 42,
+    rewardXp: 520,
     buildings: buildValidatedLayout(
       'c9',
       [
@@ -1494,13 +1636,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 10,
     name: '秘法星廊',
-    subtitle: '重甲城墙护卫双法师塔，狂暴法术速破',
+    subtitle: '重甲能量石墙护卫双奥术法师塔，狂暴法术速破防线',
     difficulty: '精英',
     thLevel: 4,
+    guardians: 5,
+    hasBoss: false,
     rewardGold: 8200,
     rewardElixir: 8200,
     rewardChips: 120,
     rewardGems: 45,
+    rewardXp: 560,
     buildings: buildValidatedLayout(
       'c10',
       [
@@ -1530,13 +1675,16 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 11,
     name: '黄金王城',
-    subtitle: '五级雄城全面布防，考验顶级羁绊配阵',
+    subtitle: '五级圣光王城外围重防，5 名重甲守卫严阵以待',
     difficulty: '史诗',
     thLevel: 5,
+    guardians: 5,
+    hasBoss: false,
     rewardGold: 10800,
     rewardElixir: 10800,
     rewardChips: 150,
     rewardGems: 55,
+    rewardXp: 680,
     buildings: buildValidatedLayout(
       'c11',
       [
@@ -1567,13 +1715,17 @@ export const CAMPAIGN_LEVELS = [
   {
     id: 12,
     name: '圣光王座',
-    subtitle: '绿野终极城堡，登顶部落之巅',
-    difficulty: '传说',
+    subtitle: '终极首领战！圣光机甲王镇守五级王城，击败登顶部落之巅',
+    difficulty: '终极首领',
     thLevel: 5,
-    rewardGold: 15000,
-    rewardElixir: 15000,
-    rewardChips: 220,
-    rewardGems: 80,
+    guardians: 6,
+    hasBoss: true,
+    bossName: '圣光终极守卫·机甲王',
+    rewardGold: 15500,
+    rewardElixir: 15500,
+    rewardChips: 240,
+    rewardGems: 90,
+    rewardXp: 950,
     buildings: buildValidatedLayout(
       'c12',
       [
@@ -1790,9 +1942,12 @@ export function generateRaidBase(thLevel = 1, trophies = 0) {
     subtitle: pickRandom(RAID_SUBTITLES),
     thLevel: targetTH,
     trophies: enemyTrophies,
+    guardians: Math.min(5, Math.max(2, targetTH + 1)),
+    hasBoss: targetTH >= 3,
     rewardGold,
     rewardElixir,
     rewardChips,
+    rewardXp: 70 + targetTH * 55,
     trophyGain: 18 + Math.max(0, targetTH - clampedTH) * 6 + randInt(0, 8),
     trophyLoss: 8 + randInt(0, 6),
     buildings,
@@ -1841,10 +1996,13 @@ export function generateHackWaveBase(waveIndex = 1, thLevel = 1) {
     subtitle: meta.subtitle,
     difficulty: meta.difficulty,
     thLevel: targetTH,
+    guardians: Math.min(5, wave + 1),
+    hasBoss: wave === 3 || wave === 5,
     rewardGold,
     rewardElixir,
     rewardChips,
     rewardGems,
+    rewardXp: 65 + wave * 35 + th * 20,
     buildings,
   };
 }
@@ -1956,11 +2114,11 @@ export function generateDefenseWave(thLevel = 1, defenseWins = 0) {
   const enemyWave = [];
 
   if (th === 1 && wins === 0) {
-    // 首次守城体验：9 名敌军分三波拉长间隔来袭，1 本初始阵型可惊险反杀护本
+    // 首次守城体验：6 名近战突击敌军分三波拉长间隔来袭，确保 1 本单加农炮无论摆在大本营哪一侧都能拦截反杀
     enemyWave.push(
-      { delaySec: 0.6, troopId: 'barbarian', count: 3, level: 1, edge: 'bottom' },
-      { delaySec: 5.5, troopId: 'goblin', count: 3, level: 1, edge: 'right' },
-      { delaySec: 11.0, troopId: 'archer', count: 3, level: 1, edge: 'left' }
+      { delaySec: 0.6, troopId: 'barbarian', count: 2, level: 1, edge: 'bottom' },
+      { delaySec: 6.5, troopId: 'goblin', count: 2, level: 1, edge: 'right' },
+      { delaySec: 12.5, troopId: 'barbarian', count: 2, level: 1, edge: 'left' }
     );
   } else {
     const scale = 1 + Math.min(wins, 6) * 0.14;
