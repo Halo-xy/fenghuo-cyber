@@ -1,0 +1,2559 @@
+/**
+ * 《烽火部落：赛博之城》2.0 全模式 UI / 弈子酒馆 / 黑客协议 / 竞技场 / 战斗 HUD 控制器
+ * 100% 简体中文 · 暗黑战术磨砂玻璃 · 全矢量赛博立绘与图标
+ */
+
+import {
+  BUILDINGS,
+  TROOPS,
+  SPELLS,
+  HEROES,
+  TRAITS,
+  LEAGUES,
+  QUESTS,
+  CAMPAIGN_LEVELS,
+  getLeague,
+} from './config.js';
+import {
+  getTHLevel,
+  getMaxBuildingLevelForTH,
+  getStorageCaps,
+  getArmyCapacity,
+  getArmyUsed,
+  getTotalArmyUsed,
+  getSpellCapacity,
+  getSpellUsed,
+  getBusyBuilders,
+  getBuildingCount,
+  getNextBuildCost,
+  getGemCostForSeconds,
+  getQuestProgress,
+  getClaimableQuestCount,
+  getHeroSquadLimit,
+  getSquadHeroes,
+  getActiveSquadTraits,
+  getShopRollCost,
+  getHeroSellValue,
+  canAnyShopOfferMerge,
+  exportSaveCode,
+} from './state.js';
+import {
+  COST_META,
+  getHeroPortraitSvg,
+  getTraitIconSvg,
+  getTroopIconSvg,
+  getSpellIconSvg,
+  getBuildingIconSvg,
+  getHackIconSvg,
+  getIconSvg,
+  getLeagueBadgeSvg,
+} from './portraits.js';
+
+export {
+  getHeroPortraitSvg,
+  getTraitIconSvg,
+  getTroopIconSvg,
+  getSpellIconSvg,
+  getBuildingIconSvg,
+  getIconSvg,
+  getLeagueBadgeSvg,
+};
+
+// ==================== 格式化工具 ====================
+
+export function formatNum(n) {
+  const val = Math.max(0, Math.floor(Number(n) || 0));
+  if (val >= 100000) return `${(val / 10000).toFixed(1)}万`;
+  return val.toLocaleString('zh-CN');
+}
+
+export function formatCompact(n) {
+  const val = Math.max(0, Math.floor(Number(n) || 0));
+  if (val >= 10000) {
+    const w = val / 10000;
+    return `${w >= 10 ? Math.floor(w) : w.toFixed(1)}万`;
+  }
+  return String(val);
+}
+
+export function formatDuration(sec) {
+  const s = Math.max(0, Math.ceil(Number(sec) || 0));
+  if (s <= 0) return '秒建';
+  if (s < 60) return `${s}秒`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m < 60) return rem > 0 ? `${m}分${rem}秒` : `${m}分钟`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm > 0 ? `${h}小时${rm}分` : `${h}小时`;
+}
+
+export function formatTimer(sec) {
+  const s = Math.max(0, Math.ceil(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r < 10 ? '0' : ''}${r}`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function starString(star) {
+  const n = Math.max(1, Math.min(3, Math.floor(Number(star) || 1)));
+  return '★'.repeat(n);
+}
+
+function isBuildingBusy(b, nowMs = Date.now()) {
+  if (!b) return false;
+  if (b.status === 'building' || b.status === 'upgrading') {
+    return (b.finishAt || 0) > nowMs;
+  }
+  return false;
+}
+
+function getBuildingStored(b) {
+  return Math.floor(Number(b?.stored) || 0);
+}
+
+function getBuildingLevelConfig(type, level) {
+  const cfg = BUILDINGS[type];
+  if (!cfg || !cfg.levels) return null;
+  return cfg.levels.find((l) => l.level === level) || cfg.levels[Math.max(0, level - 1)] || cfg.levels[0];
+}
+
+function getTroopLevelConfig(troopId, level) {
+  const cfg = TROOPS[troopId];
+  if (!cfg || !cfg.levels) return null;
+  return cfg.levels.find((l) => l.level === level) || cfg.levels[Math.max(0, level - 1)] || cfg.levels[0];
+}
+
+const TUTORIAL_STEPS = [
+  {
+    title: '第1步 · 收取都市资源',
+    desc: '点设施上方晶体，或点「一键收取」领资源',
+  },
+  {
+    title: '第2步 · 招募赛博弈子',
+    desc: '点底部「酒馆」刷牌招募赛博英雄，三张同星自动升星！',
+  },
+  {
+    title: '第3步 · 出征赛博之城',
+    desc: '点左下角「出征！」，畅玩战役、黑客协议与6×4竞技场',
+  },
+  {
+    title: '第4步 · 升级中枢防线',
+    desc: '点选中枢塔或电磁炮升级，扩编出战英雄并解锁高阶弈子',
+  },
+];
+
+// ==================== UIController 主类 ====================
+
+export class UIController {
+  constructor(actions) {
+    this.actions = actions;
+    this.activeModal = null; // { kind, tab }
+    this.selectedTraitDetailId = null;
+    this.lastBattleCardSig = '';
+    this.lastBattleStars = -1;
+    this.lastBattleTraitSig = '';
+    this.seenSkillBannerIds = new Set();
+    this.battleTipTimer = null;
+    this.starupTimer = null;
+    this.modalRefreshTimer = null;
+    this._cacheDom();
+    this._injectStaticIcons();
+    this._bindStaticEvents();
+  }
+
+  _cacheDom() {
+    this.el = {
+      toastContainer: document.getElementById('toast-container'),
+      starupBanner: document.getElementById('starup-banner'),
+      placementBar: document.getElementById('placement-bar'),
+      placementTitle: document.getElementById('placement-title'),
+      placementSub: document.getElementById('placement-sub'),
+      btnPlaceCancel: document.getElementById('btn-place-cancel'),
+      btnPlaceConfirm: document.getElementById('btn-place-confirm'),
+
+      villageHud: document.getElementById('village-hud'),
+      btnPlayerStatus: document.getElementById('btn-player-status'),
+      leagueShield: document.getElementById('league-shield'),
+      hudTrophies: document.getElementById('hud-trophies'),
+      hudLeagueName: document.getElementById('hud-league-name'),
+      hudThBadge: document.getElementById('hud-th-badge'),
+      barGoldFill: document.getElementById('bar-gold-fill'),
+      hudGoldText: document.getElementById('hud-gold-text'),
+      barElixirFill: document.getElementById('bar-elixir-fill'),
+      hudElixirText: document.getElementById('hud-elixir-text'),
+      hudChips: document.getElementById('hud-chips'),
+      hudGems: document.getElementById('hud-gems'),
+      hudBuilders: document.getElementById('hud-builders'),
+      btnAudio: document.getElementById('btn-audio'),
+      btnSettings: document.getElementById('btn-settings'),
+      btnCollectAll: document.getElementById('btn-collect-all'),
+      collectFabAmount: document.getElementById('collect-fab-amount'),
+      btnRecenter: document.getElementById('btn-recenter'),
+
+      tutorialBanner: document.getElementById('tutorial-banner'),
+      tutorialStepNum: document.getElementById('tutorial-step-num'),
+      tutorialTitle: document.getElementById('tutorial-title'),
+      tutorialDesc: document.getElementById('tutorial-desc'),
+      btnTutorialSkip: document.getElementById('btn-tutorial-skip'),
+
+      buildingCard: document.getElementById('building-card'),
+      bcardIcon: document.getElementById('bcard-icon'),
+      bcardName: document.getElementById('bcard-name'),
+      bcardLevel: document.getElementById('bcard-level'),
+      bcardStatus: document.getElementById('bcard-status'),
+      bcardStats: document.getElementById('bcard-stats'),
+      btnBcardClose: document.getElementById('btn-bcard-close'),
+      bcardProgressWrap: document.getElementById('bcard-progress-wrap'),
+      bcardProgressFill: document.getElementById('bcard-progress-fill'),
+      bcardProgressText: document.getElementById('bcard-progress-text'),
+      bcardActions: document.getElementById('bcard-actions'),
+
+      btnAttack: document.getElementById('btn-attack'),
+      btnTavern: document.getElementById('btn-tavern'),
+      btnShop: document.getElementById('btn-shop'),
+      btnArmy: document.getElementById('btn-army'),
+      btnQuests: document.getElementById('btn-quests'),
+      badgeSquad: document.getElementById('badge-squad'),
+      dotTavern: document.getElementById('dot-tavern'),
+      dotShop: document.getElementById('dot-shop'),
+      badgeArmy: document.getElementById('badge-army'),
+      dotQuests: document.getElementById('dot-quests'),
+
+      battleHud: document.getElementById('battle-hud'),
+      battleOpponentName: document.getElementById('battle-opponent-name'),
+      battleLootNums: document.getElementById('battle-loot-nums'),
+      battleLootTagG: document.getElementById('battle-loot-tag-g'),
+      battleLootTagE: document.getElementById('battle-loot-tag-e'),
+      battleLootGold: document.getElementById('battle-loot-gold'),
+      battleLootElixir: document.getElementById('battle-loot-elixir'),
+      battleArenaScore: document.getElementById('battle-arena-score'),
+      battleTimerLabel: document.getElementById('battle-timer-label'),
+      battleTimer: document.getElementById('battle-timer'),
+      battleStars: document.getElementById('battle-stars'),
+      battlePctLabel: document.getElementById('battle-pct-label'),
+      battlePct: document.getElementById('battle-pct'),
+      btnBattleSpeed: document.getElementById('btn-battle-speed'),
+      btnSurrender: document.getElementById('btn-surrender'),
+      battleTraitsBar: document.getElementById('battle-traits-bar'),
+      skillBannerStack: document.getElementById('skill-banner-stack'),
+      battleTip: document.getElementById('battle-tip'),
+      battleDeployWrap: document.getElementById('battle-deploy-wrap'),
+      battleDeployCards: document.getElementById('battle-deploy-cards'),
+      battleDefenseBar: document.getElementById('battle-defense-bar'),
+      defenseStatusText: document.getElementById('defense-status-text'),
+      defenseBaseFill: document.getElementById('defense-base-fill'),
+      defenseBasePct: document.getElementById('defense-base-pct'),
+      defenseWaveFill: document.getElementById('defense-wave-fill'),
+      defenseWavePct: document.getElementById('defense-wave-pct'),
+      battleArenaBar: document.getElementById('battle-arena-bar'),
+      arenaPrepControls: document.getElementById('arena-prep-controls'),
+      arenaPrepHint: document.getElementById('arena-prep-hint'),
+      arenaEnemyTraits: document.getElementById('arena-enemy-traits'),
+      btnArenaBack: document.getElementById('btn-arena-back'),
+      btnArenaReroll: document.getElementById('btn-arena-reroll'),
+      btnArenaFight: document.getElementById('btn-arena-fight'),
+      arenaFightStatus: document.getElementById('arena-fight-status'),
+      arenaAllyHpPct: document.getElementById('arena-ally-hp-pct'),
+      arenaEnemyHpPct: document.getElementById('arena-enemy-hp-pct'),
+      arenaAllyHpBar: document.getElementById('arena-ally-hp-bar'),
+      arenaEnemyHpBar: document.getElementById('arena-enemy-hp-bar'),
+      arenaLiveRoster: document.getElementById('arena-live-roster'),
+      arenaLiveText: document.getElementById('arena-live-text'),
+
+      modalBackdrop: document.getElementById('modal-backdrop'),
+      modalPanel: document.getElementById('modal-panel'),
+      modalTitleIcon: document.getElementById('modal-title-icon'),
+      modalTitle: document.getElementById('modal-title'),
+      btnModalClose: document.getElementById('btn-modal-close'),
+      modalTabs: document.getElementById('modal-tabs'),
+      modalBody: document.getElementById('modal-body'),
+      modalFooter: document.getElementById('modal-footer'),
+
+      hackPickerBackdrop: document.getElementById('hack-picker-backdrop'),
+      hackPickerPanel: document.getElementById('hack-picker-panel'),
+
+      overlayBackdrop: document.getElementById('overlay-backdrop'),
+      overlayCard: document.getElementById('overlay-card'),
+    };
+  }
+
+  _injectStaticIcons() {
+    document.querySelectorAll('[data-icon]').forEach((node) => {
+      const iconName = node.getAttribute('data-icon');
+      let size = 18;
+      if (node.classList.contains('mini-icon')) size = 13;
+      else if (node.classList.contains('res-icon')) size = 20;
+      else if (node.classList.contains('attack-cta-icon')) size = 28;
+      else if (node.classList.contains('dock-icon')) size = 22;
+      else if (node.classList.contains('collect-fab-icon')) size = 17;
+      node.innerHTML = getIconSvg(iconName, size);
+    });
+    this.el.btnSettings.innerHTML = getIconSvg('settings', 19);
+    this.el.btnRecenter.innerHTML = getIconSvg('recenter', 19);
+    this.updateAudioButton(true);
+  }
+
+  _bindStaticEvents() {
+    const on = (el, evt, fn) => el && el.addEventListener(evt, fn);
+
+    on(this.el.btnAudio, 'click', () => this.actions.onToggleAudio());
+    on(this.el.btnSettings, 'click', () => this.openModal('settings'));
+    on(this.el.btnPlayerStatus, 'click', () => this.openModal('leagues'));
+    on(this.el.btnCollectAll, 'click', () => this.actions.onCollectAll());
+    on(this.el.btnRecenter, 'click', () => this.actions.onRecenter());
+
+    on(this.el.btnTutorialSkip, 'click', () => this.actions.onSkipTutorial());
+    on(this.el.btnBcardClose, 'click', () => this.actions.onClearSelection());
+
+    on(this.el.btnPlaceCancel, 'click', () => this.actions.onCancelPlacement());
+    on(this.el.btnPlaceConfirm, 'click', () => this.actions.onConfirmPlacement());
+
+    on(this.el.btnAttack, 'click', () => this.openModal('attack', 'campaign'));
+    on(this.el.btnTavern, 'click', () => this.openModal('tavern'));
+    on(this.el.btnShop, 'click', () => this.openModal('shop', 'resource'));
+    on(this.el.btnArmy, 'click', () => this.openModal('army', 'train'));
+    on(this.el.btnQuests, 'click', () => this.openModal('quests'));
+
+    on(this.el.btnBattleSpeed, 'click', () => this.actions.onToggleBattleSpeed());
+    on(this.el.btnSurrender, 'click', () => this.actions.onRequestSurrender());
+
+    on(this.el.btnArenaBack, 'click', () => this.actions.onExitArenaPrep());
+    on(this.el.btnArenaReroll, 'click', () => this.actions.onRerollArenaOpponent());
+    on(this.el.btnArenaFight, 'click', () => this.actions.onStartArenaFight());
+
+    on(this.el.btnModalClose, 'click', () => this.closeModal());
+    on(this.el.modalBackdrop, 'click', (e) => {
+      if (e.target === this.el.modalBackdrop) this.closeModal();
+    });
+
+    on(this.el.modalBody, 'click', (e) => this._handleModalClick(e));
+    on(this.el.modalFooter, 'click', (e) => this._handleModalClick(e));
+    on(this.el.modalTabs, 'click', (e) => {
+      const tabBtn = e.target.closest('[data-tab]');
+      if (!tabBtn || !this.activeModal) return;
+      this.activeModal.tab = tabBtn.getAttribute('data-tab');
+      this.actions.onUiTap();
+      this.renderActiveModal();
+    });
+
+    on(this.el.hackPickerPanel, 'click', (e) => {
+      const pickBtn = e.target.closest('[data-hack-pick]');
+      if (pickBtn) {
+        this.actions.onPickHackAugment(pickBtn.getAttribute('data-hack-pick'));
+        return;
+      }
+      const rerollBtn = e.target.closest('[data-hack-reroll]');
+      if (rerollBtn && !rerollBtn.disabled) {
+        this.actions.onRerollHackChoices?.();
+        return;
+      }
+      const closeBtn = e.target.closest('[data-hack-close]');
+      if (closeBtn) {
+        this.hideHackPicker();
+        this.actions.onUiTap();
+      }
+    });
+
+    on(this.el.bcardActions, 'click', (e) => {
+      const btn = e.target.closest('[data-baction]');
+      if (!btn || btn.disabled) return;
+      const act = btn.getAttribute('data-baction');
+      const bid = btn.getAttribute('data-bid');
+      if (act === 'upgrade') this.actions.onUpgradeBuilding(bid);
+      else if (act === 'move') this.actions.onStartMoveBuilding(bid);
+      else if (act === 'finish') this.actions.onInstantFinish(bid);
+      else if (act === 'collect') this.actions.onCollectOne(bid);
+      else if (act === 'removeWall') this.actions.onRemoveWall(bid);
+      else if (act === 'openArmy') this.openModal('army', 'train');
+      else if (act === 'openLab') this.openModal('army', 'research');
+      else if (act === 'openTavern') this.openModal('tavern');
+    });
+
+    on(this.el.battleDeployCards, 'click', (e) => {
+      const card = e.target.closest('[data-card-kind]');
+      if (!card) return;
+      const kind = card.getAttribute('data-card-kind');
+      const id = card.getAttribute('data-card-id');
+      const uid = card.getAttribute('data-card-uid') || '';
+      this.actions.onSelectBattleCard({ kind, id, uid });
+    });
+  }
+
+  // ==================== 场景切换、提示与特效横幅 ====================
+
+  setSceneMode(mode) {
+    const isVillage = mode === 'village';
+    this.el.villageHud.classList.toggle('hidden', !isVillage);
+    this.el.battleHud.classList.toggle('hidden', isVillage);
+    if (!isVillage) {
+      this.el.placementBar.classList.add('hidden');
+      this.el.buildingCard.classList.add('hidden');
+      this.closeModal(true);
+      this.lastBattleCardSig = '';
+      this.lastBattleStars = -1;
+      this.lastBattleTraitSig = '';
+      this.seenSkillBannerIds.clear();
+      this.el.skillBannerStack.innerHTML = '';
+      this.el.battleStars?.querySelectorAll('.bstar').forEach((el) => el.classList.remove('lit'));
+      this.el.battleTraitsBar.classList.add('hidden');
+      this.el.battleTraitsBar.innerHTML = '';
+    }
+  }
+
+  updateAudioButton(enabled) {
+    this.el.btnAudio.innerHTML = getIconSvg(enabled ? 'audioOn' : 'audioOff', 19);
+    this.el.btnAudio.classList.toggle('is-muted', !enabled);
+  }
+
+  showToast(message, type = 'info') {
+    if (!this.el.overlayBackdrop.classList.contains('hidden')) return;
+    if (!this.el.hackPickerBackdrop.classList.contains('hidden')) return;
+    this._syncToastPosition();
+    const item = document.createElement('div');
+    item.className = `toast-item ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`;
+    item.textContent = message;
+    this.el.toastContainer.appendChild(item);
+
+    while (this.el.toastContainer.children.length > 2) {
+      this.el.toastContainer.firstChild.remove();
+    }
+
+    setTimeout(() => {
+      item.classList.add('toast-leave');
+      setTimeout(() => item.remove(), 220);
+    }, 1850);
+  }
+
+  _syncToastPosition() {
+    if (!this.el.toastContainer) return;
+    const isModal = Boolean(this.activeModal);
+    const isPlacement = !this.el.placementBar.classList.contains('hidden');
+    this.el.toastContainer.classList.toggle('is-modal-open', isModal);
+    this.el.toastContainer.classList.toggle('is-below-placement', !isModal && isPlacement);
+  }
+
+  clearToasts() {
+    if (this.el.toastContainer) this.el.toastContainer.innerHTML = '';
+  }
+
+  showStarUpBanner(heroId, newStar) {
+    const h = HEROES[heroId];
+    if (!h) return;
+    this.el.starupBanner.innerHTML = `
+      <div style="width:48px;height:48px;border-radius:7px;overflow:hidden;border:1.5px solid #fbbf24;flex-shrink:0;">
+        ${getHeroPortraitSvg(heroId, 48)}
+      </div>
+      <div>
+        <div class="starup-title">三合一升星突破 · ${starString(newStar)}！</div>
+        <div class="starup-sub">${escapeHtml(h.title)}·${escapeHtml(h.name)} 进化至 ${newStar}星 战力暴涨！</div>
+      </div>
+    `;
+    this.el.starupBanner.classList.remove('hidden');
+    if (this.starupTimer) clearTimeout(this.starupTimer);
+    this.starupTimer = setTimeout(() => {
+      this.el.starupBanner.classList.add('hidden');
+    }, 2800);
+  }
+
+  hideBattleTip() {
+    if (this.battleTipTimer) {
+      clearTimeout(this.battleTipTimer);
+      this.battleTipTimer = null;
+    }
+    if (this.el.battleTip) {
+      this.el.battleTip.classList.add('hidden');
+      this.el.battleTip.classList.remove('fade-out');
+    }
+  }
+
+  showBattleTip(text, durationMs = 3500) {
+    this.el.battleTip.textContent = text;
+    this.el.battleTip.classList.remove('hidden', 'fade-out');
+    if (this.battleTipTimer) clearTimeout(this.battleTipTimer);
+    this.battleTipTimer = setTimeout(() => {
+      this.el.battleTip.classList.add('fade-out');
+      setTimeout(() => this.el.battleTip.classList.add('hidden'), 360);
+    }, durationMs);
+  }
+
+  // ==================== 主城 HUD 更新 ====================
+
+  updateVillageHud(state, viewCtx) {
+    const nowMs = viewCtx.nowMs || Date.now();
+    const thLevel = getTHLevel(state);
+    const caps = getStorageCaps(state);
+    const armyCap = getArmyCapacity(state);
+    const armyUsed = getArmyUsed(state);
+    const busyBuilders = getBusyBuilders(state);
+    const totalBuilders = state.builders || 2;
+    const freeBuilders = Math.max(0, totalBuilders - busyBuilders);
+    const league = getLeague(state.trophies || 0);
+    const squadCount = getSquadHeroes(state).length;
+    const squadLimit = getHeroSquadLimit(state);
+
+    this.el.hudTrophies.textContent = String(state.trophies || 0);
+    this.el.hudLeagueName.textContent = league.name.replace('联赛', '');
+    this.el.hudThBadge.textContent = `${thLevel}级中枢`;
+    const shieldKey = `${league.name}_${league.badgeColor}`;
+    if (this._lastShieldKey !== shieldKey) {
+      this._lastShieldKey = shieldKey;
+      this.el.leagueShield.innerHTML = getLeagueBadgeSvg(league);
+    }
+
+    const goldCap = Math.max(1, caps.gold || 1000);
+    const elixirCap = Math.max(1, caps.elixir || 1000);
+    const goldVal = Math.floor(state.gold || 0);
+    const elixirVal = Math.floor(state.elixir || 0);
+    this.el.barGoldFill.style.width = `${Math.min(100, Math.round((goldVal / goldCap) * 100))}%`;
+    this.el.barElixirFill.style.width = `${Math.min(100, Math.round((elixirVal / elixirCap) * 100))}%`;
+    this.el.hudGoldText.textContent = `${formatCompact(goldVal)}/${formatCompact(goldCap)}`;
+    this.el.hudElixirText.textContent = `${formatCompact(elixirVal)}/${formatCompact(elixirCap)}`;
+
+    this.el.hudChips.textContent = formatCompact(state.chips || 0);
+    this.el.hudGems.textContent = formatCompact(state.gems || 0);
+    this.el.hudBuilders.textContent = `${freeBuilders}/${totalBuilders}`;
+
+    this.el.badgeSquad.textContent = `${squadCount}/${squadLimit}`;
+    this.el.badgeArmy.textContent = `${armyUsed}/${armyCap}`;
+
+    // 酒馆红点：免费刷新或可合成升星或可扩编
+    const shopInfo = getShopRollCost(state);
+    const hasTavernDot =
+      shopInfo.freeRerolls > 0 ||
+      canAnyShopOfferMerge(state) ||
+      (squadCount < squadLimit && (state.heroBench || []).length > squadCount);
+    this.el.dotTavern.classList.toggle('hidden', !hasTavernDot);
+
+    // 一键收菜
+    let totalCollectable = 0;
+    for (const b of state.buildings || []) {
+      if (b.type === 'goldmine' || b.type === 'collector') {
+        totalCollectable += getBuildingStored(b);
+      }
+    }
+    const showCollect = totalCollectable >= 10 && !viewCtx.isPlacing && !viewCtx.isMoving;
+    this.el.btnCollectAll.classList.toggle('hidden', !showCollect);
+    if (showCollect) {
+      this.el.collectFabAmount.textContent = `+${formatCompact(totalCollectable)}`;
+    }
+
+    // 任务红点
+    this.el.dotQuests.classList.toggle('hidden', getClaimableQuestCount(state) <= 0);
+
+    // 建造红点
+    const hasAffordableNew = Object.values(BUILDINGS).some((cfg) => {
+      if (cfg.id === 'townhall' || cfg.id === 'wall') return false;
+      const maxCount = cfg.maxCountByTH?.[thLevel - 1] ?? 0;
+      const curCount = getBuildingCount(state, cfg.id);
+      if (curCount >= maxCount) return false;
+      const cost = getNextBuildCost(cfg.id, state);
+      return goldVal >= (cost.costGold || 0) && elixirVal >= (cost.costElixir || 0) && freeBuilders > 0;
+    });
+    this.el.dotShop.classList.toggle('hidden', !hasAffordableNew);
+
+    this.updatePlacementBar(viewCtx, state);
+
+    const selectedB =
+      !viewCtx.isPlacing && !viewCtx.isMoving && viewCtx.selectedId
+        ? (state.buildings || []).find((b) => b.id === viewCtx.selectedId) || null
+        : null;
+    this.updateBuildingCard(state, selectedB, nowMs);
+    this.updateTutorial(state, Boolean(selectedB), Boolean(viewCtx.isPlacing || viewCtx.isMoving));
+  }
+
+  updatePlacementBar(viewCtx, state) {
+    const active = Boolean(viewCtx.isPlacing || viewCtx.isMoving);
+    this.el.placementBar.classList.toggle('hidden', !active);
+    this._syncToastPosition();
+    if (!active) return;
+
+    const valid = Boolean(viewCtx.ghostPos && viewCtx.ghostPos.valid);
+    this.el.btnPlaceConfirm.disabled = !valid;
+
+    if (viewCtx.isMoving) {
+      const b = (state.buildings || []).find((x) => x.id === viewCtx.movingBuildingId);
+      const cfg = b ? BUILDINGS[b.type] : null;
+      this.el.placementTitle.textContent = `移动：${cfg ? cfg.name : '设施'}`;
+      this.el.placementSub.textContent = valid ? '位置可用，点确认完成迁移' : '当前位置冲突，请点选空闲甲板';
+      this.el.btnPlaceCancel.textContent = '✕ 取消';
+      this.el.btnPlaceConfirm.textContent = '✓ 确认';
+    } else if (viewCtx.placingType === 'wall') {
+      const th = getTHLevel(state);
+      const cur = getBuildingCount(state, 'wall');
+      const max = BUILDINGS.wall?.maxCountByTH?.[th - 1] ?? 16;
+      const cost = getNextBuildCost('wall', state);
+      this.el.placementTitle.textContent = `连续铺设激光防壁 (${cur}/${max})`;
+      this.el.placementSub.textContent = `每段 ${cost.costGold || 0} 信用点·秒建！点甲板连续铺设`;
+      this.el.btnPlaceCancel.textContent = '完成铺设';
+      this.el.btnPlaceConfirm.textContent = '✓ 放此处';
+    } else {
+      const cfg = BUILDINGS[viewCtx.placingType];
+      this.el.placementTitle.textContent = `部署：${cfg ? cfg.name : '设施'} (${cfg?.size || 2}×${cfg?.size || 2})`;
+      this.el.placementSub.textContent = valid ? '点击甲板调整位置，确认后启动构建' : '当前位置被占用，请点选空闲区';
+      this.el.btnPlaceCancel.textContent = '✕ 取消';
+      this.el.btnPlaceConfirm.textContent = '✓ 构建';
+    }
+  }
+
+  updateBuildingCard(state, b, nowMs) {
+    if (!b) {
+      this.el.buildingCard.classList.add('hidden');
+      this._lastCardSig = '';
+      return;
+    }
+
+    this.el.buildingCard.classList.remove('hidden');
+    const cfg = BUILDINGS[b.type];
+    if (!cfg) return;
+
+    const lv = b.level || 1;
+    const lvCfg = getBuildingLevelConfig(b.type, lv);
+    const nextCfg = cfg.levels.find((l) => l.level === lv + 1) || null;
+    const busy = isBuildingBusy(b, nowMs);
+    const finishMs = b.finishAt || 0;
+    const remSec = busy ? Math.max(1, Math.ceil((finishMs - nowMs) / 1000)) : 0;
+    const stored = getBuildingStored(b);
+    const thLevel = getTHLevel(state);
+    const maxAllowedLv = getMaxBuildingLevelForTH(b.type, thLevel);
+    const freeBuilders = Math.max(0, (state.builders || 2) - getBusyBuilders(state));
+
+    this.el.bcardProgressWrap.classList.toggle('hidden', !busy);
+    if (busy) {
+      const totalMs = Math.max(1000, (b.buildDurationSec || 1) * 1000);
+      const remMs = Math.max(0, finishMs - nowMs);
+      const pct = Math.max(4, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100)));
+      this.el.bcardProgressFill.style.width = `${pct}%`;
+      this.el.bcardProgressText.textContent = `剩余 ${formatDuration(remSec)}`;
+    }
+
+    const gemFinishCost = busy ? getGemCostForSeconds(remSec) : 0;
+    const sig = [
+      b.id,
+      lv,
+      b.status || 'idle',
+      gemFinishCost,
+      stored >= 1 ? 1 : 0,
+      Math.floor((state.gold || 0) / 10),
+      Math.floor((state.elixir || 0) / 10),
+      state.gems || 0,
+      freeBuilders,
+      thLevel,
+    ].join('|');
+
+    this.el.bcardName.textContent = cfg.name;
+    this.el.bcardLevel.textContent = `${lv}级`;
+    this.el.bcardStatus.classList.toggle('hidden', !busy);
+    this.el.bcardStatus.textContent = b.status === 'building' ? '构建中' : '升级中';
+    this.el.bcardStats.textContent = this._formatBuildingStats(b, cfg, lvCfg, stored);
+
+    if (this._lastCardSig === sig) return;
+    this._lastCardSig = sig;
+    this.el.bcardIcon.innerHTML = getBuildingIconSvg(b.type, 34);
+
+    const buttons = [];
+
+    if ((b.type === 'goldmine' || b.type === 'collector') && stored >= 1) {
+      const rIcon = b.type === 'goldmine' ? 'gold' : 'elixir';
+      buttons.push(`
+        <button class="game-btn btn-gold-outline" data-baction="collect" data-bid="${b.id}" type="button">
+          ${getIconSvg(rIcon, 14)} 收取 ${formatCompact(stored)}
+        </button>
+      `);
+    }
+
+    if (b.type === 'townhall') {
+      buttons.push(`<button class="game-btn btn-purple" data-baction="openTavern" data-bid="${b.id}" type="button">弈子酒馆</button>`);
+    } else if (b.type === 'barracks') {
+      buttons.push(`<button class="game-btn btn-blue" data-baction="openArmy" data-bid="${b.id}" type="button">训练部队</button>`);
+    } else if (b.type === 'lab') {
+      buttons.push(`<button class="game-btn btn-purple" data-baction="openLab" data-bid="${b.id}" type="button">义体强化</button>`);
+    }
+
+    if (busy) {
+      const canAffordGems = (state.gems || 0) >= gemFinishCost;
+      buttons.push(`
+        <button class="game-btn btn-green ${canAffordGems ? '' : 'is-disabled'}" data-baction="finish" data-bid="${b.id}" type="button">
+          立即完工 ${getIconSvg('gem', 13)}${gemFinishCost}
+        </button>
+      `);
+    } else if (nextCfg) {
+      const needGold = nextCfg.costGold || 0;
+      const needElixir = nextCfg.costElixir || 0;
+      const thLocked = lv + 1 > maxAllowedLv;
+      const needBuilder = (nextCfg.buildTimeSec || 0) > 0;
+      const afford = (state.gold || 0) >= needGold && (state.elixir || 0) >= needElixir;
+      const needIcon = needElixir > 0 && needGold === 0 ? 'elixir' : 'gold';
+      const needAmount = needElixir > 0 && needGold === 0 ? needElixir : needGold;
+      const timeLabel = nextCfg.buildTimeSec > 0 ? `·${formatDuration(nextCfg.buildTimeSec)}` : '';
+
+      if (thLocked) {
+        buttons.push(`<button class="game-btn btn-blue is-disabled" data-baction="upgrade" data-bid="${b.id}" type="button">需${lv}级中枢</button>`);
+      } else {
+        buttons.push(`
+          <button class="game-btn btn-blue btn-upgrade-stack ${afford && (!needBuilder || freeBuilders > 0) ? '' : 'is-disabled'}" data-baction="upgrade" data-bid="${b.id}" type="button">
+            <span class="up-title">升级设施</span>
+            <span class="up-cost">${getIconSvg(needIcon, 12)}${formatCompact(needAmount)}${timeLabel}</span>
+          </button>
+        `);
+      }
+    } else {
+      buttons.push(`<button class="game-btn btn-amber is-disabled" disabled type="button">已达满级</button>`);
+    }
+
+    buttons.push(`<button class="game-btn btn-slate" data-baction="move" data-bid="${b.id}" type="button">移动</button>`);
+
+    if (b.type === 'wall' && !busy) {
+      buttons.push(`<button class="game-btn btn-red" data-baction="removeWall" data-bid="${b.id}" type="button">拆除</button>`);
+    }
+
+    this.el.bcardActions.innerHTML = buttons.join('');
+  }
+
+  _formatBuildingStats(b, cfg, lvCfg, stored) {
+    if (!lvCfg) return cfg.desc || '';
+    const parts = [`耐久 ${lvCfg.hp}`];
+    if (lvCfg.prodPerHour) {
+      parts.push(`产出 ${lvCfg.prodPerHour}/时`);
+      parts.push(`待收 ${stored}/${lvCfg.capacity || 0}`);
+    } else if (lvCfg.capacity) {
+      parts.push(`容量 ${formatNum(lvCfg.capacity)}`);
+    }
+    if (lvCfg.campSpace) parts.push(`人口 +${lvCfg.campSpace}`);
+    if (lvCfg.damage) {
+      const dps = lvCfg.fireRate ? Math.round(lvCfg.damage * lvCfg.fireRate) : lvCfg.damage;
+      parts.push(`秒伤 ${dps}`);
+      if (lvCfg.range) parts.push(`射程 ${lvCfg.range}`);
+    }
+    return parts.join(' · ');
+  }
+
+  updateTutorial(state, hasBottomOverlay, isPlacementMode = false) {
+    const step = state.tutorialStep;
+    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length || this.activeModal || isPlacementMode) {
+      this.el.tutorialBanner.classList.add('hidden');
+      return;
+    }
+    const info = TUTORIAL_STEPS[step];
+    this.el.tutorialBanner.classList.remove('hidden');
+    this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay));
+    this.el.tutorialStepNum.textContent = `${step + 1}/${TUTORIAL_STEPS.length}`;
+    this.el.tutorialTitle.textContent = info.title;
+    this.el.tutorialDesc.textContent = info.desc;
+  }
+
+  // ==================== 实时战斗 & 竞技场 HUD ====================
+
+  updateArenaPrepHud(state, opponent, selectedHeroUid) {
+    const mySquad = getSquadHeroes(state);
+    const myTraits = getActiveSquadTraits(state);
+    const enemyTraits = opponent?.activeTraits || [];
+
+    this.el.battleOpponentName.textContent = opponent?.name || '赛博弈战对手';
+    this.el.battleLootNums.classList.add('hidden');
+    this.el.battleArenaScore.classList.remove('hidden');
+    this.el.battleArenaScore.textContent = `我方 ${mySquad.length}人 · 对手 ${opponent?.formation?.length || 0}人`;
+
+    this.el.battleTimerLabel.textContent = '布阵阶段';
+    this.el.battleTimer.textContent = '就绪';
+    this.el.battleTimer.classList.remove('is-urgent');
+
+    this.el.battlePctLabel.textContent = '竞技分';
+    this.el.battlePct.textContent = String(state.arenaStats?.rating || 1000);
+    this.el.battleStars?.classList.add('hidden');
+    this.el.battleStars?.querySelectorAll('.bstar').forEach((el) => el.classList.remove('lit'));
+    this.el.btnBattleSpeed.classList.add('hidden');
+    this.el.btnSurrender.classList.add('hidden');
+
+    // 激活与待激活羁绊条（常驻可见）
+    this._renderBattleTraitsBar(myTraits, []);
+
+    this.el.battleDeployWrap.classList.add('hidden');
+    this.el.battleDefenseBar.classList.add('hidden');
+    this.el.battleArenaBar.classList.remove('hidden');
+    this.el.arenaPrepControls.classList.remove('hidden');
+    this.el.arenaFightStatus.classList.add('hidden');
+
+    const selHero = selectedHeroUid ? mySquad.find((h) => h.uid === selectedHeroUid) : null;
+    if (selHero && HEROES[selHero.heroId]) {
+      this.el.arenaPrepHint.textContent = `已选中「${HEROES[selHero.heroId].name}」，点蓝格或荧光签名格移动换位`;
+    } else {
+      this.el.arenaPrepHint.textContent = '点击或拖动下方弈子换位，抢占绿色荧光签名格获攻防加成！';
+    }
+
+    const activeEnemyT = enemyTraits.filter((t) => t.active);
+    const eChips = activeEnemyT.length
+      ? activeEnemyT.map((t) => `<span class="trait-chip-mini is-active">${getTraitIconSvg(t.id, 12)} 敌·${escapeHtml(t.name)} ${t.count}</span>`).join('')
+      : `<span class="trait-chip-mini">对手积分 ${opponent?.rating || 1000} · 难度 ${escapeHtml(opponent?.difficulty || '标准')}</span>`;
+    this.el.arenaEnemyTraits.innerHTML = `${eChips}<span class="trait-chip-mini is-reward">${getIconSvg('chip', 12)} 胜奖 +${opponent?.rewardChips || 35}</span>`;
+  }
+
+  updateBattleHud(snapshot, selectedCard) {
+    if (!snapshot) return;
+    const isDefense = snapshot.mode === 'defense';
+    const isArena = snapshot.mode === 'arena';
+
+    this.el.btnBattleSpeed.classList.remove('hidden');
+    this.el.btnSurrender.classList.remove('hidden');
+    this.el.battleStars?.classList.toggle('hidden', isArena);
+    this.el.battleOpponentName.textContent =
+      snapshot.opponentName || (isDefense ? '家园防线演练' : isArena ? '赛博弈战竞技场' : '敌方赛博据点');
+
+    if ((isArena || isDefense) && (snapshot.elapsedSec || 0) >= 1.6) {
+      this.hideBattleTip();
+    }
+
+    if (isArena) {
+      const aliveAlly = (snapshot.troops || []).filter((t) => t.team === 'ally' && t.state !== 'dead' && t.hp > 0).length;
+      const aliveEnemy = (snapshot.troops || []).filter((t) => t.team === 'enemy' && t.state !== 'dead' && t.hp > 0).length;
+      this.el.battleLootNums.classList.add('hidden');
+      this.el.battleArenaScore.classList.remove('hidden');
+      this.el.battleArenaScore.textContent = `我方 ${aliveAlly} 存活 · 敌方 ${aliveEnemy}`;
+    } else {
+      this.el.battleLootNums.classList.remove('hidden');
+      this.el.battleArenaScore.classList.add('hidden');
+      if (this.el.battleLootTagG) this.el.battleLootTagG.classList.toggle('hidden', !isDefense);
+      this.el.battleLootGold.textContent = formatNum(
+        isDefense ? snapshot.totalLootGold || 0 : snapshot.lootedGold || 0
+      );
+      this.el.battleLootElixir.textContent = formatNum(
+        isDefense ? snapshot.totalLootElixir || 0 : snapshot.lootedElixir || 0
+      );
+    }
+
+    const remSec = Math.max(0, (snapshot.durationSec || 150) - (snapshot.elapsedSec || 0));
+    this.el.battleTimerLabel.textContent = '剩余时间';
+    this.el.battleTimer.textContent = formatTimer(remSec);
+    this.el.battleTimer.classList.toggle('is-urgent', remSec <= 20);
+
+    this.el.battlePctLabel.textContent = isDefense ? '防线完好' : isArena ? '实时胜势' : '摧毁';
+    if (isArena) {
+      const allyUnits = (snapshot.troops || []).filter((t) => t.team === 'ally');
+      const enemyUnits = (snapshot.troops || []).filter((t) => t.team === 'enemy');
+      const allyCur = allyUnits.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
+      const allyMax = Math.max(1, allyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const enemyCur = enemyUnits.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
+      const enemyMax = Math.max(1, enemyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const allyRatio = allyCur / allyMax;
+      const enemyRatio = enemyCur / enemyMax;
+      const domPct = Math.round((allyRatio / Math.max(0.01, allyRatio + enemyRatio)) * 100);
+      this.el.battlePct.textContent = `${domPct}%`;
+    } else if (isDefense) {
+      this.el.battlePct.textContent = `${Math.max(0, Math.min(100, Math.round(100 - (snapshot.destructionPct || 0))))}%`;
+    } else {
+      this.el.battlePct.textContent = `${Math.floor(snapshot.destructionPct || 0)}%`;
+    }
+
+    // 三星严格比对同步（lastBattleStars 开局为 -1，彻底杜绝残留）
+    const stars = snapshot.stars || 0;
+    if (stars !== this.lastBattleStars) {
+      this.lastBattleStars = stars;
+      const starEls = this.el.battleStars.querySelectorAll('.bstar');
+      starEls.forEach((el, idx) => {
+        el.classList.toggle('lit', idx < stars);
+      });
+    }
+
+    const spd = snapshot.speed || 1;
+    this.el.btnBattleSpeed.textContent = `${spd}倍速`;
+    this.el.btnBattleSpeed.classList.toggle('btn-amber', spd > 1);
+    this.el.btnBattleSpeed.classList.toggle('btn-blue', spd <= 1);
+    this.el.btnSurrender.textContent = isDefense || isArena ? '结束' : '撤退';
+
+    // 羁绊栏 + 黑客协议徽章与英雄大招播报横幅
+    this._renderBattleTraitsBar(snapshot.activeTraits || [], snapshot.activeHacks || []);
+    this._syncSkillBanners(snapshot.skillBanners || []);
+
+    // 底部区域三态切换
+    this.el.battleDeployWrap.classList.toggle('hidden', isDefense || isArena);
+    this.el.battleDefenseBar.classList.toggle('hidden', !isDefense);
+    this.el.battleArenaBar.classList.toggle('hidden', !isArena);
+
+    if (isArena) {
+      this.el.arenaPrepControls.classList.add('hidden');
+      this.el.arenaFightStatus.classList.remove('hidden');
+      const troops = snapshot.troops || [];
+      const allies = troops.filter((t) => t.team === 'ally');
+      const enemies = troops.filter((t) => t.team === 'enemy');
+      const allyHp = allies.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
+      const allyMax = Math.max(1, allies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const enemyHp = enemies.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
+      const enemyMax = Math.max(1, enemies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const aPct = Math.max(0, Math.min(100, Math.round((allyHp / allyMax) * 100)));
+      const ePct = Math.max(0, Math.min(100, Math.round((enemyHp / enemyMax) * 100)));
+      if (this.el.arenaAllyHpPct) this.el.arenaAllyHpPct.textContent = `${aPct}%`;
+      if (this.el.arenaEnemyHpPct) this.el.arenaEnemyHpPct.textContent = `${ePct}%`;
+      // 双独立血槽：左槽真占我方剩余血量 %，右槽真占敌方剩余血量 %，绝不比例打架
+      if (this.el.arenaAllyHpBar) this.el.arenaAllyHpBar.style.width = `${aPct}%`;
+      if (this.el.arenaEnemyHpBar) this.el.arenaEnemyHpBar.style.width = `${ePct}%`;
+
+      if (this.el.arenaLiveRoster) {
+        const rosterSig = allies
+          .map((u) => `${u.uid}:${Math.round((u.hp / Math.max(1, u.maxHp)) * 20)}:${Math.round((u.mana / Math.max(1, u.maxMana || 100)) * 20)}`)
+          .join('|');
+        if (rosterSig !== this._lastArenaRosterSig) {
+          this._lastArenaRosterSig = rosterSig;
+          this.el.arenaLiveRoster.innerHTML = allies
+            .map((u) => {
+              const dead = u.state === 'dead' || u.hp <= 0;
+              const hpW = Math.max(0, Math.min(100, Math.round((Math.max(0, u.hp) / Math.max(1, u.maxHp)) * 100)));
+              const mpW = Math.max(0, Math.min(100, Math.round((Math.max(0, u.mana || 0) / Math.max(1, u.maxMana || 100)) * 100)));
+              const fullMp = !dead && mpW >= 90;
+              return `
+                <div class="arena-mini-unit ${dead ? 'is-dead' : ''} ${fullMp ? 'is-ready' : ''}">
+                  <div class="arena-mini-avatar">${getHeroPortraitSvg(u.heroId, 34)}</div>
+                  <div class="arena-mini-bars">
+                    <div class="arena-mini-top">
+                      <span class="arena-mini-name">${escapeHtml(HEROES[u.heroId]?.name?.split('·')[1] || u.name || '弈子')}</span>
+                      <span class="arena-mini-hpval">${dead ? '阵亡' : Math.ceil(Math.max(0, u.hp))}</span>
+                    </div>
+                    <div class="arena-mini-track"><div class="arena-mini-hp" style="width:${hpW}%"></div></div>
+                    <div class="arena-mini-track is-mp"><div class="arena-mini-mp ${fullMp ? 'is-full' : ''}" style="width:${mpW}%"></div></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+      return;
+    }
+
+    if (isDefense) {
+      const aliveEnemies = (snapshot.troops || []).filter((t) => t.state !== 'dead' && t.hp > 0).length;
+      const totalWave = Math.max(1, snapshot.totalWaveTroops || aliveEnemies || 1);
+      const remWave = snapshot.remainingWaveTroops ?? aliveEnemies;
+      const pending = Math.max(0, remWave - aliveEnemies);
+      const baseIntact = Math.max(0, Math.min(100, Math.round(100 - (snapshot.destructionPct || 0))));
+      const waveElimPct = Math.max(0, Math.min(100, Math.round(((totalWave - remWave) / totalWave) * 100)));
+      if (this.el.defenseBaseFill) this.el.defenseBaseFill.style.width = `${baseIntact}%`;
+      if (this.el.defenseBasePct) this.el.defenseBasePct.textContent = `${baseIntact}%`;
+      if (this.el.defenseWaveFill) this.el.defenseWaveFill.style.width = `${waveElimPct}%`;
+      if (this.el.defenseWavePct) this.el.defenseWavePct.textContent = `${waveElimPct}%`;
+      this.el.defenseStatusText.textContent =
+        pending > 0
+          ? `场上敌军 ${aliveEnemies} · 后续增援 ${pending}（剩余 ${remWave}/${totalWave}）`
+          : `剩余敌军 ${aliveEnemies} 名，全歼即告捷！`;
+      return;
+    }
+
+    // attack / hack 模式：英雄弈子卡 + 战术小兵卡 + 协议法术卡
+    const remHeroes = snapshot.remainingHeroes || [];
+    const usedHeroes = snapshot.usedHeroes || [];
+    const remArmy = snapshot.remainingArmy || {};
+    const remSpells = snapshot.remainingSpells || {};
+    const troopLevels = snapshot.troopLevels || {};
+    const selKey = selectedCard
+      ? selectedCard.kind === 'hero'
+        ? `hero:${selectedCard.uid || selectedCard.id}`
+        : `${selectedCard.kind}:${selectedCard.id}`
+      : '';
+
+    const entries = [];
+    for (const h of remHeroes) {
+      const cfg = HEROES[h.heroId];
+      if (!cfg) continue;
+      entries.push({
+        kind: 'hero',
+        id: h.heroId,
+        uid: h.uid,
+        cost: cfg.cost || 1,
+        star: h.star || 1,
+        count: 1,
+        name: cfg.name,
+      });
+    }
+    for (const h of usedHeroes) {
+      const cfg = HEROES[h.heroId];
+      if (!cfg) continue;
+      entries.push({
+        kind: 'hero',
+        id: h.heroId,
+        uid: h.uid,
+        cost: cfg.cost || 1,
+        star: h.star || 1,
+        count: 0,
+        name: cfg.name,
+      });
+    }
+    for (const id of Object.keys(TROOPS)) {
+      const cnt = remArmy[id] || 0;
+      const used = (snapshot.usedArmy && snapshot.usedArmy[id]) || 0;
+      if (cnt > 0 || used > 0) {
+        entries.push({ kind: 'troop', id, uid: '', count: cnt, level: troopLevels[id] || 1, name: TROOPS[id].name });
+      }
+    }
+    for (const id of Object.keys(SPELLS)) {
+      const cnt = remSpells[id] || 0;
+      const used = (snapshot.usedSpells && snapshot.usedSpells[id]) || 0;
+      if (cnt > 0 || used > 0) {
+        entries.push({ kind: 'spell', id, uid: '', count: cnt, level: 1, name: SPELLS[id].name });
+      }
+    }
+
+    const sig = `${selKey}|${entries.map((e) => `${e.kind}:${e.uid || e.id}:${e.count}`).join(',')}`;
+    if (sig === this.lastBattleCardSig) return;
+    this.lastBattleCardSig = sig;
+
+    if (entries.length === 0) {
+      this.el.battleDeployCards.innerHTML = `<div class="deploy-empty-hint">全军已投入战场！实时观战中…</div>`;
+      return;
+    }
+
+    this.el.battleDeployCards.innerHTML = entries
+      .map((e) => {
+        const myKey = e.kind === 'hero' ? `hero:${e.uid || e.id}` : `${e.kind}:${e.id}`;
+        const isSel = selKey === myKey && e.count > 0;
+        if (e.kind === 'hero') {
+          return `
+            <button
+              type="button"
+              class="deploy-card card-hero cost-${e.cost} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
+              data-card-kind="hero"
+              data-card-id="${e.id}"
+              data-card-uid="${e.uid}"
+            >
+              <span class="card-level">${starString(e.star)}</span>
+              <span class="card-count">${e.count > 0 ? '弈子' : '已派'}</span>
+              <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
+              <span class="card-name">${escapeHtml(e.name)}</span>
+            </button>
+          `;
+        }
+        const isSpell = e.kind === 'spell';
+        const icon = isSpell ? getSpellIconSvg(e.id, 42) : getTroopIconSvg(e.id, 42);
+        const lvHtml = !isSpell ? `<span class="card-level">${e.level}级</span>` : `<span class="card-level">协议</span>`;
+        return `
+          <button
+            type="button"
+            class="deploy-card ${isSpell ? 'card-spell' : ''} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
+            data-card-kind="${e.kind}"
+            data-card-id="${e.id}"
+          >
+            ${lvHtml}
+            <span class="card-count">×${e.count}</span>
+            <span class="card-avatar">${icon}</span>
+            <span class="card-name">${escapeHtml(e.name)}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  _renderBattleTraitsBar(traits, activeHacks = []) {
+    const traitList = (traits || []).filter((t) => t.count > 0).slice(0, 4);
+    const hacks = (activeHacks || []).slice(0, 3);
+    const sig = `${traitList.map((t) => `${t.id}:${t.count}:${t.active ? 1 : 0}`).join(',')}|${hacks.map((h) => h.id || h.name).join(',')}`;
+    if (sig === this.lastBattleTraitSig) return;
+    this.lastBattleTraitSig = sig;
+    if (traitList.length === 0 && hacks.length === 0) {
+      this.el.battleTraitsBar.classList.add('hidden');
+      this.el.battleTraitsBar.innerHTML = '';
+      return;
+    }
+    this.el.battleTraitsBar.classList.remove('hidden');
+    const tHtml = traitList.length
+      ? `<div class="battle-traits-row">${traitList
+          .map(
+            (t) =>
+              `<span class="trait-chip-mini ${t.active ? 'is-active' : 'is-pending'}">${getTraitIconSvg(t.id, 12)} ${escapeHtml(t.name)} ${t.count}/${t.nextThreshold}</span>`
+          )
+          .join('')}</div>`
+      : '';
+    const hHtml = hacks.length
+      ? `<div class="battle-hacks-row">${hacks
+          .map((h) => `<span class="trait-chip-mini is-hack">⚡ ${escapeHtml(h.name || '协议')}</span>`)
+          .join('')}</div>`
+      : '';
+    this.el.battleTraitsBar.innerHTML = `${hHtml}${tHtml}`;
+  }
+
+  _syncSkillBanners(banners) {
+    if (!Array.isArray(banners) || banners.length === 0) return;
+    for (const b of banners) {
+      if (!b || !b.id || this.seenSkillBannerIds.has(b.id)) continue;
+      this.seenSkillBannerIds.add(b.id);
+      this.hideBattleTip();
+      const node = document.createElement('div');
+      node.className = `skill-banner-item ${b.team === 'enemy' ? 'is-enemy' : ''}`;
+      node.innerHTML = `
+        <div style="width:24px;height:24px;border-radius:4px;overflow:hidden;border:1px solid ${b.team === 'enemy' ? '#fb7185' : '#22d3ee'};flex-shrink:0;">
+          ${getHeroPortraitSvg(b.heroId, 24)}
+        </div>
+        <div class="skill-banner-text">
+          ${b.team === 'enemy' ? '<span style="color:#fda4af;margin-right:3px;">[敌]</span>' : ''}${escapeHtml(b.heroName || '')} <span class="skill-banner-skill">【${escapeHtml(b.skillName || '终极技能')}】</span>
+        </div>
+      `;
+      this.el.skillBannerStack.appendChild(node);
+      while (this.el.skillBannerStack.children.length > 2) {
+        this.el.skillBannerStack.firstChild.remove();
+      }
+      setTimeout(() => {
+        node.style.opacity = '0';
+        node.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => node.remove(), 260);
+      }, 1550);
+    }
+  }
+
+  // ==================== 弹窗系统 ====================
+
+  openModal(kind, tab = null) {
+    const defaultTabs = {
+      shop: 'resource',
+      army: 'train',
+      attack: 'campaign',
+    };
+    this.activeModal = { kind, tab: tab || defaultTabs[kind] || null };
+    this.clearToasts();
+    this.el.modalBackdrop.classList.remove('hidden');
+    this._syncToastPosition();
+    this.actions.onUiTap();
+    this.renderActiveModal();
+
+    if (this.modalRefreshTimer) clearInterval(this.modalRefreshTimer);
+    if (kind === 'army') {
+      this.modalRefreshTimer = setInterval(() => {
+        if (this.activeModal && this.activeModal.kind === 'army') {
+          this.renderActiveModal(true);
+        }
+      }, 600);
+    }
+  }
+
+  closeModal(silent = false) {
+    if (!this.activeModal) return;
+    this.activeModal = null;
+    this.el.modalBackdrop.classList.add('hidden');
+    this._syncToastPosition();
+    if (this.modalRefreshTimer) {
+      clearInterval(this.modalRefreshTimer);
+      this.modalRefreshTimer = null;
+    }
+    if (!silent) this.actions.onUiTap();
+  }
+
+  isModalOpen() {
+    return (
+      Boolean(this.activeModal) ||
+      !this.el.overlayBackdrop.classList.contains('hidden') ||
+      !this.el.hackPickerBackdrop.classList.contains('hidden')
+    );
+  }
+
+  renderActiveModal(preserveScroll = false) {
+    if (!this.activeModal) return;
+    const prevScroll = preserveScroll ? this.el.modalBody.scrollTop : 0;
+    const state = this.actions.getState();
+    const { kind, tab } = this.activeModal;
+
+    this.el.modalTabs.classList.add('hidden');
+    this.el.modalFooter.classList.add('hidden');
+    this.el.modalFooter.innerHTML = '';
+
+    if (kind === 'tavern') this._renderTavernModal(state);
+    else if (kind === 'shop') this._renderShopModal(state, tab);
+    else if (kind === 'army') this._renderArmyModal(state, tab);
+    else if (kind === 'attack') this._renderAttackModal(state, tab);
+    else if (kind === 'quests') this._renderQuestsModal(state);
+    else if (kind === 'settings') this._renderSettingsModal(state);
+    else if (kind === 'leagues') this._renderLeaguesModal(state);
+
+    this.el.modalBody.scrollTop = preserveScroll ? prevScroll : 0;
+  }
+
+  _setModalHeader(title, iconName, tabs = null, activeTab = null) {
+    this.el.modalTitle.textContent = title;
+    this.el.modalTitleIcon.innerHTML = getIconSvg(iconName, 22);
+    if (tabs && tabs.length) {
+      this.el.modalTabs.classList.remove('hidden');
+      this.el.modalTabs.innerHTML = tabs
+        .map(
+          (t) =>
+            `<button type="button" class="modal-tab-btn ${t.id === activeTab ? 'is-active' : ''}" data-tab="${t.id}">${escapeHtml(t.label)}</button>`
+        )
+        .join('');
+    } else {
+      this.el.modalTabs.classList.add('hidden');
+    }
+  }
+
+  // ---- 0. 弈子酒馆（金铲铲 S14 赛博之城核心体验！） ----
+  _renderTavernModal(state) {
+    this._setModalHeader('赛博弈子酒馆', 'tavern');
+    const squad = getSquadHeroes(state);
+    const squadLimit = getHeroSquadLimit(state);
+    const squadSet = new Set(state.heroSquad || []);
+    const bench = state.heroBench || [];
+    const traits = getActiveSquadTraits(state);
+    const shop = state.shop || { offers: [], isHackedShop: false, hackTag: '', freeRerolls: 0 };
+    const rollCost = getShopRollCost(state);
+
+    // 1. 摘要栏
+    const summaryHtml = `
+      <div class="section-summary-bar">
+        <div style="font-size:12px;font-weight:800;color:#e0f2fe;">
+          出战小队 <b style="color:#22d3ee;">${squad.length}/${squadLimit}</b> · 备战席 ${bench.length}/12
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;">
+          <span style="color:#fde047;">${getIconSvg('gold', 13)} ${formatCompact(state.gold)}</span>
+          <span style="color:#67e8f9;">${getIconSvg('chip', 13)} ${formatCompact(state.chips || 0)}</span>
+        </div>
+      </div>
+    `;
+
+    // 2. 激活羁绊条
+    const traitsHtml = traits.length
+      ? `<div class="traits-strip">${traits
+          .map(
+            (t) => `
+            <button type="button" class="trait-badge-btn ${t.active ? 'is-active' : ''} ${this.selectedTraitDetailId === t.id ? 'is-selected' : ''}" data-action="toggleTraitTip" data-trait="${t.id}">
+              ${getTraitIconSvg(t.id, 14)}
+              <span>${escapeHtml(t.name)}</span>
+              <span>${t.count}/${t.nextThreshold}</span>
+            </button>
+          `
+          )
+          .join('')}</div>`
+      : `<div style="font-size:11px;color:#64748b;margin-bottom:8px;">上阵同羁绊赛博英雄即可激活羁绊特效（街头恶魔、源计划、幻灵战队等）</div>`;
+
+    let traitTipHtml = '';
+    if (this.selectedTraitDetailId && TRAITS[this.selectedTraitDetailId]) {
+      const td = TRAITS[this.selectedTraitDetailId];
+      const tiersHtml = (td.tiers || [])
+        .map((x) => `<span class="trait-tier-line"><b>[${x.label}人]</b> ${escapeHtml(x.effectDesc)}</span>`)
+        .join('');
+      traitTipHtml = `
+        <div class="trait-tooltip-box">
+          <div class="trait-tip-head">${getTraitIconSvg(td.id, 14)} <b style="color:#fbbf24;">${escapeHtml(td.name)}</b></div>
+          <div class="trait-tip-tiers">${tiersHtml || escapeHtml(td.desc)}</div>
+        </div>
+      `;
+    }
+
+    // 3. 我的赛博弈子网格（已上阵排前面，按星级与费用降序）
+    const sortedBench = [...bench].sort((a, b) => {
+      const aIn = squadSet.has(a.uid) ? 0 : 1;
+      const bIn = squadSet.has(b.uid) ? 0 : 1;
+      if (aIn !== bIn) return aIn - bIn;
+      if (b.star !== a.star) return b.star - a.star;
+      return (HEROES[b.heroId]?.cost || 1) - (HEROES[a.heroId]?.cost || 1);
+    });
+
+    const benchCardsHtml = sortedBench
+      .map((h) => {
+        const cfg = HEROES[h.heroId];
+        if (!cfg) return '';
+        const inSquad = squadSet.has(h.uid);
+        const sellVal = getHeroSellValue(h);
+        return `
+          <div class="hero-unit-card cost-${cfg.cost} ${inSquad ? 'in-squad' : ''}">
+            <div class="hero-unit-top">
+              <span class="hero-unit-stars">${starString(h.star)}</span>
+              ${inSquad ? '<span class="hero-squad-flag">出战</span>' : '<span class="hero-bench-flag">备战</span>'}
+            </div>
+            <div class="hero-unit-portrait">${getHeroPortraitSvg(h.heroId, 64)}</div>
+            <div class="hero-unit-name">${escapeHtml(cfg.name)}</div>
+            <div class="hero-unit-btns">
+              <button type="button" class="btn-mini-deploy ${inSquad ? 'is-on' : ''}" data-action="toggleSquad" data-uid="${h.uid}">
+                ${inSquad ? '下阵' : '上阵'}
+              </button>
+              <button type="button" class="btn-mini-sell" data-action="sellHero" data-uid="${h.uid}" title="出售返还 ${sellVal.gold} 信用点">
+                售${sellVal.gold}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    // 4. 黑市 5 卡刷牌商店
+    const hackedBanner = shop.isHackedShop
+      ? `<div class="hacked-shop-ribbon"><span>⚡ 黑客入侵黑市</span><span>${escapeHtml(shop.hackTag || '暗网彩蛋生效')}</span></div>`
+      : '';
+
+    const offersHtml = (shop.offers || [])
+      .map((offer, idx) => {
+        const cfg = HEROES[offer.heroId];
+        if (!cfg) return '';
+        const meta = COST_META[cfg.cost] || COST_META[1];
+        const own1Count = bench.filter((h) => h.heroId === offer.heroId && h.star === 1).length;
+        const willMerge = !offer.purchased && own1Count >= 2;
+        const canAfford = (state.gold || 0) >= offer.costGold && (state.chips || 0) >= (offer.costChips || 0);
+        const isDiscount = offer.originalCostGold > offer.costGold;
+        const traitTags = (cfg.traits || [])
+          .map((tid) => `<span class="offer-trait-tag">${getTraitIconSvg(tid, 11)} ${escapeHtml(TRAITS[tid]?.name || tid)}</span>`)
+          .join('');
+
+        return `
+          <div class="shop-offer-card cost-${cfg.cost} ${offer.purchased ? 'is-sold' : ''} ${isDiscount ? 'is-discount' : ''}">
+            <div class="offer-portrait-box">${getHeroPortraitSvg(offer.heroId, 60)}</div>
+            <div class="offer-info">
+              <div class="offer-head">
+                <span class="offer-name">${escapeHtml(cfg.name)}</span>
+                ${willMerge ? '<span class="merge-hint-tag">可升2★↑</span>' : ''}
+                <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}55;">${cfg.cost}费</span>
+              </div>
+              <div class="offer-traits">${traitTags}</div>
+              <div class="offer-skill"><b style="color:#7dd3fc;">${escapeHtml(cfg.skillName)}</b>：${escapeHtml(cfg.skillDesc)}</div>
+            </div>
+            ${
+              offer.purchased
+                ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>已招募</button>`
+                : `<button type="button" class="game-btn btn-green btn-sm ${canAfford ? '' : 'is-disabled'}" data-action="buyHero" data-idx="${idx}">
+                     ${getIconSvg('gold', 13)} ${offer.costGold}
+                     ${isDiscount ? `<span style="text-decoration:line-through;opacity:0.65;font-size:10px;">${offer.originalCostGold}</span>` : ''}
+                   </button>`
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    this.el.modalBody.innerHTML = `
+      ${summaryHtml}
+      <div class="tavern-section-title">
+        <span>赛博羁绊 · 点选查阶梯</span>
+        <span style="color:#94a3b8;font-size:10.5px;">三张同星自动升星</span>
+      </div>
+      ${traitsHtml}
+      ${traitTipHtml}
+      <div class="tavern-section-title">
+        <span>我的英雄弈子</span>
+        <span style="color:#94a3b8;font-size:10.5px;">升级中枢扩编上阵位</span>
+      </div>
+      <div class="bench-grid">${benchCardsHtml}</div>
+      <div class="shop-offers-section ${shop.isHackedShop ? 'is-hacked' : ''}">
+        ${hackedBanner}
+        <div class="tavern-section-title" style="margin-bottom:7px;">
+          <span>黑市招募终端</span>
+          <span style="color:#94a3b8;font-size:10.5px;">概率触发黑客半价彩蛋</span>
+        </div>
+        <div class="shop-offers-list">${offersHtml}</div>
+      </div>
+    `;
+
+    // 底部 D 牌刷商店固定栏（左状态 + 右主按钮，避免整条廉价绿栏）
+    this.el.modalFooter.classList.remove('hidden');
+    if (rollCost.freeRerolls > 0) {
+      this.el.modalFooter.innerHTML = `
+        <div class="tavern-roll-meta">
+          <span class="tavern-roll-label">黑市刷新</span>
+          <span class="tavern-roll-free">免费剩余 <b>${rollCost.freeRerolls}</b> 次</span>
+        </div>
+        <button type="button" class="game-btn btn-cyber-roll" data-action="rollShop" data-chip="0">
+          ${getIconSvg('reroll', 15)} 免费刷新黑市
+        </button>
+      `;
+    } else {
+      const canGold = (state.gold || 0) >= rollCost.costGold;
+      const canChip = (state.chips || 0) >= rollCost.costChips;
+      this.el.modalFooter.innerHTML = `
+        <button type="button" class="game-btn btn-amber ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
+          ${getIconSvg('reroll', 14)} 信用点刷牌 (${rollCost.costGold})
+        </button>
+        <button type="button" class="game-btn btn-blue ${canChip ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="1">
+          ${getIconSvg('chip', 14)} 芯片刷牌 (${rollCost.costChips})
+        </button>
+      `;
+    }
+  }
+
+  // ---- 1. 建造商店 ----
+  _renderShopModal(state, tab) {
+    const activeTab = tab || 'resource';
+    this._setModalHeader(
+      '都市设施构建',
+      'shop',
+      [
+        { id: 'resource', label: '资源' },
+        { id: 'army', label: '军事' },
+        { id: 'defense', label: '防御' },
+        { id: 'wall', label: '激光防壁' },
+      ],
+      activeTab
+    );
+
+    const thLevel = getTHLevel(state);
+    const freeBuilders = Math.max(0, (state.builders || 2) - getBusyBuilders(state));
+
+    const items = Object.values(BUILDINGS).filter((cfg) => {
+      if (cfg.id === 'townhall') return false;
+      if (activeTab === 'wall') return cfg.id === 'wall';
+      if (activeTab === 'defense') return cfg.category === 'defense' && cfg.id !== 'wall';
+      return cfg.category === activeTab;
+    });
+
+    const summaryHtml = `
+      <div class="section-summary-bar">
+        <div style="font-size:12px;font-weight:800;color:#e0f2fe;">
+          ${thLevel}级中枢 · 空闲机械 <b style="color:#22d3ee;">${freeBuilders}/${state.builders || 2}</b>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;">点部署预览落地</div>
+      </div>
+    `;
+
+    const cardsHtml = items
+      .map((cfg) => {
+        const curCount = getBuildingCount(state, cfg.id);
+        const maxCount = cfg.maxCountByTH?.[thLevel - 1] ?? 0;
+        const unlockIdx = (cfg.maxCountByTH || []).findIndex((c) => c > 0);
+        const unlockTH = unlockIdx >= 0 ? unlockIdx + 1 : 1;
+        const isLocked = maxCount <= 0;
+        const isMaxed = !isLocked && curCount >= maxCount;
+        const lv1 = cfg.levels[0];
+        const cost = getNextBuildCost(cfg.id, state);
+        const costGold = cost.costGold || 0;
+        const costElixir = cost.costElixir || 0;
+        const useElixir = costElixir > 0 && costGold === 0;
+        const priceVal = useElixir ? costElixir : costGold;
+        const canAfford = (state.gold || 0) >= costGold && (state.elixir || 0) >= costElixir;
+        const canBuild = !isLocked && !isMaxed && canAfford && (cfg.id === 'wall' || freeBuilders > 0);
+
+        let btnHtml = '';
+        if (isLocked) {
+          btnHtml = `<button type="button" class="game-btn btn-slate btn-sm is-disabled" disabled>${unlockTH}级中枢解锁</button>`;
+        } else if (isMaxed) {
+          btnHtml = `<button type="button" class="game-btn btn-slate btn-sm is-disabled" disabled>已达上限</button>`;
+        } else {
+          const btnLabel = cfg.id === 'wall' ? '连续铺壁' : '部署';
+          btnHtml = `<button type="button" class="game-btn btn-green btn-sm ${canBuild ? '' : 'is-disabled'}" data-action="startBuild" data-type="${cfg.id}">${btnLabel}</button>`;
+        }
+
+        return `
+          <div class="p-card ${isLocked ? 'is-locked' : ''} ${isMaxed ? 'is-maxed' : ''}">
+            <div class="p-card-row">
+              <div class="item-thumb">
+                ${getBuildingIconSvg(cfg.id, 38)}
+              </div>
+              <div class="item-meta">
+                <div class="item-title-row">
+                  <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+                    <span class="item-title">${escapeHtml(cfg.name)}</span>
+                    <span class="item-size-pill">${cfg.size}×${cfg.size}</span>
+                  </div>
+                  <span class="item-count-tag">${curCount}/${maxCount}</span>
+                </div>
+                <div class="item-desc">${escapeHtml(cfg.desc || '')}</div>
+              </div>
+            </div>
+            <div class="item-actions-row">
+              <div>
+                <span class="price-tag ${canAfford ? '' : 'cant-afford'}">
+                  ${getIconSvg(useElixir ? 'elixir' : 'gold', 14)} ${formatNum(priceVal)}
+                </span>
+                <span class="time-tag"> · ${formatDuration(lv1.buildTimeSec)}</span>
+              </div>
+              ${btnHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    this.el.modalBody.innerHTML = `${summaryHtml}<div class="card-list">${cardsHtml}</div>`;
+  }
+
+  // ---- 2. 赛博兵营与义体研究 ----
+  _renderArmyModal(state, tab) {
+    const activeTab = tab || 'train';
+    this._setModalHeader(
+      '赛博兵营与科技',
+      'barracks',
+      [
+        { id: 'train', label: '训练战术部队' },
+        { id: 'research', label: '义体升级研究' },
+      ],
+      activeTab
+    );
+
+    const thLevel = getTHLevel(state);
+    const armyCap = getArmyCapacity(state);
+    const armyUsed = getArmyUsed(state);
+    const totalUsed = getTotalArmyUsed(state);
+    const queuedPop = Math.max(0, totalUsed - armyUsed);
+    const spellCap = getSpellCapacity(state);
+    const spellUsed = getSpellUsed(state);
+    const armyPct = Math.min(100, Math.round((totalUsed / Math.max(1, armyCap)) * 100));
+    const spellPct = Math.min(100, Math.round((spellUsed / Math.max(1, spellCap)) * 100));
+
+    const capHeader = `
+      <div class="section-summary-bar">
+        <div class="cap-progress-col">
+          <div class="cap-label-row">
+            <span>战术人口</span>
+            <span>${armyUsed}${queuedPop > 0 ? `(+${queuedPop})` : ''} / ${armyCap}</span>
+          </div>
+          <div class="cap-track"><div class="cap-fill" style="width:${armyPct}%"></div></div>
+        </div>
+        <div class="cap-progress-col">
+          <div class="cap-label-row">
+            <span>协议槽位</span>
+            <span>${spellUsed} / ${spellCap}</span>
+          </div>
+          <div class="cap-track"><div class="cap-fill is-spell" style="width:${spellPct}%"></div></div>
+        </div>
+      </div>
+    `;
+
+    if (activeTab === 'train') {
+      const queue = state.trainingQueue || [];
+      let queueHtml = '';
+      if (queue.length > 0) {
+        const first = queue[0];
+        const rem = Math.max(1, Math.ceil(first.remainingSec || 1));
+        const grouped = {};
+        for (const q of queue) grouped[q.troopId] = (grouped[q.troopId] || 0) + 1;
+        const chips = Object.entries(grouped)
+          .map(([tid, cnt]) => `<span class="queue-chip">${escapeHtml(TROOPS[tid]?.name || tid)} ×${cnt}</span>`)
+          .join('');
+        queueHtml = `<div class="queue-strip"><span>整备中(${rem}秒)：</span>${chips}</div>`;
+      }
+
+      const quickBar = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <div style="font-size:11.5px;color:#94a3b8;">配合赛博弈子出击，一键补满均衡编队</div>
+          <button type="button" class="game-btn btn-amber btn-sm ${totalUsed >= armyCap ? 'is-disabled' : ''}" data-action="quickTrain">
+            一键补满编队
+          </button>
+        </div>
+      `;
+
+      const troopCards = Object.values(TROOPS)
+        .map((t) => {
+          const locked = thLevel < (t.unlockTH || 1);
+          const curLv = (state.troopLevels && state.troopLevels[t.id]) || 1;
+          const lvCfg = getTroopLevelConfig(t.id, curLv);
+          const ownCount = (state.army && state.army[t.id]) || 0;
+          const canOne = !locked && totalUsed + t.housing <= armyCap && (state.elixir || 0) >= t.trainCostElixir;
+          const canFive = !locked && totalUsed + t.housing * 5 <= armyCap && (state.elixir || 0) >= t.trainCostElixir * 5;
+
+          return `
+            <div class="p-card ${locked ? 'is-locked' : ''}">
+              <div class="p-card-row">
+                <div class="item-thumb">
+                  ${getTroopIconSvg(t.id, 44)}
+                  <span class="item-thumb-badge">${curLv}级</span>
+                </div>
+                <div class="item-meta">
+                  <div class="item-title-row">
+                    <span class="item-title">${escapeHtml(t.name)}</span>
+                    <span class="item-count-tag">现役 ${ownCount}</span>
+                  </div>
+                  <div class="item-stats-line">
+                    <span>人口 ${t.housing}</span>
+                    <span>生命 ${lvCfg?.hp || 0}</span>
+                    <span>秒伤 ${lvCfg?.dps || 0}</span>
+                  </div>
+                  <div class="item-desc">${escapeHtml(t.desc || '')}</div>
+                </div>
+              </div>
+              <div class="item-actions-row">
+                <span class="price-tag ${(state.elixir || 0) >= t.trainCostElixir ? '' : 'cant-afford'}">
+                  ${getIconSvg('elixir', 14)} ${t.trainCostElixir} · ${t.trainTimeSec}秒
+                </span>
+                ${
+                  locked
+                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级中枢解锁</button>`
+                    : `<div style="display:flex;gap:6px;">
+                         <button type="button" class="game-btn btn-blue btn-xs ${canOne ? '' : 'is-disabled'}" data-action="trainTroop" data-troop="${t.id}" data-count="1">+1</button>
+                         <button type="button" class="game-btn btn-green btn-xs ${canFive ? '' : 'is-disabled'}" data-action="trainTroop" data-troop="${t.id}" data-count="5">+5</button>
+                       </div>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const spellCards = Object.values(SPELLS)
+        .map((sp) => {
+          const locked = thLevel < (sp.unlockTH || 2);
+          const ownCount = (state.spells && state.spells[sp.id]) || 0;
+          const canBrew = !locked && spellUsed < spellCap && (state.elixir || 0) >= sp.costElixir;
+          return `
+            <div class="p-card ${locked ? 'is-locked' : ''}">
+              <div class="p-card-row">
+                <div class="item-thumb">${getSpellIconSvg(sp.id, 40)}</div>
+                <div class="item-meta">
+                  <div class="item-title-row">
+                    <span class="item-title">${escapeHtml(sp.name)}</span>
+                    <span class="item-count-tag">库存 ${ownCount}</span>
+                  </div>
+                  <div class="item-desc">${escapeHtml(sp.desc || '')}</div>
+                </div>
+              </div>
+              <div class="item-actions-row">
+                <span class="price-tag ${(state.elixir || 0) >= sp.costElixir ? '' : 'cant-afford'}">
+                  ${getIconSvg('elixir', 14)} ${formatNum(sp.costElixir)} · 持续 ${sp.durationSec}秒
+                </span>
+                ${
+                  locked
+                    ? `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${sp.unlockTH}级中枢解锁</button>`
+                    : `<button type="button" class="game-btn btn-purple btn-xs ${canBrew ? '' : 'is-disabled'}" data-action="brewSpell" data-spell="${sp.id}">编译 +1</button>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      this.el.modalBody.innerHTML = `
+        ${capHeader}
+        ${queueHtml}
+        ${quickBar}
+        <div class="card-list">${troopCards}</div>
+        <div style="margin:12px 0 8px;font-size:12.5px;font-weight:900;color:#e879f9;">战术协议模块（战场任意位置投放）</div>
+        <div class="card-list">${spellCards}</div>
+      `;
+    } else {
+      const builtLab = (state.buildings || []).find((b) => b.type === 'lab' && b.status !== 'building');
+      const maxAllowedByLab = builtLab ? Math.min(5, builtLab.level + 2) : 2;
+      const labTip = !builtLab
+        ? `
+          <div class="army-check-banner">
+            <span>1→2级可直接改造强化；3级以上需建「义体实验室」</span>
+            <button type="button" class="game-btn btn-green btn-xs" data-action="gotoShopArmy">去部署</button>
+          </div>
+        `
+        : `<div class="army-check-banner"><span>消耗霓虹能源永久提升部队义体属性</span><span>实验室 ${builtLab.level}级</span></div>`;
+
+      const researchCards = Object.values(TROOPS)
+        .map((t) => {
+          const locked = thLevel < (t.unlockTH || 1);
+          const curLv = (state.troopLevels && state.troopLevels[t.id]) || 1;
+          const curCfg = getTroopLevelConfig(t.id, curLv);
+          const nextCfg = t.levels.find((l) => l.level === curLv + 1) || null;
+          const labBlocked = Boolean(nextCfg) && curLv + 1 > maxAllowedByLab;
+          const costElixir = nextCfg ? nextCfg.upgradeCostElixir || 0 : 0;
+          const canUpgrade = !locked && !labBlocked && Boolean(nextCfg) && (state.elixir || 0) >= costElixir;
+
+          const statsCompare = nextCfg
+            ? `<span>生命 ${curCfg.hp} <span class="stat-up">→ ${nextCfg.hp}</span></span>
+               <span>秒伤 ${curCfg.dps} <span class="stat-up">→ ${nextCfg.dps}</span></span>`
+            : `<span>生命 ${curCfg.hp}</span><span>秒伤 ${curCfg.dps}</span><span class="stat-up">已达满级</span>`;
+
+          let actionBtn = '';
+          if (locked) {
+            actionBtn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>${t.unlockTH}级中枢解锁</button>`;
+          } else if (!nextCfg) {
+            actionBtn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>已满级</button>`;
+          } else if (labBlocked) {
+            actionBtn = `<button type="button" class="game-btn btn-purple btn-xs is-disabled" data-action="upgradeTroop" data-troop="${t.id}">${builtLab ? `需${curLv - 1}级实验室` : '需建实验室'}</button>`;
+          } else {
+            actionBtn = `<button type="button" class="game-btn btn-purple btn-xs ${canUpgrade ? '' : 'is-disabled'}" data-action="upgradeTroop" data-troop="${t.id}">升级义体</button>`;
+          }
+
+          return `
+            <div class="p-card ${locked ? 'is-locked' : ''}">
+              <div class="p-card-row">
+                <div class="item-thumb">
+                  ${getTroopIconSvg(t.id, 44)}
+                  <span class="item-thumb-badge">${curLv}级</span>
+                </div>
+                <div class="item-meta">
+                  <div class="item-title-row">
+                    <span class="item-title">${escapeHtml(t.name)}</span>
+                    <span class="item-count-tag">${nextCfg ? `下一级 ${curLv + 1}级` : '满级'}</span>
+                  </div>
+                  <div class="item-stats-line">${statsCompare}</div>
+                </div>
+              </div>
+              <div class="item-actions-row">
+                <span class="price-tag ${(state.elixir || 0) >= costElixir ? '' : 'cant-afford'}">
+                  ${nextCfg ? `${getIconSvg('elixir', 14)} ${formatNum(costElixir)}` : '已改造至极限'}
+                </span>
+                ${actionBtn}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      this.el.modalBody.innerHTML = `${capHeader}${labTip}<div class="card-list">${researchCards}</div>`;
+    }
+  }
+
+  // ---- 3. 出征大厅（5 大模式集成：战役 / 掠夺 / 黑客入侵 / 弈战竞技场 / 守城演练） ----
+  _renderAttackModal(state, tab) {
+    const activeTab = tab || 'campaign';
+    this._setModalHeader(
+      '赛博出征大厅',
+      'swords',
+      [
+        { id: 'campaign', label: '战役' },
+        { id: 'hack', label: '黑客协议' },
+        { id: 'arena', label: '弈战竞技' },
+        { id: 'raid', label: '掠夺' },
+        { id: 'defense', label: '守城' },
+      ],
+      activeTab
+    );
+
+    const armyUsed = getArmyUsed(state);
+    const armyCap = getArmyCapacity(state);
+    const squad = getSquadHeroes(state);
+    const hasForces = squad.length > 0 || Object.values(state.army || {}).some((n) => n > 0);
+
+    const squadMiniAvatars = squad
+      .slice(0, 4)
+      .map(
+        (h) =>
+          `<span class="banner-hero-dot cost-${HEROES[h.heroId]?.cost || 1}">${getHeroPortraitSvg(h.heroId, 24)}</span>`
+      )
+      .join('');
+
+    const forcesBanner = hasForces
+      ? `
+        <div class="army-check-banner">
+          <div class="banner-forces-left">
+            <div class="banner-hero-row">${squadMiniAvatars}</div>
+            <span><b>${squad.length}</b> 弈子 · <b>${armyUsed}/${armyCap}</b> 兵力</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" class="game-btn btn-purple btn-xs" data-action="gotoTavern">换英雄</button>
+            <button type="button" class="game-btn btn-blue btn-xs" data-action="gotoArmy">补兵</button>
+          </div>
+        </div>
+      `
+      : `
+        <div class="army-check-banner is-empty">
+          <span>暂无出战部队，请先招募英雄或训练士兵！</span>
+          <button type="button" class="game-btn btn-green btn-xs" data-action="gotoArmy">去整备</button>
+        </div>
+      `;
+
+    if (activeTab === 'campaign') {
+      const starsMap = state.campaignStars || {};
+      const nextRecIdx = CAMPAIGN_LEVELS.findIndex((lv) => (starsMap[lv.id] || 0) < 3);
+      const listHtml = CAMPAIGN_LEVELS.map((lv, idx) => {
+        const bestStars = starsMap[lv.id] || 0;
+        const isRec = idx === (nextRecIdx >= 0 ? nextRecIdx : 0);
+        const starsHtml = [1, 2, 3].map((i) => `<span class="${i <= bestStars ? 's-on' : 's-off'}">★</span>`).join('');
+        const chipReward = lv.rewardChips || (24 + idx * 8);
+        return `
+          <div class="campaign-card ${isRec ? 'is-recommended' : ''}">
+            <div class="campaign-left">
+              <div class="campaign-head">
+                <span class="campaign-num">第${idx + 1}关</span>
+                <span class="campaign-name">${escapeHtml(lv.name)}</span>
+                ${isRec ? '<span class="rec-pill">推荐</span>' : ''}
+                <span class="stars-mini">${starsHtml}</span>
+              </div>
+              <div class="campaign-sub">${escapeHtml(lv.subtitle || '')} · ${lv.thLevel}级中枢 · ${escapeHtml(lv.difficulty || '标准')}</div>
+              <div class="campaign-rewards">
+                <span>${getIconSvg('gold', 13)} ${formatNum(lv.rewardGold)}</span>
+                <span>${getIconSvg('elixir', 13)} ${formatNum(lv.rewardElixir)}</span>
+                <span>${getIconSvg('chip', 13)} +${chipReward}</span>
+                ${lv.rewardGems ? `<span>${getIconSvg('gem', 13)} ${bestStars >= 3 ? '已领' : `+${lv.rewardGems}`}</span>` : ''}
+              </div>
+            </div>
+            <button type="button" class="game-btn btn-red btn-sm ${hasForces ? '' : 'is-disabled'}" data-action="startCampaign" data-level="${lv.id}">
+              突袭
+            </button>
+          </div>
+        `;
+      }).join('');
+      this.el.modalBody.innerHTML = `${forcesBanner}<div class="card-list">${listHtml}</div>`;
+      return;
+    }
+
+    if (activeTab === 'hack') {
+      const run = state.hackRun && state.hackRun.active ? state.hackRun : null;
+      const curWave = run ? run.waveIndex : 0;
+      const roadmapHtml = [1, 2, 3, 4, 5]
+        .map((w) => {
+          const cls = run ? (w < curWave ? 'is-done' : w === curWave ? 'is-current' : '') : '';
+          const label = w === 5 ? '第5波·主脑' : `第${w}波`;
+          return `<div class="hack-node ${cls}">${label}</div>`;
+        })
+        .join('');
+
+      if (!run) {
+        this.el.modalBody.innerHTML = `
+          ${forcesBanner}
+          <div class="raid-preview-box" style="border-color:rgba(163,230,53,0.65);">
+            <div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:4px;color:#bef264;font-size:12px;font-weight:900;">
+              ${getIconSvg('hack', 16)} 创新肉鸽远征 · 黑客入侵协议
+            </div>
+            <div class="raid-target-name">5 波连战 · 每波三选一篡改战场规则</div>
+            <div class="raid-target-sub">开局选银/金/棱彩强化协议：全息分身、电磁瘫痪、暗网虫群、轨道轰炸，越打越爽！</div>
+            <div class="hack-roadmap">${roadmapHtml}</div>
+            <div class="info-box" style="margin-bottom:12px;text-align:left;">
+              • 每波突破均可掠夺大量信用点、能源与 <b>赛博芯片</b>（用于酒馆高频刷高费弈子）。<br/>
+              • 通关全部 5 波额外斩获 <b>+60 赛博芯片</b> 与 <b>海量晶体宝石</b>！
+            </div>
+            <button type="button" class="game-btn btn-green ${hasForces ? '' : 'is-disabled'}" style="width:100%;" data-action="startHackRun">
+              ⚡ 启动黑客入侵协议！
+            </button>
+          </div>
+        `;
+      } else {
+        const waveBase = run.currentWaveBase;
+        const needPick = Array.isArray(run.pendingChoices) && run.pendingChoices.length > 0;
+        const augChips = (run.activeHacks || []).length
+          ? run.activeHacks.map((a) => `<span class="hack-aug-chip">⚡ ${escapeHtml(a.name)}</span>`).join('')
+          : `<span style="font-size:11px;color:#94a3b8;">尚未注入黑客协议，点击下方进行三选一</span>`;
+
+        this.el.modalBody.innerHTML = `
+          ${forcesBanner}
+          <div class="raid-preview-box" style="border-color:rgba(163,230,53,0.7);">
+            <div class="raid-target-name">第 ${run.waveIndex}/5 波 · ${escapeHtml(waveBase?.name || '黑客节点')}</div>
+            <div class="raid-target-sub">${escapeHtml(waveBase?.subtitle || '')}</div>
+            <div class="hack-roadmap">${roadmapHtml}</div>
+            <div style="font-size:11px;font-weight:800;color:#7dd3fc;">当前已叠加黑客协议：</div>
+            <div class="hack-augment-chips">${augChips}</div>
+            <div class="raid-loot-grid">
+              <div class="raid-stat-tile">
+                <div class="raid-stat-label">本波信用点</div>
+                <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(waveBase?.rewardGold || 0)}</div>
+              </div>
+              <div class="raid-stat-tile">
+                <div class="raid-stat-label">本波能源</div>
+                <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(waveBase?.rewardElixir || 0)}</div>
+              </div>
+              <div class="raid-stat-tile">
+                <div class="raid-stat-label">掉落芯片</div>
+                <div class="raid-stat-val">${getIconSvg('chip', 14)} +${waveBase?.rewardChips || 25}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="game-btn btn-slate" style="flex:0.8;" data-action="abandonHackRun">重置远征</button>
+              ${
+                needPick
+                  ? `<button type="button" class="game-btn btn-purple" style="flex:1.4;" data-action="openHackPicker">⚡ 选择本波强化协议</button>`
+                  : `<button type="button" class="game-btn btn-magenta ${hasForces ? '' : 'is-disabled'}" style="flex:1.4;" data-action="launchHackWave">突入第 ${run.waveIndex} 波！</button>`
+              }
+            </div>
+          </div>
+        `;
+      }
+      return;
+    }
+
+    if (activeTab === 'arena') {
+      const opp = this.actions.getCurrentArenaOpponent();
+      const arenaStats = state.arenaStats || { wins: 0, streak: 0, bestStreak: 0, rating: 1000 };
+      const myTraits = getActiveSquadTraits(state).filter((t) => t.active);
+      const myPortraits = squad
+        .map(
+          (h) => `
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <div style="width:46px;height:46px;border-radius:6px;overflow:hidden;border:1.5px solid ${(COST_META[HEROES[h.heroId]?.cost] || COST_META[1]).color};">
+              ${getHeroPortraitSvg(h.heroId, 46)}
+            </div>
+            <span style="font-size:9.5px;color:#fde047;font-weight:900;">${starString(h.star)}</span>
+          </div>
+        `
+        )
+        .join('');
+
+      this.el.modalBody.innerHTML = `
+        <div class="raid-preview-box" style="border-color:rgba(232,121,249,0.65);">
+          <div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:4px;color:#f0abfc;font-size:12px;font-weight:900;">
+            ${getIconSvg('arena', 16)} 创新 6×4 自走棋对决 · 赛博弈战竞技场
+          </div>
+          <div class="raid-target-name">当前对手：${escapeHtml(opp.name)}</div>
+          <div class="raid-target-sub">${escapeHtml(opp.title)} · 对手积分 ${opp.rating} · 难度 ${escapeHtml(opp.difficulty || '标准')}</div>
+
+          <div class="raid-loot-grid">
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">我的竞技分</div>
+              <div class="raid-stat-val" style="color:#67e8f9;">${arenaStats.rating || 1000}</div>
+            </div>
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">当前连胜</div>
+              <div class="raid-stat-val" style="color:#fde047;">${arenaStats.streak || 0} 场</div>
+            </div>
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">胜场芯片</div>
+              <div class="raid-stat-val">${getIconSvg('chip', 14)} +${opp.rewardChips || 35}</div>
+            </div>
+          </div>
+
+          <div style="margin:8px 0 6px;font-size:11.5px;font-weight:800;color:#7dd3fc;">我方出战赛博弈子（${squad.length} 名）：</div>
+          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">${myPortraits}</div>
+          <div style="display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+            ${
+              myTraits.length
+                ? myTraits.map((t) => `<span class="trait-chip-mini is-active">${getTraitIconSvg(t.id, 12)} ${escapeHtml(t.name)} ${t.count}</span>`).join('')
+                : '<span style="font-size:11px;color:#94a3b8;">前往酒馆凑齐羁绊威力更强</span>'
+            }
+          </div>
+
+          <div class="info-box" style="margin-bottom:12px;text-align:left;">
+            纯英雄弈子 6×4 全息棋盘对轰，<b>不消耗战术兵营士兵</b>！布阵阶段可自由换位抢占荧光签名格，每 3 连胜额外奖励 12 宝石！
+          </div>
+
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="game-btn btn-purple" style="flex:0.9;" data-action="gotoTavern">调整弈子</button>
+            <button type="button" class="game-btn btn-magenta" style="flex:1.4;" data-action="enterArenaPrep">进入 6×4 全息布阵！</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (activeTab === 'raid') {
+      const target = this.actions.getCurrentRaidTarget();
+      const rerollCost = this.actions.getRaidRerollCost();
+      const league = getLeague(state.trophies || 0);
+      const winTrophies = target.trophyGain || 24;
+
+      this.el.modalBody.innerHTML = `
+        ${forcesBanner}
+        <div class="raid-preview-box">
+          <div class="raid-target-name">${escapeHtml(target.name)}</div>
+          <div class="raid-target-sub">${escapeHtml(target.subtitle || '野外赛博据点')} · ${target.thLevel}级中枢 · 防御塔 ${target.buildings.filter((b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall').length} 座</div>
+          <div class="raid-loot-grid">
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">可掠夺信用点</div>
+              <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(target.rewardGold)}</div>
+            </div>
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">可掠夺能源</div>
+              <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(target.rewardElixir)}</div>
+            </div>
+            <div class="raid-stat-tile">
+              <div class="raid-stat-label">获胜奖杯</div>
+              <div class="raid-stat-val">${getIconSvg('trophy', 14)} +${winTrophies}</div>
+            </div>
+          </div>
+          <div class="info-box" style="margin-bottom:12px;text-align:left;">
+            当前段位 <b>${escapeHtml(league.name)}</b>：获胜额外奖励 ${getIconSvg('gold', 13)} ${formatNum(league.bonusGold || 0)} 信用点、${getIconSvg('elixir', 13)} ${formatNum(league.bonusElixir || 0)} 能源与赛博芯片！
+          </div>
+          <div style="display:flex;gap:9px;">
+            <button type="button" class="game-btn btn-amber" style="flex:1;" data-action="rerollRaid">
+              换目标 (${getIconSvg('gold', 13)}${rerollCost})
+            </button>
+            <button type="button" class="game-btn btn-red ${hasForces ? '' : 'is-disabled'}" style="flex:1;" data-action="startRaid">
+              立即突袭！
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // defense 守城演练
+    const preview = this.actions.getDefenseWavePreview();
+    const thLevel = getTHLevel(state);
+    const defCount = (state.buildings || []).filter(
+      (b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall'
+    ).length;
+    const wallCount = getBuildingCount(state, 'wall');
+
+    const grouped = preview.summary ? { ...preview.summary } : {};
+    if (Object.keys(grouped).length === 0) {
+      for (const w of preview.enemyWave || []) {
+        grouped[w.troopId] = (grouped[w.troopId] || 0) + (w.count || 0);
+      }
+    }
+    const waveChips = Object.entries(grouped)
+      .map(
+        ([tid, cnt]) => `<span class="wave-chip">${getTroopIconSvg(tid, 18)} ${escapeHtml(TROOPS[tid]?.name || tid)} ×${cnt}</span>`
+      )
+      .join('');
+
+    this.el.modalBody.innerHTML = `
+      <div class="raid-preview-box">
+        <div class="raid-target-name">${escapeHtml(preview.title || `第 ${(state.defenseWins || 0) + 1} 波入侵演练`)}</div>
+        <div class="raid-target-sub">${escapeHtml(preview.subtitle || '敌军将从四周突袭你的主城防线')}（演练不扣仓库资源）</div>
+        <div class="wave-chip-list">${waveChips}</div>
+        <div class="raid-loot-grid">
+          <div class="raid-stat-tile">
+            <div class="raid-stat-label">守胜信用点</div>
+            <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(preview.rewardGold)}</div>
+          </div>
+          <div class="raid-stat-tile">
+            <div class="raid-stat-label">守胜能源</div>
+            <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(preview.rewardElixir)}</div>
+          </div>
+          <div class="raid-stat-tile">
+            <div class="raid-stat-label">宝石赏金</div>
+            <div class="raid-stat-val">${getIconSvg('gem', 14)} +${preview.rewardGems}</div>
+          </div>
+        </div>
+        <div class="info-box" style="margin-bottom:12px;text-align:left;">
+          当前防线：<b>${thLevel}级中枢塔</b> · 防御塔 <b>${defCount}</b> 座 · 激光防壁 <b>${wallCount}</b> 段 · 守胜 <b>${state.defenseWins || 0}</b> 次。
+        </div>
+        <div style="display:flex;gap:9px;">
+          <button type="button" class="game-btn btn-slate" style="flex:1;" data-action="closeModal">调整布防</button>
+          <button type="button" class="game-btn btn-red" style="flex:1;" data-action="startDefense">迎接挑战！</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---- 4. 成长任务 ----
+  _renderQuestsModal(state) {
+    this._setModalHeader('都市成长任务', 'quest');
+    const claimed = state.claimedQuests || {};
+
+    const sorted = [...QUESTS].sort((a, b) => {
+      const pa = getQuestProgress(state, a);
+      const pb = getQuestProgress(state, b);
+      if (pa.canClaim !== pb.canClaim) return pa.canClaim ? -1 : 1;
+      if (pa.claimed !== pb.claimed) return pa.claimed ? 1 : -1;
+      return 0;
+    });
+
+    const cards = sorted
+      .map((q) => {
+        const p = getQuestProgress(state, q);
+        const pct = Math.min(100, Math.round((p.current / Math.max(1, p.target)) * 100));
+        const rewardParts = [];
+        if (q.rewardGems) rewardParts.push(`${getIconSvg('gem', 13)} +${q.rewardGems}`);
+        if (q.rewardChips) rewardParts.push(`${getIconSvg('chip', 13)} +${q.rewardChips}`);
+        if (q.rewardGold) rewardParts.push(`${getIconSvg('gold', 13)} +${formatNum(q.rewardGold)}`);
+        if (q.rewardElixir) rewardParts.push(`${getIconSvg('elixir', 13)} +${formatNum(q.rewardElixir)}`);
+
+        let btn = '';
+        if (p.claimed) {
+          btn = `<button type="button" class="game-btn btn-slate btn-xs is-disabled" disabled>已领取</button>`;
+        } else if (p.canClaim) {
+          btn = `<button type="button" class="game-btn btn-green btn-sm" data-action="claimQuest" data-quest="${q.id}">领取</button>`;
+        } else {
+          btn = `<button type="button" class="game-btn btn-blue btn-xs is-disabled" disabled>进行中</button>`;
+        }
+
+        return `
+          <div class="quest-card ${p.canClaim ? 'is-claimable' : ''} ${p.claimed ? 'is-claimed' : ''}">
+            <div class="quest-left">
+              <div class="quest-title">${escapeHtml(q.name || q.title)}</div>
+              ${q.desc ? `<div class="item-desc">${escapeHtml(q.desc)}</div>` : ''}
+              <div class="quest-reward-line">奖励：${rewardParts.join(' ')}</div>
+              <div class="quest-prog-row">
+                <div class="cap-track" style="flex:1;"><div class="cap-fill" style="width:${pct}%"></div></div>
+                <span class="quest-prog-text">${p.current}/${p.target}</span>
+              </div>
+            </div>
+            ${btn}
+          </div>
+        `;
+      })
+      .join('');
+
+    this.el.modalBody.innerHTML = `<div class="card-list">${cards}</div>`;
+  }
+
+  // ---- 5. 段位荣誉 ----
+  _renderLeaguesModal(state) {
+    this._setModalHeader('赛博联赛与战绩', 'trophy');
+    const curLeague = getLeague(state.trophies || 0);
+    const totalStars = Object.values(state.campaignStars || {}).reduce((sum, s) => sum + (s || 0), 0);
+
+    const head = `
+      <div class="section-summary-bar">
+        <div style="display:flex;align-items:center;gap:9px;">
+          ${getLeagueBadgeSvg(curLeague)}
+          <div>
+            <div style="font-size:13.5px;font-weight:900;color:#f8fafc;">${escapeHtml(curLeague.name)} · ${state.trophies || 0} 奖杯</div>
+            <div style="font-size:11px;color:#94a3b8;">战役 ${totalStars}/${CAMPAIGN_LEVELS.length * 3}星 · 竞技分 ${state.arenaStats?.rating || 1000} · 守城胜 ${state.defenseWins || 0}次</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const list = LEAGUES.map((lg) => {
+      const isCur = lg.name === curLeague.name;
+      return `
+        <div class="quest-card ${isCur ? 'is-claimable' : ''}">
+          <div style="display:flex;align-items:center;gap:9px;">
+            ${getLeagueBadgeSvg(lg)}
+            <div>
+              <div class="quest-title">${escapeHtml(lg.name)} ${isCur ? '（当前）' : ''}</div>
+              <div class="quest-reward-line">
+                门槛 ${lg.minTrophies} 奖杯 · 胜场赏金 ${getIconSvg('gold', 13)}${formatNum(lg.bonusGold)} ${getIconSvg('elixir', 13)}${formatNum(lg.bonusElixir)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    this.el.modalBody.innerHTML = `${head}<div class="card-list">${list}</div>`;
+  }
+
+  // ---- 6. 系统设置与存档 ----
+  _renderSettingsModal(state) {
+    this._setModalHeader('系统终端与存档', 'settings');
+    const audioOn = this.actions.isAudioEnabled();
+    const saveCode = exportSaveCode(state);
+
+    this.el.modalBody.innerHTML = `
+      <div class="card-list">
+        <div class="p-card">
+          <div class="item-actions-row">
+            <div>
+              <div class="item-title">赛博电子音效</div>
+              <div class="item-desc">纯合成高能大招、升星与枪炮音效</div>
+            </div>
+            <button type="button" class="game-btn ${audioOn ? 'btn-green' : 'btn-red'} btn-sm" data-action="toggleAudioInModal">
+              ${audioOn ? '已开启' : '已静音'}
+            </button>
+          </div>
+        </div>
+
+        <div class="p-card">
+          <div class="item-title">存档备份与迁移</div>
+          <div class="item-desc">自动保存于本机浏览器，支持粘贴存档码跨设备恢复进度。</div>
+          <textarea id="save-code-box" class="save-textarea" spellcheck="false">${escapeHtml(saveCode)}</textarea>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button type="button" class="game-btn btn-blue btn-sm" style="flex:1;" data-action="copySave">复制存档码</button>
+            <button type="button" class="game-btn btn-green btn-sm" style="flex:1;" data-action="importSave">导入恢复</button>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <b>赛博之城操作指南：</b><br/>
+          • <b>弈子酒馆</b>：刷新黑市卡池，集齐 3 张同星英雄自动升级 2★/3★，并激活 7 大赛博羁绊。<br/>
+          • <b>黑客入侵</b>：5 波肉鸽远征，每波三选一篡改规则，狂揽赛博芯片。<br/>
+          • <b>弈战竞技场</b>：6×4 全息棋盘自由布阵，观赏赛博英雄蓝条满释放华丽大招！
+        </div>
+
+        <div class="p-card">
+          <div class="item-actions-row">
+            <div>
+              <div class="item-title">重置都市档案</div>
+              <div class="item-desc">清空当前所有建筑、英雄弈子与关卡记录</div>
+            </div>
+            <button type="button" class="game-btn btn-red btn-sm" data-action="requestReset">重新开始</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  _handleModalClick(e) {
+    const btn = e.target.closest('[data-action]');
+    if (!btn || btn.disabled) return;
+    const action = btn.getAttribute('data-action');
+
+    switch (action) {
+      case 'closeModal':
+        this.closeModal();
+        break;
+      case 'toggleTraitTip': {
+        const tid = btn.getAttribute('data-trait');
+        this.selectedTraitDetailId = this.selectedTraitDetailId === tid ? null : tid;
+        this.actions.onUiTap();
+        this.renderActiveModal(true);
+        break;
+      }
+      case 'rollShop':
+        this.actions.onRollHeroShop(btn.getAttribute('data-chip') === '1');
+        break;
+      case 'buyHero':
+        this.actions.onBuyHeroOffer(Number(btn.getAttribute('data-idx')));
+        break;
+      case 'toggleSquad':
+        this.actions.onToggleHeroSquad(btn.getAttribute('data-uid'));
+        break;
+      case 'sellHero':
+        this.actions.onSellHero(btn.getAttribute('data-uid'));
+        break;
+      case 'startBuild':
+        this.actions.onStartBuild(btn.getAttribute('data-type'));
+        break;
+      case 'quickTrain':
+        this.actions.onQuickTrain();
+        break;
+      case 'trainTroop':
+        this.actions.onTrainTroop(btn.getAttribute('data-troop'), Number(btn.getAttribute('data-count') || 1));
+        break;
+      case 'brewSpell':
+        this.actions.onBrewSpell(btn.getAttribute('data-spell'));
+        break;
+      case 'upgradeTroop':
+        this.actions.onUpgradeTroop(btn.getAttribute('data-troop'));
+        break;
+      case 'gotoShopArmy':
+        this.openModal('shop', 'army');
+        break;
+      case 'gotoArmy':
+        this.openModal('army', 'train');
+        break;
+      case 'gotoTavern':
+        this.openModal('tavern');
+        break;
+      case 'startCampaign':
+        this.actions.onStartCampaign(Number(btn.getAttribute('data-level')));
+        break;
+      case 'startHackRun':
+        this.actions.onStartHackRun();
+        break;
+      case 'openHackPicker':
+        this.actions.onOpenHackPicker();
+        break;
+      case 'launchHackWave':
+        this.actions.onLaunchHackWave();
+        break;
+      case 'abandonHackRun':
+        this.actions.onAbandonHackRun();
+        break;
+      case 'enterArenaPrep':
+        this.actions.onEnterArenaPrep();
+        break;
+      case 'rerollRaid':
+        this.actions.onRerollRaid();
+        break;
+      case 'startRaid':
+        this.actions.onStartRaid();
+        break;
+      case 'startDefense':
+        this.actions.onStartDefense();
+        break;
+      case 'claimQuest':
+        this.actions.onClaimQuest(btn.getAttribute('data-quest'));
+        break;
+      case 'toggleAudioInModal':
+        this.actions.onToggleAudio();
+        this.renderActiveModal(true);
+        break;
+      case 'copySave': {
+        const box = document.getElementById('save-code-box');
+        if (box) {
+          box.select();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(box.value).then(
+              () => this.showToast('存档码已复制到剪贴板！', 'success'),
+              () => this.showToast('已选中存档码，请长按复制', 'info')
+            );
+          } else {
+            try {
+              document.execCommand('copy');
+              this.showToast('存档码已复制到剪贴板！', 'success');
+            } catch {
+              this.showToast('已选中存档码，请手动复制', 'info');
+            }
+          }
+        }
+        break;
+      }
+      case 'importSave': {
+        const box = document.getElementById('save-code-box');
+        if (box) this.actions.onImportSave(box.value.trim());
+        break;
+      }
+      case 'requestReset':
+        this.showConfirmDialog({
+          title: '确认重置档案？',
+          message: '此操作会清空当前所有设施、赛博弈子、奖杯与关卡记录，且无法撤销！',
+          confirmText: '确认重置',
+          confirmStyle: 'btn-red',
+          onConfirm: () => this.actions.onResetGame(),
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ==================== 黑客终端 · 三选一强化协议弹层 ====================
+
+  showHackAugmentPicker(hackRun) {
+    if (!hackRun || !Array.isArray(hackRun.pendingChoices) || hackRun.pendingChoices.length === 0) return;
+    this.clearToasts();
+    this.closeModal(true);
+
+    const activeBarHtml = (hackRun.activeHacks || []).length
+      ? `<div class="hack-owned-strip">${hackRun.activeHacks
+          .map((a) => `<span class="hack-owned-chip">⚡ ${escapeHtml(a.name)}</span>`)
+          .join('')}</div>`
+      : '';
+
+    const rerollsLeft = hackRun.rerollsLeft ?? 0;
+
+    const choicesHtml = hackRun.pendingChoices
+      .map((aug) => {
+        const tier = aug.tier || 'silver';
+        const tierText = aug.tierLabel || (tier === 'prismatic' ? '棱彩协议' : tier === 'gold' ? '金阶协议' : '银阶协议');
+        return `
+          <button type="button" class="hack-choice-card tier-${tier}" data-hack-pick="${aug.id}">
+            <div class="hack-choice-icon">${getHackIconSvg(aug.effectKey || tier, 48, tier)}</div>
+            <div class="hack-choice-body">
+              <div class="hack-choice-head">
+                <span class="hack-choice-name">${escapeHtml(aug.name)}</span>
+                <span class="hack-tier-pill">${escapeHtml(tierText)}</span>
+              </div>
+              <div class="hack-choice-desc">${escapeHtml(aug.desc)}</div>
+              <div class="hack-choice-cta">注入 →</div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    this.el.hackPickerPanel.innerHTML = `
+      <div class="hack-picker-header">
+        <span class="hack-picker-tag">⚡ 黑客终端 · 第 ${hackRun.waveIndex} / ${hackRun.totalWaves || 5} 波</span>
+        <h2 class="hack-picker-title">选择一项黑客强化协议</h2>
+        <div class="hack-picker-sub">所选协议永久叠加于本次 5 波远征，点击即可注入开战</div>
+        ${activeBarHtml}
+      </div>
+      <div class="hack-choice-list">${choicesHtml}</div>
+      <div class="hack-picker-actions">
+        <button type="button" class="game-btn btn-blue btn-sm ${rerollsLeft > 0 ? '' : 'is-disabled'}" data-hack-reroll="1" ${rerollsLeft > 0 ? '' : 'disabled'}>
+          ${getIconSvg('reroll', 13)} 免费重随 (${rerollsLeft})
+        </button>
+        <button type="button" class="game-btn btn-slate btn-sm" data-hack-close="1">稍后再选</button>
+      </div>
+    `;
+
+    this.el.hackPickerBackdrop.classList.remove('hidden');
+  }
+
+  hideHackPicker() {
+    this.el.hackPickerBackdrop.classList.add('hidden');
+  }
+
+  // ==================== 战报结算 / 离线收益 / 确认框 ====================
+
+  showBattleResult(result, extra = {}) {
+    this.clearToasts();
+    this.hideBattleTip();
+
+    const mode = result.mode || 'attack';
+    const isDefense = mode === 'defense';
+    const isArena = mode === 'arena';
+    const isHack = mode === 'hack';
+    const isCampaign = mode === 'attack' && result.levelId != null && result.levelId !== '';
+    const victory = Boolean(result.victory);
+
+    let title = victory ? '大获全胜！' : '突袭受挫';
+    if (isDefense) title = victory ? '防线告捷！' : '防线失守';
+    else if (isArena) title = victory ? '弈战完胜！' : '惜败对手';
+    else if (isHack) title = extra.hackAdvance?.runVictory ? '五波完美破译！' : victory ? '节点突破成功！' : '入侵中断';
+
+    const stars = Math.max(0, Math.min(3, result.stars || 0));
+    const applied = extra.applied || null;
+    const hackAdv = extra.hackAdvance || null;
+
+    const displayGold = isHack
+      ? hackAdv?.goldAdded ?? result.lootedGold ?? 0
+      : applied
+        ? (result.lootedGold || 0) + (applied.leagueBonusGold || 0)
+        : result.lootedGold || 0;
+    const displayElixir = isHack
+      ? hackAdv?.elixirAdded ?? result.lootedElixir ?? 0
+      : applied
+        ? (result.lootedElixir || 0) + (applied.leagueBonusElixir || 0)
+        : result.lootedElixir || 0;
+    const displayChips = isHack
+      ? hackAdv?.chipsAdded ?? result.rewardChips ?? 0
+      : applied?.chipsAdded ?? result.rewardChips ?? 0;
+    const displayGems = isHack
+      ? hackAdv?.gemsAdded ?? 0
+      : applied?.gemsAdded ?? result.bonusGems ?? 0;
+
+    const pctInt = Math.floor(result.destructionPct || 0);
+    let subtitle = `${escapeHtml(result.opponentName || '')} · 摧毁率 ${pctInt}%`;
+    if (isDefense) {
+      subtitle = `${escapeHtml(result.opponentName || '家园防线演练')} · 防线完整度 ${Math.max(0, 100 - pctInt)}%`;
+    } else if (isArena) {
+      subtitle = `${escapeHtml(result.opponentName || '赛博弈战')} · 存活 ${result.alliesAlive ?? 0} 名弈子`;
+    } else if (isHack) {
+      subtitle = `第 ${result.waveIndex || 1}/5 波 · ${escapeHtml(result.opponentName || '')} · 摧毁率 ${pctInt}%`;
+    }
+
+    let metricsHtml = '';
+    if (isArena) {
+      const rDelta = applied?.ratingDelta ?? result.ratingDelta ?? 0;
+      const rStr = rDelta >= 0 ? `+${rDelta}` : `${rDelta}`;
+      metricsHtml = `
+        <div class="result-metric">
+          <div class="result-metric-label">竞技积分</div>
+          <div class="result-metric-val" style="color:${rDelta >= 0 ? '#a3e635' : '#fb7185'};">${rStr} (${applied?.newRating || 1000})</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">赛博芯片</div>
+          <div class="result-metric-val" style="color:#67e8f9;">${getIconSvg('chip', 15)} +${formatNum(displayChips)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">获得信用点</div>
+          <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">当前连胜</div>
+          <div class="result-metric-val" style="color:#fde047;">${applied?.streak || 0} 连胜${displayGems > 0 ? ` (+${displayGems}宝石)` : ''}</div>
+        </div>
+      `;
+    } else if (isHack) {
+      metricsHtml = `
+        <div class="result-metric">
+          <div class="result-metric-label">掠夺信用点</div>
+          <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">掠夺能源</div>
+          <div class="result-metric-val">${getIconSvg('elixir', 15)} +${formatNum(displayElixir)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">掉落芯片</div>
+          <div class="result-metric-val" style="color:#67e8f9;">${getIconSvg('chip', 15)} +${formatNum(displayChips)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">宝石奖励</div>
+          <div class="result-metric-val" style="color:#6ee7b7;">${getIconSvg('gem', 15)} +${formatNum(displayGems)}</div>
+        </div>
+      `;
+    } else {
+      const ratingText = stars >= 3 ? '三星完胜' : stars === 2 ? '二星通关' : stars === 1 ? '一星过关' : '再接再厉';
+      const trophyDelta = applied ? Number(applied.trophyDelta || 0) : Number(result.trophyDelta || 0);
+      const trophyStr = trophyDelta > 0 ? `+${trophyDelta}` : `${trophyDelta}`;
+      const thirdMetric = isCampaign
+        ? `<div class="result-metric"><div class="result-metric-label">关卡评级</div><div class="result-metric-val" style="color:${stars > 0 ? '#fde047' : '#94a3b8'};">${ratingText}</div></div>`
+        : `<div class="result-metric"><div class="result-metric-label">奖杯变化</div><div class="result-metric-val" style="color:${trophyDelta >= 0 ? '#a3e635' : '#fb7185'};">${getIconSvg('trophy', 15)} ${trophyStr}</div></div>`;
+
+      metricsHtml = `
+        <div class="result-metric">
+          <div class="result-metric-label">${isDefense ? '守城信用点' : '获得信用点'}</div>
+          <div class="result-metric-val">${getIconSvg('gold', 15)} +${formatNum(displayGold)}</div>
+        </div>
+        <div class="result-metric">
+          <div class="result-metric-label">${isDefense ? '守城能源' : '获得能源'}</div>
+          <div class="result-metric-val">${getIconSvg('elixir', 15)} +${formatNum(displayElixir)}</div>
+        </div>
+        ${thirdMetric}
+        <div class="result-metric">
+          <div class="result-metric-label">${displayGems > 0 ? '宝石奖励' : '掉落芯片'}</div>
+          <div class="result-metric-val" style="color:#67e8f9;">
+            ${displayGems > 0 ? `${getIconSvg('gem', 15)} +${displayGems}` : `${getIconSvg('chip', 15)} +${displayChips}`}
+          </div>
+        </div>
+      `;
+    }
+
+    let secondaryBtn = '';
+    if (isHack && victory && hackAdv && !hackAdv.runFinished) {
+      secondaryBtn = `<button type="button" class="game-btn btn-purple" id="btn-res-hack-next">⚡ 选下波强化</button>`;
+    } else if (isArena) {
+      secondaryBtn = `<button type="button" class="game-btn btn-magenta" id="btn-res-arena-again">再战一局</button>`;
+    } else if (isCampaign && victory && extra.nextCampaignId) {
+      secondaryBtn = `<button type="button" class="game-btn btn-amber" id="btn-res-next">挑战下一关</button>`;
+    }
+
+    const promoHtml = extra.promotedLeague
+      ? `<div class="result-promo-badge">段位晋升！荣登「${escapeHtml(extra.promotedLeague.name)}」！</div>`
+      : '';
+
+    this.el.overlayCard.innerHTML = `
+      <h2 class="result-banner-title ${victory ? 'is-victory' : 'is-defeat'}">${title}</h2>
+      <div class="result-subtitle">${subtitle}</div>
+
+      <div class="result-stars-stage" id="result-stars-stage">
+        <span class="rstar">★</span>
+        <span class="rstar">★</span>
+        <span class="rstar">★</span>
+      </div>
+
+      <div class="result-body-sheet">
+        <div class="result-metrics">${metricsHtml}</div>
+        ${promoHtml}
+      </div>
+
+      <div class="result-actions">
+        <button type="button" class="game-btn btn-green" id="btn-res-home">返回据点</button>
+        ${secondaryBtn}
+      </div>
+    `;
+
+    this.el.overlayBackdrop.classList.remove('hidden');
+
+    const starNodes = this.el.overlayCard.querySelectorAll('.rstar');
+    for (let i = 0; i < stars; i++) {
+      setTimeout(() => {
+        if (starNodes[i]) starNodes[i].classList.add('lit');
+        this.actions.onPlayStarSfx();
+      }, 90 + i * 130);
+    }
+
+    document.getElementById('btn-res-home')?.addEventListener('click', () => {
+      this.hideOverlay();
+      this.actions.onReturnVillage();
+    });
+    document.getElementById('btn-res-next')?.addEventListener('click', () => {
+      this.hideOverlay();
+      this.actions.onReturnVillage();
+      this.actions.onStartCampaign(extra.nextCampaignId);
+    });
+    document.getElementById('btn-res-hack-next')?.addEventListener('click', () => {
+      this.hideOverlay();
+      this.actions.onReturnVillage();
+      this.actions.onOpenHackPicker();
+    });
+    document.getElementById('btn-res-arena-again')?.addEventListener('click', () => {
+      this.hideOverlay();
+      this.actions.onReturnVillage();
+      this.actions.onEnterArenaPrep(true);
+    });
+  }
+
+  showOfflineSummary(summary) {
+    if (!summary) return;
+    const goldGained = Math.floor(summary.goldGained || 0);
+    const elixirGained = Math.floor(summary.elixirGained || 0);
+    if (goldGained <= 0 && elixirGained <= 0) return;
+    this.clearToasts();
+
+    this.el.overlayCard.innerHTML = `
+      <h2 class="result-banner-title is-victory">欢迎回归指挥官！</h2>
+      <div class="result-subtitle">在你离线的 ${formatDuration(summary.seconds || 60)} 中，赛博矿机持续产出丰厚资源</div>
+      <div class="result-body-sheet">
+        <div class="result-metrics">
+          <div class="result-metric">
+            <div class="result-metric-label">离线信用点</div>
+            <div class="result-metric-val">${getIconSvg('gold', 17)} +${formatNum(goldGained)}</div>
+          </div>
+          <div class="result-metric">
+            <div class="result-metric-label">离线霓虹能源</div>
+            <div class="result-metric-val">${getIconSvg('elixir', 17)} +${formatNum(elixirGained)}</div>
+          </div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="game-btn btn-amber" id="btn-offline-collect">一键收入金库</button>
+      </div>
+    `;
+    this.el.overlayBackdrop.classList.remove('hidden');
+    document.getElementById('btn-offline-collect')?.addEventListener('click', () => {
+      this.hideOverlay();
+      this.actions.onCollectAll();
+    });
+  }
+
+  showConfirmDialog({ title, message, confirmText = '确认', confirmStyle = 'btn-red', onConfirm }) {
+    this.clearToasts();
+    this.el.overlayCard.innerHTML = `
+      <h2 class="result-banner-title is-victory" style="font-size:20px;">${escapeHtml(title)}</h2>
+      <div class="result-body-sheet" style="font-size:13px;line-height:1.55;">${escapeHtml(message)}</div>
+      <div class="result-actions">
+        <button type="button" class="game-btn btn-slate" id="btn-confirm-no">取消</button>
+        <button type="button" class="game-btn ${confirmStyle}" id="btn-confirm-yes">${escapeHtml(confirmText)}</button>
+      </div>
+    `;
+    this.el.overlayBackdrop.classList.remove('hidden');
+
+    document.getElementById('btn-confirm-no')?.addEventListener('click', () => {
+      this.actions.onUiTap();
+      this.hideOverlay();
+    });
+    document.getElementById('btn-confirm-yes')?.addEventListener('click', () => {
+      this.hideOverlay();
+      if (onConfirm) onConfirm();
+    });
+  }
+
+  hideOverlay() {
+    this.el.overlayBackdrop.classList.add('hidden');
+  }
+}

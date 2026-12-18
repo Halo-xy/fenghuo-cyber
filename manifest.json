@@ -1,0 +1,19 @@
+{
+  "name": "烽火部落：赛博之城",
+  "short_name": "烽火部落",
+  "description": "赛博都市建造、金铲铲风弈子羁绊养成与多模式策略攻防手游",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050811",
+  "theme_color": "#070c17",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23070c17' stroke='%2322d3ee' stroke-width='6'/%3E%3Cpolygon points='64,14 108,39 108,89 64,114 20,89 20,39' fill='%230f172a' stroke='%23f43f5e' stroke-width='5'/%3E%3Cpolygon points='64,34 86,64 64,94 42,64' fill='%2322d3ee' stroke='%23fef08a' stroke-width='4'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

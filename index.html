@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070c17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="烽火部落" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>烽火部落：赛博之城</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23070c17' stroke='%2322d3ee' stroke-width='4'/%3E%3Cpolygon points='32,8 54,20 54,44 32,56 10,44 10,20' fill='%23111c33' stroke='%23f43f5e' stroke-width='3'/%3E%3Cpolygon points='32,18 43,32 32,46 21,32' fill='%2322d3ee' stroke='%23fef08a' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- 全屏 2.5D 赛博浮空都市 / 全息竞技场画布 -->
+    <canvas id="game-canvas" aria-label="烽火部落：赛博之城游戏画面"></canvas>
+
+    <!-- 全局轻提示 -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- 升星突破祝贺横幅 -->
+    <div id="starup-banner" class="starup-banner hidden" aria-live="assertive"></div>
+
+    <!-- 建造 / 移动放置确认浮条 -->
+    <div id="placement-bar" class="placement-bar hidden" role="region" aria-label="建筑部署操作">
+      <div class="placement-info">
+        <span id="placement-title" class="placement-title">选择空位部署设施</span>
+        <span id="placement-sub" class="placement-sub">点击绿色全息网格调整位置，确认后落地</span>
+      </div>
+      <div class="placement-actions">
+        <button id="btn-place-cancel" class="game-btn btn-red btn-sm" type="button">✕ 取消</button>
+        <button id="btn-place-confirm" class="game-btn btn-green btn-sm" type="button">✓ 部署</button>
+      </div>
+    </div>
+
+    <!-- ================= 主城 HUD ================= -->
+    <div id="village-hud" class="hud-layer">
+      <!-- 顶部战术栏 -->
+      <header class="top-hud">
+        <!-- 左侧：段位、奖杯、中枢等级 -->
+        <button id="btn-player-status" class="player-badge" type="button" aria-label="据点概览">
+          <div id="league-shield" class="league-shield"></div>
+          <div class="player-meta">
+            <div class="player-trophy-row">
+              <span id="hud-trophies" class="trophy-num">0</span>
+              <span id="hud-league-name" class="league-tag">青铜</span>
+            </div>
+            <div class="player-th-row">
+              <span id="hud-th-badge" class="th-pill">1级中枢</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- 中间：紧致双资源进度条 + 芯片/宝石/工人/兵力 -->
+        <div class="resources-cluster">
+          <div class="resource-bars-row">
+            <div class="res-bar res-gold" title="信用点">
+              <span class="res-icon" data-icon="gold"></span>
+              <div class="res-track">
+                <div id="bar-gold-fill" class="res-fill fill-gold" style="width: 40%"></div>
+                <span id="hud-gold-text" class="res-value">0/0</span>
+              </div>
+            </div>
+            <div class="res-bar res-elixir" title="霓虹能源">
+              <span class="res-icon" data-icon="elixir"></span>
+              <div class="res-track">
+                <div id="bar-elixir-fill" class="res-fill fill-elixir" style="width: 40%"></div>
+                <span id="hud-elixir-text" class="res-value">0/0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-mini-row">
+            <div class="mini-pill pill-chips" title="赛博芯片">
+              <span class="mini-icon" data-icon="chip"></span>
+              <span id="hud-chips" class="mini-val">120</span>
+            </div>
+            <div class="mini-pill pill-gems" title="晶体宝石">
+              <span class="mini-icon" data-icon="gem"></span>
+              <span id="hud-gems" class="mini-val">80</span>
+            </div>
+            <div class="mini-pill pill-builders" title="空闲工程机械">
+              <span class="mini-icon" data-icon="builder"></span>
+              <span id="hud-builders" class="mini-val">2/2</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右上角工具按钮 -->
+        <div class="top-tools">
+          <button id="btn-audio" class="icon-btn" type="button" aria-label="音效开关" title="开关音效"></button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="系统设置" title="系统设置"></button>
+        </div>
+      </header>
+
+      <!-- 右侧悬浮快捷按钮 -->
+      <div class="side-quick-stack">
+        <button id="btn-collect-all" class="collect-fab hidden" type="button">
+          <span class="collect-fab-icon" data-icon="collect"></span>
+          <span class="collect-fab-text">一键收取</span>
+          <span id="collect-fab-amount" class="collect-fab-badge">+0</span>
+        </button>
+        <button id="btn-recenter" class="mini-fab" type="button" aria-label="视角回正" title="视角回正"></button>
+      </div>
+
+      <!-- 轻量化新手引导气泡 -->
+      <div id="tutorial-banner" class="tutorial-banner hidden" role="status">
+        <div class="tutorial-step-dot" id="tutorial-step-num">1/4</div>
+        <div class="tutorial-content">
+          <div id="tutorial-title" class="tutorial-title">战术指引</div>
+          <div id="tutorial-desc" class="tutorial-desc">点击矿机上方晶体收取信用点与能源</div>
+        </div>
+        <button id="btn-tutorial-skip" class="tutorial-skip" type="button">跳过</button>
+      </div>
+
+      <!-- 选中建筑底部精简信息卡 -->
+      <section id="building-card" class="building-card hidden" aria-label="设施详情">
+        <div class="bcard-header">
+          <div id="bcard-icon" class="bcard-icon"></div>
+          <div class="bcard-info">
+            <div class="bcard-title-row">
+              <span id="bcard-name" class="bcard-name">霓虹中枢塔</span>
+              <span id="bcard-level" class="bcard-level">1级</span>
+              <span id="bcard-status" class="bcard-status hidden">构建中</span>
+            </div>
+            <div id="bcard-stats" class="bcard-stats">耐久 1200</div>
+          </div>
+          <button id="btn-bcard-close" class="bcard-close" type="button" aria-label="关闭卡片">✕</button>
+        </div>
+        <div id="bcard-progress-wrap" class="bcard-progress-wrap hidden">
+          <div class="bcard-progress-track">
+            <div id="bcard-progress-fill" class="bcard-progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="bcard-progress-text" class="bcard-progress-text">剩余 0秒</span>
+        </div>
+        <div id="bcard-actions" class="bcard-actions"></div>
+      </section>
+
+      <!-- 底部核心操作栏 -->
+      <footer class="bottom-hud">
+        <button id="btn-attack" class="attack-cta-btn" type="button">
+          <span class="attack-cta-icon" data-icon="swords"></span>
+          <span class="attack-cta-label">出征！</span>
+        </button>
+
+        <nav class="nav-dock" aria-label="主城功能栏">
+          <button id="btn-tavern" class="dock-btn dock-tavern" type="button">
+            <span class="dock-icon" data-icon="tavern"></span>
+            <span class="dock-label">酒馆</span>
+            <span id="badge-squad" class="dock-pill">2/2</span>
+            <span id="dot-tavern" class="red-dot hidden"></span>
+          </button>
+          <button id="btn-shop" class="dock-btn dock-shop" type="button">
+            <span class="dock-icon" data-icon="shop"></span>
+            <span class="dock-label">建造</span>
+            <span id="dot-shop" class="red-dot hidden"></span>
+          </button>
+          <button id="btn-army" class="dock-btn dock-army" type="button">
+            <span class="dock-icon" data-icon="barracks"></span>
+            <span class="dock-label">兵营</span>
+            <span id="badge-army" class="dock-pill">16/25</span>
+          </button>
+          <button id="btn-quests" class="dock-btn dock-quests" type="button">
+            <span class="dock-icon" data-icon="quest"></span>
+            <span class="dock-label">任务</span>
+            <span id="dot-quests" class="red-dot hidden"></span>
+          </button>
+        </nav>
+      </footer>
+    </div>
+
+    <!-- ================= 实时战斗 / 竞技场 HUD ================= -->
+    <div id="battle-hud" class="hud-layer hidden">
+      <header class="battle-top">
+        <!-- 左：目标名称与战利品 / 竞技场战况 -->
+        <div class="battle-loot-box">
+          <div id="battle-opponent-name" class="battle-opponent">黑市前哨</div>
+          <div id="battle-loot-nums" class="battle-loot-nums">
+            <span id="battle-loot-tag-g" class="bloot-tag hidden">赏金</span>
+            <span class="bloot-item bloot-gold">
+              <span class="mini-icon" data-icon="gold"></span>
+              <span id="battle-loot-gold">0</span>
+            </span>
+            <span class="bloot-item bloot-elixir">
+              <span class="mini-icon" data-icon="elixir"></span>
+              <span id="battle-loot-elixir">0</span>
+            </span>
+          </div>
+          <div id="battle-arena-score" class="battle-arena-score hidden">我方 0 对 敌方 0</div>
+        </div>
+
+        <!-- 中：倒计时 -->
+        <div class="battle-timer-box">
+          <div id="battle-timer-label" class="battle-timer-label">剩余时间</div>
+          <div id="battle-timer" class="battle-timer">2:30</div>
+        </div>
+
+        <!-- 右：星标 + 摧毁率 + 速度/撤退 -->
+        <div class="battle-right-box">
+          <div class="battle-stars-panel">
+            <div class="battle-stars" id="battle-stars">
+              <span class="bstar" data-star="1">★</span>
+              <span class="bstar" data-star="2">★</span>
+              <span class="bstar" data-star="3">★</span>
+            </div>
+            <div class="battle-pct-row">
+              <span class="pct-label" id="battle-pct-label">摧毁</span>
+              <span id="battle-pct" class="battle-pct">0%</span>
+            </div>
+          </div>
+          <div class="battle-ctrl-btns">
+            <button id="btn-battle-speed" class="game-btn btn-blue btn-xs" type="button">1倍速</button>
+            <button id="btn-surrender" class="game-btn btn-red btn-xs" type="button">撤退</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 激活赛博羁绊状态条（不遮挡战场中央） -->
+      <div id="battle-traits-bar" class="battle-traits-bar hidden"></div>
+
+      <!-- 英雄大招侧滑播报队列 -->
+      <div id="skill-banner-stack" class="skill-banner-stack" aria-live="polite"></div>
+
+      <!-- 战斗操作提示条 -->
+      <div id="battle-tip" class="battle-tip hidden">点击红色防火墙外圈部署弈子与部队，按住兵种可连发！</div>
+
+      <!-- 战斗底部栏（部署 / 守城 / 弈战竞技场三态切换） -->
+      <footer id="battle-bottom" class="battle-bottom">
+        <div id="battle-deploy-wrap" class="deploy-bar-wrap">
+          <div id="battle-deploy-cards" class="deploy-cards" role="listbox" aria-label="英雄与部队部署栏"></div>
+        </div>
+
+        <div id="battle-defense-bar" class="defense-status-bar hidden">
+          <div class="defense-wave-info">
+            <span class="defense-badge">家园防线迎敌</span>
+            <span id="defense-status-text" class="defense-status-text">敌军入侵中，防线全力反击！</span>
+          </div>
+          <div class="defense-bars-row">
+            <div class="def-meter">
+              <span class="def-meter-lbl">防线耐久</span>
+              <div class="def-meter-track"><div id="defense-base-fill" class="def-meter-fill is-base" style="width:100%"></div></div>
+              <span id="defense-base-pct" class="def-meter-val">100%</span>
+            </div>
+            <div class="def-meter">
+              <span class="def-meter-lbl">歼敌进度</span>
+              <div class="def-meter-track"><div id="defense-wave-fill" class="def-meter-fill is-wave" style="width:0%"></div></div>
+              <span id="defense-wave-pct" class="def-meter-val">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="battle-arena-bar" class="arena-control-bar hidden">
+          <div id="arena-prep-controls" class="arena-prep-controls">
+            <div class="arena-prep-head">
+              <span class="arena-phase-pill">6×4 全息布阵阶段</span>
+              <span id="arena-prep-hint" class="arena-prep-hint">点击下方已上阵弈子再点蓝格换位，抢占荧光签名格！</span>
+            </div>
+            <div id="arena-enemy-traits" class="arena-enemy-traits"></div>
+            <div class="arena-prep-btns">
+              <button id="btn-arena-back" class="game-btn btn-slate btn-sm" type="button">返回大厅</button>
+              <button id="btn-arena-reroll" class="game-btn btn-amber btn-sm" type="button">换对手</button>
+              <button id="btn-arena-fight" class="game-btn btn-magenta btn-sm" type="button">开始对决！</button>
+            </div>
+          </div>
+          <div id="arena-fight-status" class="arena-fight-status hidden">
+            <div class="arena-hp-compare">
+              <div class="arena-hp-side is-ally">
+                <div class="arena-hp-meta"><span class="arena-side-lbl is-ally">我方</span><b id="arena-ally-hp-pct" class="arena-hp-num is-ally">100%</b></div>
+                <div class="arena-hp-slot"><div id="arena-ally-hp-bar" class="arena-hp-fill is-ally" style="width:100%"></div></div>
+              </div>
+              <span class="arena-vs-badge">VS</span>
+              <div class="arena-hp-side is-enemy">
+                <div class="arena-hp-meta"><b id="arena-enemy-hp-pct" class="arena-hp-num is-enemy">100%</b><span class="arena-side-lbl is-enemy">敌方</span></div>
+                <div class="arena-hp-slot is-rtl"><div id="arena-enemy-hp-bar" class="arena-hp-fill is-enemy" style="width:100%"></div></div>
+              </div>
+            </div>
+            <div id="arena-live-roster" class="arena-live-roster"></div>
+            <span id="arena-live-text" class="arena-live-text hidden">双方赛博弈子自动寻路集火，蓝条满自动释放终极技能！</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- ================= 暗黑战术玻璃弹窗 / 底部抽屉 ================= -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div id="modal-panel" class="modal-panel">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span id="modal-title-icon" class="modal-title-icon"></span>
+            <h2 id="modal-title" class="modal-title">战术终端</h2>
+          </div>
+          <button id="btn-modal-close" class="modal-close-btn" type="button" aria-label="关闭弹窗">✕</button>
+        </div>
+        <div id="modal-tabs" class="modal-tabs hidden"></div>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-footer" class="modal-footer hidden"></div>
+      </div>
+    </div>
+
+    <!-- ================= 黑客终端 · 三选一强化协议全屏弹层 ================= -->
+    <div id="hack-picker-backdrop" class="hack-picker-backdrop hidden" role="dialog" aria-modal="true" aria-label="选择黑客强化协议">
+      <div id="hack-picker-panel" class="hack-picker-panel"></div>
+    </div>
+
+    <!-- ================= 战报结算 & 离线收益 & 确认弹层 ================= -->
+    <div id="overlay-backdrop" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
+      <div id="overlay-card" class="overlay-card"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
