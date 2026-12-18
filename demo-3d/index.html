@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>烽火部落 · 3D 视觉样板</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,11 16,30 4,11' fill='%2324ddff' stroke='%23d8a936' stroke-width='2.4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js",
+        "three/addons/": "./vendor/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- Three.js 真 3D 卡通渲染主画布 -->
+    <canvas id="scene-canvas" aria-label="烽火部落 3D 场景"></canvas>
+
+    <!-- 世界空间轻量标签与战斗飘字层 -->
+    <div id="world-overlay" class="world-overlay" aria-hidden="true">
+      <div id="tag-lv1" class="world-tag tag-lv1">
+        <span class="tag-tier">1级</span>
+        <span class="tag-name">拓荒前哨</span>
+      </div>
+      <div id="tag-lv5" class="world-tag tag-lv5">
+        <span class="tag-tier">5级</span>
+        <span class="tag-name">圣钛王城</span>
+      </div>
+      <div id="unit-bar-hero" class="unit-bar is-hero">
+        <span class="unit-label">波比</span>
+        <div class="bar-track"><div id="hero-energy-fill" class="bar-fill fill-cyan" style="width: 45%"></div></div>
+      </div>
+      <div id="unit-bar-monster" class="unit-bar is-monster">
+        <span class="unit-label">晶岩守城怪</span>
+        <div class="bar-track"><div id="monster-hp-fill" class="bar-fill fill-rose" style="width: 100%"></div></div>
+      </div>
+      <div id="floating-fx-layer" class="floating-fx-layer"></div>
+    </div>
+
+    <!-- 顶部极简核心资源栏 + 样板视角速切 -->
+    <header class="top-hud">
+      <div class="resource-strip" role="region" aria-label="核心资源">
+        <div class="res-pill">
+          <svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="#f7c143" stroke="#b97b0b" stroke-width="1.8" />
+            <circle cx="12" cy="12" r="5.6" fill="#ffe68c" />
+          </svg>
+          <span class="res-label">金币</span>
+          <strong id="res-gold" class="res-val">2,480</strong>
+        </div>
+        <div class="res-pill">
+          <svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="12,2 20,9 12,22 4,9" fill="#24ddff" stroke="#0b86b8" stroke-width="1.6" />
+            <polygon points="12,5 16.5,9.5 12,17.5 7.5,9.5" fill="#b4fbff" />
+          </svg>
+          <span class="res-label">晶能</span>
+          <strong id="res-crystal" class="res-val">1,650</strong>
+        </div>
+        <div class="res-pill">
+          <svg class="res-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="7,3 17,3 22,9 12,21 2,9" fill="#32d48e" stroke="#0f8054" stroke-width="1.6" />
+            <polygon points="8.5,5.5 15.5,5.5 18,9.5 12,16.5 6,9.5" fill="#a6f9d2" />
+          </svg>
+          <span class="res-label">宝石</span>
+          <strong id="res-gem" class="res-val">120</strong>
+        </div>
+      </div>
+
+      <nav class="camera-strip" aria-label="样板镜头切换">
+        <button class="cam-chip is-active" data-cam="overview" type="button">全景对比</button>
+        <button class="cam-chip" data-cam="lv1" type="button">1级前哨</button>
+        <button class="cam-chip" data-cam="lv5" type="button">5级王城</button>
+        <button class="cam-chip" data-cam="combat" type="button">英雄激战</button>
+      </nav>
+    </header>
+
+    <!-- 底部极简大号核心三键：建造 / 英雄 / 进攻 -->
+    <footer class="bottom-hud" role="navigation" aria-label="核心功能">
+      <button id="btn-build" class="dock-btn" type="button">
+        <svg class="dock-svg" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M5 23V12l9-7 9 7v11H5z" fill="url(#gBuild)" stroke="#c78d1c" stroke-width="1.8" stroke-linejoin="round" />
+          <path d="M11 23v-6h6v6" fill="#2ad9ff" stroke="#0d87b5" stroke-width="1.5" />
+          <defs>
+            <linearGradient id="gBuild" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#d8ecff" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <span class="dock-text">建造</span>
+      </button>
+
+      <button id="btn-hero" class="dock-btn" type="button">
+        <svg class="dock-svg" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 3l8 3.5V14c0 5.2-3.4 8.8-8 11-4.6-2.2-8-5.8-8-11V6.5L14 3z" fill="url(#gHero)" stroke="#c78d1c" stroke-width="1.8" stroke-linejoin="round" />
+          <polygon points="14,7.5 18,13.5 14,19.5 10,13.5" fill="#26dcff" />
+          <defs>
+            <linearGradient id="gHero" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#d7f3ff" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <span class="dock-text">英雄</span>
+      </button>
+
+      <button id="btn-attack" class="dock-btn is-primary" type="button">
+        <svg class="dock-svg" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M6 22l11-11 4-6-6 4L4 20l2 2z" fill="#ffffff" stroke="#b9780a" stroke-width="1.7" stroke-linejoin="round" />
+          <path d="M22 22L11 11 7 5l6 4 11 11-2 2z" fill="#7df6ff" stroke="#0d7fa8" stroke-width="1.7" stroke-linejoin="round" />
+        </svg>
+        <span class="dock-text">进攻</span>
+      </button>
+    </footer>
+
+    <!-- 半透明浅色毛玻璃 + 青金细边极简弹窗 -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-glass">
+        <div class="modal-head">
+          <h2 id="modal-title" class="modal-title">城堡建造对比</h2>
+          <button id="btn-modal-close" class="modal-close" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div id="modal-content" class="modal-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
