@@ -87,6 +87,13 @@ button {
   background: none;
   padding: 0;
   color: inherit;
+  touch-action: manipulation;
+}
+
+.hud-layer,
+.modal-panel,
+.hack-picker-panel {
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -1846,7 +1853,9 @@ button {
   position: relative;
   width: 100%;
   max-width: 520px;
+  min-height: min(74vh, 600px);
   min-height: min(74dvh, 600px);
+  max-height: min(89vh, 780px);
   max-height: min(89dvh, 780px);
   display: flex;
   flex-direction: column;
@@ -2856,6 +2865,7 @@ button {
 
 .hack-picker-panel {
   width: min(100%, 440px);
+  max-height: 92vh;
   max-height: 92dvh;
   overflow-y: auto;
   background: linear-gradient(180deg, rgba(10, 22, 38, 0.98), rgba(6, 10, 22, 0.99));

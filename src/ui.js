@@ -15,6 +15,7 @@ import {
   getLeague,
 } from './config.js';
 import {
+  BENCH_MAX_SIZE,
   getTHLevel,
   getMaxBuildingLevelForTH,
   getStorageCaps,
@@ -641,7 +642,7 @@ export class UIController {
       lv,
       b.status || 'idle',
       gemFinishCost,
-      stored >= 1 ? 1 : 0,
+      Math.floor(stored),
       Math.floor((state.gold || 0) / 10),
       Math.floor((state.elixir || 0) / 10),
       state.gems || 0,
@@ -839,9 +840,15 @@ export class UIController {
       const allyUnits = (snapshot.troops || []).filter((t) => t.team === 'ally');
       const enemyUnits = (snapshot.troops || []).filter((t) => t.team === 'enemy');
       const allyCur = allyUnits.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
-      const allyMax = Math.max(1, allyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const allyMax = Math.max(
+        1,
+        snapshot.arenaInitialAllyMaxHp || allyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0)
+      );
       const enemyCur = enemyUnits.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
-      const enemyMax = Math.max(1, enemyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const enemyMax = Math.max(
+        1,
+        snapshot.arenaInitialEnemyMaxHp || enemyUnits.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0)
+      );
       const allyRatio = allyCur / allyMax;
       const enemyRatio = enemyCur / enemyMax;
       const domPct = Math.round((allyRatio / Math.max(0.01, allyRatio + enemyRatio)) * 100);
@@ -884,9 +891,15 @@ export class UIController {
       const allies = troops.filter((t) => t.team === 'ally');
       const enemies = troops.filter((t) => t.team === 'enemy');
       const allyHp = allies.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
-      const allyMax = Math.max(1, allies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const allyMax = Math.max(
+        1,
+        snapshot.arenaInitialAllyMaxHp || allies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0)
+      );
       const enemyHp = enemies.reduce((s, u) => s + Math.max(0, u.hp || 0), 0);
-      const enemyMax = Math.max(1, enemies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+      const enemyMax = Math.max(
+        1,
+        snapshot.arenaInitialEnemyMaxHp || enemies.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0)
+      );
       const aPct = Math.max(0, Math.min(100, Math.round((allyHp / allyMax) * 100)));
       const ePct = Math.max(0, Math.min(100, Math.round((enemyHp / enemyMax) * 100)));
       if (this.el.arenaAllyHpPct) this.el.arenaAllyHpPct.textContent = `${aPct}%`;
@@ -896,12 +909,16 @@ export class UIController {
       if (this.el.arenaEnemyHpBar) this.el.arenaEnemyHpBar.style.width = `${ePct}%`;
 
       if (this.el.arenaLiveRoster) {
-        const rosterSig = allies
-          .map((u) => `${u.uid}:${Math.round((u.hp / Math.max(1, u.maxHp)) * 20)}:${Math.round((u.mana / Math.max(1, u.maxMana || 100)) * 20)}`)
+        const rosterList =
+          Array.isArray(snapshot.arenaAllyRoster) && snapshot.arenaAllyRoster.length > 0
+            ? snapshot.arenaAllyRoster
+            : allies;
+        const rosterSig = rosterList
+          .map((u) => `${u.uid}:${u.state === 'dead' || u.hp <= 0 ? 'X' : Math.round((u.hp / Math.max(1, u.maxHp)) * 20)}:${Math.round(((u.mana || 0) / Math.max(1, u.maxMana || 100)) * 20)}`)
           .join('|');
         if (rosterSig !== this._lastArenaRosterSig) {
           this._lastArenaRosterSig = rosterSig;
-          this.el.arenaLiveRoster.innerHTML = allies
+          this.el.arenaLiveRoster.innerHTML = rosterList
             .map((u) => {
               const dead = u.state === 'dead' || u.hp <= 0;
               const hpW = Math.max(0, Math.min(100, Math.round((Math.max(0, u.hp) / Math.max(1, u.maxHp)) * 100)));
@@ -1121,9 +1138,22 @@ export class UIController {
 
     if (this.modalRefreshTimer) clearInterval(this.modalRefreshTimer);
     if (kind === 'army') {
+      this._lastArmyQueueLen = (this.actions.getState()?.trainingQueue || []).length;
       this.modalRefreshTimer = setInterval(() => {
-        if (this.activeModal && this.activeModal.kind === 'army') {
+        if (!this.activeModal || this.activeModal.kind !== 'army' || this.activeModal.tab !== 'train') return;
+        const st = this.actions.getState();
+        const q = st?.trainingQueue || [];
+        const prevLen = this._lastArmyQueueLen ?? 0;
+        if (q.length === 0 && prevLen === 0) return;
+        if (q.length !== prevLen) {
+          this._lastArmyQueueLen = q.length;
           this.renderActiveModal(true);
+          return;
+        }
+        // 队列数量未变时仅局部刷新倒计时，避免销毁按钮导致手机点不动或打断滑动
+        const remEl = document.getElementById('army-queue-rem');
+        if (remEl && q[0]) {
+          remEl.textContent = `整备中(${Math.max(1, Math.ceil(q[0].remainingSec || 1))}秒 · 点可取消)：`;
         }
       }, 600);
     }
@@ -1201,7 +1231,7 @@ export class UIController {
     const summaryHtml = `
       <div class="section-summary-bar">
         <div style="font-size:12px;font-weight:800;color:#e0f2fe;">
-          出战小队 <b style="color:#22d3ee;">${squad.length}/${squadLimit}</b> · 备战席 ${bench.length}/12
+          出战小队 <b style="color:#22d3ee;">${squad.length}/${squadLimit}</b> · 备战席 ${bench.length}/${BENCH_MAX_SIZE}
         </div>
         <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;">
           <span style="color:#fde047;">${getIconSvg('gold', 13)} ${formatCompact(state.gold)}</span>
@@ -1506,16 +1536,25 @@ export class UIController {
 
     if (activeTab === 'train') {
       const queue = state.trainingQueue || [];
+      this._lastArmyQueueLen = queue.length;
       let queueHtml = '';
       if (queue.length > 0) {
         const first = queue[0];
         const rem = Math.max(1, Math.ceil(first.remainingSec || 1));
-        const grouped = {};
-        for (const q of queue) grouped[q.troopId] = (grouped[q.troopId] || 0) + 1;
-        const chips = Object.entries(grouped)
-          .map(([tid, cnt]) => `<span class="queue-chip">${escapeHtml(TROOPS[tid]?.name || tid)} ×${cnt}</span>`)
+        const grouped = new Map();
+        queue.forEach((q, idx) => {
+          const entry = grouped.get(q.troopId) || { count: 0, lastIdx: idx };
+          entry.count += 1;
+          entry.lastIdx = idx;
+          grouped.set(q.troopId, entry);
+        });
+        const chips = [...grouped.entries()]
+          .map(
+            ([tid, info]) =>
+              `<button type="button" class="queue-chip" data-action="cancelTrain" data-qidx="${info.lastIdx}" title="点击取消1名并退回能源">${escapeHtml(TROOPS[tid]?.name || tid)} ×${info.count} ✕</button>`
+          )
           .join('');
-        queueHtml = `<div class="queue-strip"><span>整备中(${rem}秒)：</span>${chips}</div>`;
+        queueHtml = `<div class="queue-strip"><span id="army-queue-rem">整备中(${rem}秒 · 点可取消)：</span>${chips}</div>`;
       }
 
       const quickBar = `
@@ -1753,7 +1792,7 @@ export class UIController {
                 <span>${getIconSvg('gold', 13)} ${formatNum(lv.rewardGold)}</span>
                 <span>${getIconSvg('elixir', 13)} ${formatNum(lv.rewardElixir)}</span>
                 <span>${getIconSvg('chip', 13)} +${chipReward}</span>
-                ${lv.rewardGems ? `<span>${getIconSvg('gem', 13)} ${bestStars >= 3 ? '已领' : `+${lv.rewardGems}`}</span>` : ''}
+                ${lv.rewardGems ? `<span>${getIconSvg('gem', 13)} ${bestStars >= 1 ? '已领' : `+${lv.rewardGems}`}</span>` : ''}
               </div>
             </div>
             <button type="button" class="game-btn btn-red btn-sm ${hasForces ? '' : 'is-disabled'}" data-action="startCampaign" data-level="${lv.id}">
@@ -2158,8 +2197,29 @@ export class UIController {
       case 'toggleSquad':
         this.actions.onToggleHeroSquad(btn.getAttribute('data-uid'));
         break;
-      case 'sellHero':
-        this.actions.onSellHero(btn.getAttribute('data-uid'));
+      case 'sellHero': {
+        const uid = btn.getAttribute('data-uid');
+        const st = this.actions.getState();
+        const targetHero = (st?.heroBench || []).find((h) => h.uid === uid);
+        if (targetHero && targetHero.star >= 2) {
+          const cfg = HEROES[targetHero.heroId];
+          const val = getHeroSellValue(targetHero);
+          this.showConfirmDialog({
+            title: `出售 ${targetHero.star}★ ${cfg?.name || '主力弈子'}？`,
+            message: `出售后将永久移除该高星弈子，返还 ${formatNum(val.gold)} 信用点${val.chips > 0 ? `与 ${val.chips} 赛博芯片` : ''}。`,
+            confirmText: '确认出售',
+            confirmStyle: 'btn-red',
+            onConfirm: () => this.actions.onSellHero(uid),
+          });
+        } else {
+          this.actions.onSellHero(uid);
+        }
+        break;
+      }
+      case 'cancelTrain':
+        if (this.actions.onCancelTrain) {
+          this.actions.onCancelTrain(Number(btn.getAttribute('data-qidx')));
+        }
         break;
       case 'startBuild':
         this.actions.onStartBuild(btn.getAttribute('data-type'));
@@ -2222,7 +2282,9 @@ export class UIController {
       case 'copySave': {
         const box = document.getElementById('save-code-box');
         if (box) {
+          box.focus();
           box.select();
+          try { box.setSelectionRange(0, box.value.length); } catch {}
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(box.value).then(
               () => this.showToast('存档码已复制到剪贴板！', 'success'),
@@ -2340,13 +2402,13 @@ export class UIController {
 
     const displayGold = isHack
       ? hackAdv?.goldAdded ?? result.lootedGold ?? 0
-      : applied
-        ? (result.lootedGold || 0) + (applied.leagueBonusGold || 0)
+      : applied && typeof applied.goldAdded === 'number'
+        ? applied.goldAdded
         : result.lootedGold || 0;
     const displayElixir = isHack
       ? hackAdv?.elixirAdded ?? result.lootedElixir ?? 0
-      : applied
-        ? (result.lootedElixir || 0) + (applied.leagueBonusElixir || 0)
+      : applied && typeof applied.elixirAdded === 'number'
+        ? applied.elixirAdded
         : result.lootedElixir || 0;
     const displayChips = isHack
       ? hackAdv?.chipsAdded ?? result.rewardChips ?? 0

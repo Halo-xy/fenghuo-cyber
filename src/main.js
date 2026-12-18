@@ -22,6 +22,7 @@ import {
   tickState,
   getTHLevel,
   getBuildingCount,
+  getNextBuildCost,
   canPlaceBuilding,
   startBuild,
   startUpgrade,
@@ -31,6 +32,7 @@ import {
   collectResource,
   collectAllResources,
   trainTroop,
+  cancelTrain,
   quickTrainPreset,
   brewSpell,
   upgradeTroop,
@@ -217,6 +219,12 @@ function beginBuildPlacement(type) {
     showErrorThrottled('该设施已达到当前中枢塔构建上限');
     return;
   }
+  const costInfo = getNextBuildCost(type, app.state);
+  if (costInfo && !costInfo.canBuild) {
+    const needMsg = costInfo.reason || '信用点/能源或空闲工程机械不足';
+    showErrorThrottled(needMsg);
+    return;
+  }
 
   app.ui.closeModal(true);
   app.ui.clearToasts();
@@ -347,7 +355,7 @@ function confirmPlacement() {
 // ==================== 战斗 & 创新双模式流程 ====================
 
 function startBattleSession(engineOptions, tipText, tipDurationMs = 3800) {
-  stopContinuousDeploy();
+  resetCanvasPointers();
   app.placement = null;
   app.selectedBuildingId = null;
   app.battle = new BattleEngine(engineOptions);
@@ -402,7 +410,7 @@ function startCampaignBattle(levelId) {
       troopLevels: { ...(app.state.troopLevels || {}) },
       lootGold: level.rewardGold,
       lootElixir: level.rewardElixir,
-      bonusGems: (app.state.campaignStars?.[level.id] || 0) >= 3 ? 0 : (level.rewardGems || 0),
+      bonusGems: (app.state.campaignStars?.[level.id] || 0) >= 1 ? 0 : (level.rewardGems || 0),
       levelId: level.id,
       opponentName: `第${level.id}关 · ${level.name}`,
       thLevel: level.thLevel,
@@ -494,13 +502,15 @@ function launchCurrentHackWave() {
 
 function startDefenseBattle() {
   const preview = getFreshDefensePreview();
-  const myBuildings = (app.state.buildings || []).map((b) => ({
-    id: b.id,
-    type: b.type,
-    x: b.x,
-    y: b.y,
-    level: b.level || 1,
-  }));
+  const myBuildings = (app.state.buildings || [])
+    .filter((b) => b && b.status !== 'building')
+    .map((b) => ({
+      id: b.id,
+      type: b.type,
+      x: b.x,
+      y: b.y,
+      level: b.level || 1,
+    }));
 
   startBattleSession(
     {
@@ -509,6 +519,7 @@ function startDefenseBattle() {
       enemyWave: preview.enemyWave,
       lootGold: preview.rewardGold,
       lootElixir: preview.rewardElixir,
+      rewardChips: preview.rewardChips,
       bonusGems: preview.rewardGems,
       levelId: null,
       opponentName: preview.title || '家园防线演练',
@@ -528,7 +539,7 @@ function refreshArenaPaintedHexes() {
 }
 
 function enterArenaPrep(forceNewOpponent = false) {
-  stopContinuousDeploy();
+  resetCanvasPointers();
   ensureArenaFormationValid(app.state);
   const squad = getSquadHeroes(app.state);
   if (squad.length === 0) {
@@ -586,7 +597,7 @@ function startArenaFight() {
 }
 
 function handleBattleFinished(result) {
-  stopContinuousDeploy();
+  resetCanvasPointers();
   app.battleResultShown = true;
 
   if (result.mode === 'hack') {
@@ -626,7 +637,7 @@ function handleBattleFinished(result) {
 }
 
 function returnToVillage() {
-  stopContinuousDeploy();
+  resetCanvasPointers();
   app.battle = null;
   app.battleResultShown = false;
   app.selectedBattleCard = null;
@@ -645,12 +656,15 @@ function returnToVillage() {
 const deployHold = {
   active: false,
   pointerId: null,
+  troopId: null,
   sx: 0,
   sy: 0,
   startTimer: null,
   repeatTimer: null,
   firedCount: 0,
 };
+
+let resetCanvasPointers = () => stopContinuousDeploy();
 
 function tryDeployAtScreen(sx, sy) {
   if (app.scene !== 'battle' || !app.battle || app.battle.finished) return false;
@@ -696,6 +710,7 @@ function stopContinuousDeploy() {
   }
   deployHold.active = false;
   deployHold.pointerId = null;
+  deployHold.troopId = null;
   deployHold.firedCount = 0;
 }
 
@@ -713,6 +728,15 @@ function setupCanvasInput(canvas) {
     prevPinchDist: 0,
     prevPinchMidX: 0,
     prevPinchMidY: 0,
+  };
+
+  resetCanvasPointers = () => {
+    pointers.clear();
+    stopContinuousDeploy();
+    app.arenaDragUid = null;
+    gesture.mode = 'idle';
+    gesture.moved = false;
+    gesture.prevPinchDist = 0;
   };
 
   function getLocalPos(e) {
@@ -749,7 +773,10 @@ function setupCanvasInput(canvas) {
   }
 
   function handleArenaPrepTap(sx, sy) {
-    const cell = app.renderer.arenaScreenToCell(sx, sy);
+    const hitHero = app.renderer.hitTestArenaAllyToken(sx, sy, getSquadHeroes(app.state));
+    const cell = hitHero
+      ? { col: hitHero.col, row: hitHero.row, valid: true }
+      : app.renderer.arenaScreenToCell(sx, sy);
     if (!cell || !cell.valid) {
       app.arenaSelectedUid = null;
       app.ui.updateArenaPrepHud(app.state, app.arenaOpponent, null);
@@ -816,8 +843,13 @@ function setupCanvasInput(canvas) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     audio.unlock();
     if (app.ui.isModalOpen()) return;
+    if (app.scene === 'arenaBattle') return;
 
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // 部分移动端 WebView / 模拟触控不支持 capture，安全忽略
+    }
     const pos = getLocalPos(e);
     pointers.set(e.pointerId, pos);
 
@@ -826,16 +858,19 @@ function setupCanvasInput(canvas) {
       gesture.startX = pos.x;
       gesture.startY = pos.y;
       gesture.moved = false;
-      const cell = app.renderer.arenaScreenToCell(pos.x, pos.y);
+      const hitHero = app.renderer.hitTestArenaAllyToken(pos.x, pos.y, getSquadHeroes(app.state));
+      const cell = hitHero
+        ? { col: hitHero.col, row: hitHero.row, valid: true }
+        : app.renderer.arenaScreenToCell(pos.x, pos.y);
       app.arenaHoverCell = cell;
-      if (cell && cell.valid) {
+      if (hitHero) {
+        app.arenaDragUid = hitHero.uid;
+      } else if (cell && cell.valid) {
         const h = findAllyAtArenaCell(cell.col, cell.row);
         if (h) app.arenaDragUid = h.uid;
       }
       return;
     }
-
-    if (app.scene === 'arenaBattle') return;
 
     if (pointers.size === 1) {
       gesture.mode = 'pending';
@@ -856,21 +891,36 @@ function setupCanvasInput(canvas) {
       ) {
         stopContinuousDeploy();
         deployHold.pointerId = e.pointerId;
+        deployHold.troopId = app.selectedBattleCard.id;
         deployHold.sx = pos.x;
         deployHold.sy = pos.y;
         deployHold.startTimer = setTimeout(() => {
-          if (pointers.size !== 1 || gesture.moved) return;
+          if (
+            pointers.size !== 1 ||
+            gesture.moved ||
+            app.ui.isModalOpen() ||
+            !app.selectedBattleCard ||
+            app.selectedBattleCard.kind !== 'troop' ||
+            app.selectedBattleCard.id !== deployHold.troopId
+          ) {
+            stopContinuousDeploy();
+            return;
+          }
           deployHold.active = true;
           gesture.mode = 'deployHold';
           if (tryDeployAtScreen(deployHold.sx, deployHold.sy)) {
             deployHold.firedCount++;
           }
           deployHold.repeatTimer = setInterval(() => {
-            if (!deployHold.active || pointers.size !== 1) {
+            if (!deployHold.active || pointers.size !== 1 || app.ui.isModalOpen()) {
               stopContinuousDeploy();
               return;
             }
-            if (!app.selectedBattleCard || app.selectedBattleCard.kind !== 'troop') {
+            if (
+              !app.selectedBattleCard ||
+              app.selectedBattleCard.kind !== 'troop' ||
+              app.selectedBattleCard.id !== deployHold.troopId
+            ) {
               stopContinuousDeploy();
               return;
             }
@@ -880,7 +930,7 @@ function setupCanvasInput(canvas) {
           }, 160);
         }, 150);
       }
-    } else if (pointers.size === 2) {
+    } else if (pointers.size >= 2) {
       stopContinuousDeploy();
       const pts = Array.from(pointers.values());
       gesture.mode = 'pinch';
@@ -917,7 +967,7 @@ function setupCanvasInput(canvas) {
 
     pointers.set(e.pointerId, pos);
 
-    if (pointers.size === 2 && gesture.mode === 'pinch') {
+    if (pointers.size >= 2 && gesture.mode === 'pinch') {
       const pts = Array.from(pointers.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       const midX = (pts[0].x + pts[1].x) * 0.5;
@@ -1010,6 +1060,10 @@ function setupCanvasInput(canvas) {
 
   canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
   canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (pointers.has(e.pointerId)) finishPointer(e, true);
+  });
+  window.addEventListener('blur', () => resetCanvasPointers());
 
   canvas.addEventListener(
     'wheel',
@@ -1240,6 +1294,19 @@ const actions = {
     }
     saveState(app.state);
     audio.play('tap');
+    app.ui.renderActiveModal(true);
+    syncVillageUiNow();
+  },
+
+  onCancelTrain: (queueIndex) => {
+    const res = readResult(cancelTrain(app.state, queueIndex));
+    if (!res.ok) {
+      showErrorThrottled(res.reason || '无法取消该训练队列');
+      return;
+    }
+    saveState(app.state);
+    audio.play('tap');
+    app.ui.showToast(`已取消整备，退回 ${formatNum(res.data?.refundElixir || 0)} 霓虹能源`, 'info');
     app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
@@ -1581,7 +1648,7 @@ function mainLoop(perfNow) {
         Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell');
 
       app.renderer.renderBattle(snap, {
-        selectedCard: app.selectedBattleCard ? app.selectedBattleCard.id : null,
+        selectedCard: app.selectedBattleCard,
         hoverTile: app.hoverTile,
         showForbidden,
         nowMs,
@@ -1622,6 +1689,7 @@ function boot() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      resetCanvasPointers();
       saveState(app.state);
     } else if (app.scene === 'village') {
       const resumed = tickState(app.state, Date.now());
@@ -1634,6 +1702,9 @@ function boot() {
   });
 
   window.addEventListener('beforeunload', () => {
+    saveState(app.state);
+  });
+  window.addEventListener('pagehide', () => {
     saveState(app.state);
   });
 

@@ -23,7 +23,7 @@ import {
 
 export const STORAGE_KEY = 'clash_pocket_save_v1';
 const SAVE_CODE_PREFIX = 'FHBL1:';
-const BENCH_MAX_SIZE = 18;
+export const BENCH_MAX_SIZE = 18;
 const SHOP_OFFER_COUNT = 5;
 const SHOP_ROLL_GOLD_COST = 120;
 const SHOP_ROLL_CHIP_COST = 15;
@@ -425,7 +425,11 @@ function normalizeState(raw) {
       if (seenHeroUids.has(uid)) uid = `h_${state.nextHeroUid++}`;
       seenHeroUids.add(uid);
       const star = Math.max(1, Math.min(3, Math.floor(Number(h.star) || 1)));
-      state.heroBench.push({ uid, heroId: h.heroId, star });
+      const item = { uid, heroId: h.heroId, star };
+      if (Number.isFinite(Number(h.paidGold)) && Number(h.paidGold) >= 0) {
+        item.paidGold = Math.floor(Number(h.paidGold));
+      }
+      state.heroBench.push(item);
     }
   }
 
@@ -511,11 +515,20 @@ function normalizeState(raw) {
         ? raw.hackRun.currentWaveBase
         : generateHackWaveBase(waveIdx, th);
 
+    const rawRerolls = raw.hackRun.rerollsLeft;
+    const rerollsLeft =
+      rawRerolls !== undefined && rawRerolls !== null && Number.isFinite(Number(rawRerolls))
+        ? Math.max(0, Math.floor(Number(rawRerolls)))
+        : pendingChoices.length > 0
+          ? 1
+          : 0;
+
     state.hackRun = {
       active: true,
       waveIndex: waveIdx,
       totalWaves: 5,
       pendingChoices,
+      rerollsLeft,
       activeHacks,
       currentWaveBase: waveBase,
       totalLootGold: Math.max(0, Math.floor(Number(raw.hackRun.totalLootGold) || 0)),
@@ -615,7 +628,7 @@ export function importSaveCode(code) {
   if (typeof code !== 'string') {
     return { ok: false, reason: '请输入有效的存档码' };
   }
-  const trimmed = code.trim();
+  const trimmed = code.replace(/\s+/g, '');
   if (!trimmed) {
     return { ok: false, reason: '存档码不能为空' };
   }
@@ -887,13 +900,15 @@ export function getShopRollCost(state) {
 export function getHeroSellValue(hero) {
   if (!hero || !HEROES[hero.heroId]) return { gold: 0, chips: 0 };
   const baseGold = getHeroGoldPrice(hero.heroId, 1);
+  const hasPaid = Number.isFinite(Number(hero.paidGold)) && Number(hero.paidGold) >= 0;
+  const paidCap = hasPaid ? Math.round(Number(hero.paidGold) * 0.72) : Infinity;
   if (hero.star >= 3) {
-    return { gold: Math.round(baseGold * 6.5), chips: 30 };
+    return { gold: Math.min(Math.round(baseGold * 6.5), paidCap), chips: 30 };
   }
   if (hero.star === 2) {
-    return { gold: Math.round(baseGold * 2.3), chips: 10 };
+    return { gold: Math.min(Math.round(baseGold * 2.3), paidCap), chips: 10 };
   }
-  return { gold: Math.round(baseGold * 0.7), chips: 0 };
+  return { gold: Math.min(Math.round(baseGold * 0.7), paidCap), chips: 0 };
 }
 
 export function canAnyShopOfferMerge(state) {
@@ -927,7 +942,7 @@ export function rollHeroShop(state, useChip = false) {
     costChips = SHOP_ROLL_CHIP_COST;
   } else {
     if ((state.gold || 0) < SHOP_ROLL_GOLD_COST) {
-      return { ok: false, reason: `金币不足（需要 ${SHOP_ROLL_GOLD_COST} 金币）` };
+      return { ok: false, reason: `信用点不足（需要 ${SHOP_ROLL_GOLD_COST} 信用点）` };
     }
     state.gold -= SHOP_ROLL_GOLD_COST;
     costGold = SHOP_ROLL_GOLD_COST;
@@ -983,7 +998,7 @@ export function buyHeroOffer(state, index) {
   if (!HEROES[offer.heroId]) return { ok: false, reason: '弈子数据异常' };
 
   if (state.gold < offer.costGold) {
-    return { ok: false, reason: `金币不足（需要 ${offer.costGold} 金币）` };
+    return { ok: false, reason: `信用点不足（需要 ${offer.costGold} 信用点）` };
   }
   if (offer.costChips > 0 && (state.chips || 0) < offer.costChips) {
     return { ok: false, reason: `赛博芯片不足（需要 ${offer.costChips} 芯片）` };
@@ -1003,6 +1018,7 @@ export function buyHeroOffer(state, index) {
     uid: `h_${state.nextHeroUid++}`,
     heroId: offer.heroId,
     star: 1,
+    paidGold: Math.max(0, Math.floor(Number(offer.costGold) || 0)),
   };
   state.heroBench.push(newHero);
   state.stats.heroesRecruited = (state.stats.heroesRecruited || 0) + 1;
@@ -1023,7 +1039,12 @@ export function buyHeroOffer(state, index) {
           return aIn - bIn;
         });
         const [keep, sac1, sac2] = matches;
+        const unitBase = getHeroGoldPrice(keep.heroId, 1) * (star === 1 ? 1 : 3);
+        const pKeep = Number.isFinite(Number(keep.paidGold)) ? Number(keep.paidGold) : unitBase;
+        const p1 = Number.isFinite(Number(sac1.paidGold)) ? Number(sac1.paidGold) : unitBase;
+        const p2 = Number.isFinite(Number(sac2.paidGold)) ? Number(sac2.paidGold) : unitBase;
         keep.star = star + 1;
+        keep.paidGold = Math.round(pKeep + p1 + p2);
         const sacIds = new Set([sac1.uid, sac2.uid]);
         state.heroBench = state.heroBench.filter((h) => !sacIds.has(h.uid));
         state.heroSquad = state.heroSquad.filter((uid) => !sacIds.has(uid));
@@ -1239,8 +1260,14 @@ export function advanceHackRun(state, battleResult) {
   const elixirMult = hasBountyHack ? bountyAug.params.elixirMult : 1;
   const extraHackChips = hasBountyHack ? bountyAug.params.bonusChips : 0;
 
-  const rawGold = Math.floor((Number(battleResult?.lootedGold) || (victory ? waveBase.rewardGold : 0)) * goldMult);
-  const rawElixir = Math.floor((Number(battleResult?.lootedElixir) || (victory ? waveBase.rewardElixir : 0)) * elixirMult);
+  const hasEngineGold = typeof battleResult?.lootedGold === 'number' && Number.isFinite(battleResult.lootedGold);
+  const hasEngineElixir = typeof battleResult?.lootedElixir === 'number' && Number.isFinite(battleResult.lootedElixir);
+  const rawGold = hasEngineGold
+    ? Math.max(0, Math.floor(battleResult.lootedGold))
+    : Math.floor((victory ? waveBase.rewardGold : 0) * goldMult);
+  const rawElixir = hasEngineElixir
+    ? Math.max(0, Math.floor(battleResult.lootedElixir))
+    : Math.floor((victory ? waveBase.rewardElixir : 0) * elixirMult);
   let chipsAdded = victory ? (waveBase.rewardChips || 25) + extraHackChips : Math.floor((waveBase.rewardChips || 20) * 0.35);
   let gemsAdded = victory ? (waveBase.rewardGems || 0) : 0;
 
@@ -1788,7 +1815,7 @@ export function quickTrainPreset(state) {
   }
 
   if (queuedCount <= 0) {
-    return { ok: false, reason: '圣水不足，请先收取能源或发起掠夺' };
+    return { ok: false, reason: '霓虹能源不足，请先收取能源或发起掠夺' };
   }
 
   saveState(state);

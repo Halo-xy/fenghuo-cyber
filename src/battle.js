@@ -453,7 +453,7 @@ export class BattleEngine {
     this._visitedStamp = new Uint32Array(cellCount);
     this._closedStamp = new Uint32Array(cellCount);
     this._goalStamp = new Uint32Array(cellCount);
-    this._heap = new Int32Array(cellCount + 4);
+    this._heap = new Int32Array(cellCount * 8);
     this._searchStamp = 1;
     this._rebuildSpatialGrid();
 
@@ -462,6 +462,9 @@ export class BattleEngine {
     this.totalWaveTroops = 0;
     this._arenaTotalAllies = 0;
     this._arenaTotalEnemies = 0;
+    this._arenaInitialAllyMaxHp = 0;
+    this._arenaInitialEnemyMaxHp = 0;
+    this._arenaAllyRoster = [];
 
     if (this.mode === 'defense') {
       this._initDefenseWaves(options.enemyWave);
@@ -659,7 +662,7 @@ export class BattleEngine {
       const cx = x + size / 2;
       const cy = y + size / 2;
       const maxHp = Math.max(1, Math.round(Number(lv.hp) || 300));
-      const isDefense = DEFENSE_TYPES.has(raw.type) || def.category === 'defense';
+      const isDefense = DEFENSE_TYPES.has(raw.type);
       const isWall = raw.type === 'wall';
       const isResource = RESOURCE_TYPES.has(raw.type) || def.category === 'resource';
       const defaultAngle = Math.atan2(cy - center, cx - center);
@@ -896,22 +899,33 @@ export class BattleEngine {
 
     const enemyList = Array.isArray(options.enemyFormation) ? options.enemyFormation : [];
 
-    this.activeTraits = safeComputeTraits(allyList);
-    this.enemyTraits = safeComputeTraits(enemyList);
+    const normAllyList = allyList.map((slot, idx) => ({
+      ...slot,
+      uid: slot.uid || `ally_h_${idx}`,
+    }));
+    const normEnemyList = enemyList.map((slot, idx) => ({
+      ...slot,
+      uid: slot.uid || `enemy_h_${idx}`,
+    }));
+
+    this.activeTraits = safeComputeTraits(normAllyList);
+    this.enemyTraits = safeComputeTraits(normEnemyList);
 
     this.paintedHexes = Array.isArray(options.paintedHexes) && options.paintedHexes.length > 0
       ? options.paintedHexes.map((h) => ({ ...h }))
       : getArenaPaintedHexes(this.activeTraits, this.enemyTraits, this.activeHacks);
 
-    const allyBossUid = this._pickCyberBossChampionUid(allyList, this.activeTraits);
-    const enemyBossUid = this._pickCyberBossChampionUid(enemyList, this.enemyTraits);
+    const allyBossUid = this._pickCyberBossChampionUid(normAllyList, this.activeTraits);
+    const enemyBossUid = this._pickCyberBossChampionUid(normEnemyList, this.enemyTraits);
 
-    allyList.forEach((slot, idx) => {
+    normAllyList.forEach((slot, idx) => {
       const hid = slot.heroId || slot.id;
       if (!HEROES || !HEROES[hid]) return;
-      const col = clamp(Math.floor(Number(slot.col) ?? idx % ARENA_COLS), 0, ARENA_COLS - 1);
-      const row = clamp(Math.floor(Number(slot.row) ?? 2), 2, ARENA_ROWS - 1);
-      const uid = slot.uid || `ally_h_${idx}`;
+      const rawCol = Number(slot.col);
+      const rawRow = Number(slot.row);
+      const col = clamp(Math.floor(Number.isFinite(rawCol) ? rawCol : idx % ARENA_COLS), 0, ARENA_COLS - 1);
+      const row = clamp(Math.floor(Number.isFinite(rawRow) ? rawRow : 2), 2, ARENA_ROWS - 1);
+      const uid = slot.uid;
       const isBoss = allyBossUid !== null && uid === allyBossUid;
       this._spawnHeroEntity({
         uid,
@@ -926,12 +940,14 @@ export class BattleEngine {
       });
     });
 
-    enemyList.forEach((slot, idx) => {
+    normEnemyList.forEach((slot, idx) => {
       const hid = slot.heroId || slot.id;
       if (!HEROES || !HEROES[hid]) return;
-      const col = clamp(Math.floor(Number(slot.col) ?? idx % ARENA_COLS), 0, ARENA_COLS - 1);
-      const row = clamp(Math.floor(Number(slot.row) ?? 1), 0, 1);
-      const uid = slot.uid || `enemy_h_${idx}`;
+      const rawCol = Number(slot.col);
+      const rawRow = Number(slot.row);
+      const col = clamp(Math.floor(Number.isFinite(rawCol) ? rawCol : idx % ARENA_COLS), 0, ARENA_COLS - 1);
+      const row = clamp(Math.floor(Number.isFinite(rawRow) ? rawRow : 1), 0, 1);
+      const uid = slot.uid;
       const isBoss = enemyBossUid !== null && uid === enemyBossUid;
       this._spawnHeroEntity({
         uid,
@@ -946,8 +962,20 @@ export class BattleEngine {
       });
     });
 
-    this._arenaTotalAllies = this.troops.filter((u) => u.team === 'ally').length;
-    this._arenaTotalEnemies = this.troops.filter((u) => u.team === 'enemy').length;
+    const allySpawned = this.troops.filter((u) => u.team === 'ally');
+    const enemySpawned = this.troops.filter((u) => u.team === 'enemy');
+    this._arenaTotalAllies = allySpawned.length;
+    this._arenaTotalEnemies = enemySpawned.length;
+    this._arenaInitialAllyMaxHp = Math.max(1, allySpawned.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+    this._arenaInitialEnemyMaxHp = Math.max(1, enemySpawned.reduce((s, u) => s + Math.max(1, u.maxHp || 1), 0));
+    this._arenaAllyRoster = allySpawned.map((u) => ({
+      uid: u.uid,
+      heroId: u.heroId,
+      name: u.name,
+      star: u.star,
+      maxHp: u.maxHp,
+      maxMana: u.maxMana || 100,
+    }));
   }
 
   _pickCyberBossChampionUid(heroList, traitsList) {
@@ -1184,11 +1212,11 @@ export class BattleEngine {
     );
     this._pushSfx('deploy', 0.05);
 
-    // 黑客协议：全息镜像 —— 最强弈子（优先 2★ 及以上）登场召唤全息分身！
+    // 黑客协议：全息镜像 —— 最强弈子登场召唤全息分身！
     if (
       this._hackMods.holoClone &&
       !this._holoCloneSpawned &&
-      (slot.uid === this._holoCloneTargetUid || slot.star >= 2)
+      slot.uid === this._holoCloneTargetUid
     ) {
       this._holoCloneSpawned = true;
       const cx = clamp(pt.x + 0.55, -0.75, GRID_SIZE + 0.75);
@@ -1733,16 +1761,18 @@ export class BattleEngine {
         const animaHeroes = aliveAllies.filter(
           (u) => u.isHero && Array.isArray(u.traits) && u.traits.includes('animasquad')
         );
-        const totalStars = Math.max(2, animaHeroes.reduce((s, h) => s + (h.star || 1), 0));
-        const target =
-          this.buildings.find((b) => !b.destroyed && b.isDefense) ||
-          this.buildings.find((b) => !b.destroyed && !b.isWall);
-        if (target) {
-          const strikeDmg = 95 + totalStars * 48;
-          this._damageBuilding(target, strikeDmg);
-          this._addEffect('animaStrike', target.cx, target.cy, '#38bdf8', 0.6, 1.7);
-          this._addFloatingText(target.cx, target.cy - 0.5, '幻灵轨道轰击！', '#38bdf8', 1.0);
-          this._pushSfx('laser', 0.1);
+        if (animaHeroes.length > 0) {
+          const totalStars = Math.max(2, animaHeroes.reduce((s, h) => s + (h.star || 1), 0));
+          const target =
+            this.buildings.find((b) => !b.destroyed && b.isDefense) ||
+            this.buildings.find((b) => !b.destroyed && !b.isWall);
+          if (target) {
+            const strikeDmg = 95 + totalStars * 48;
+            this._damageBuilding(target, strikeDmg);
+            this._addEffect('animaStrike', target.cx, target.cy, '#38bdf8', 0.6, 1.7);
+            this._addFloatingText(target.cx, target.cy - 0.5, '幻灵轨道轰击！', '#38bdf8', 1.0);
+            this._pushSfx('laser', 0.1);
+          }
         }
       }
     }
@@ -1807,15 +1837,17 @@ export class BattleEngine {
         if (this._traitTimers[animaKey] <= 0) {
           this._traitTimers[animaKey] = 4.0;
           const animaUnits = friends.filter((u) => Array.isArray(u.traits) && u.traits.includes('animasquad'));
-          const totalStars = Math.max(2, animaUnits.reduce((s, h) => s + (h.star || 1), 0));
-          // 锁定血量最高/威胁最大敌方英雄
-          const target = foes.slice().sort((a, b) => b.hp - a.hp)[0];
-          if (target) {
-            const dmg = 85 + totalStars * 40;
-            this._damageTroop(target, dmg, animaUnits[0] || null);
-            this._addEffect('animaStrike', target.x, target.y, '#38bdf8', 0.55, 1.25);
-            this._addFloatingText(target.x, target.y - 0.45, '幻灵轨道炮！', '#38bdf8', 0.95);
-            this._pushSfx('laser', 0.1);
+          if (animaUnits.length > 0) {
+            const totalStars = Math.max(2, animaUnits.reduce((s, h) => s + (h.star || 1), 0));
+            // 锁定血量最高/威胁最大敌方英雄
+            const target = foes.slice().sort((a, b) => b.hp - a.hp)[0];
+            if (target) {
+              const dmg = 85 + totalStars * 40;
+              this._damageTroop(target, dmg, animaUnits[0] || null);
+              this._addEffect('animaStrike', target.x, target.y, '#38bdf8', 0.55, 1.25);
+              this._addFloatingText(target.x, target.y - 0.45, '幻灵轨道炮！', '#38bdf8', 0.95);
+              this._pushSfx('laser', 0.1);
+            }
           }
         }
       }
@@ -1871,8 +1903,9 @@ export class BattleEngine {
         this._gainMana(u, 2.8 * dt);
       }
 
-      // 满蓝释放大招！
-      if (u.isHero && u.maxMana > 0 && u.mana >= u.maxMana) {
+      // 满蓝释放大招（近战需先贴近目标，防止半场原地空大）
+      const castRange = Math.max(u._range + 1.25, 2.25);
+      if (u.isHero && u.maxMana > 0 && u.mana >= u.maxMana && bestDist <= castRange) {
         this._castHeroUltimate(u, target, null, dmgMult);
         continue;
       }
@@ -2575,6 +2608,7 @@ export class BattleEngine {
 
     let heapSize = 0;
     const heapPush = (cell) => {
+      if (heapSize >= heap.length) return;
       let i = heapSize++;
       heap[i] = cell;
       while (i > 0) {
@@ -3584,7 +3618,19 @@ export class BattleEngine {
         this.stars = newStars;
       }
     } else if (this.mode === 'defense') {
-      this.stars = this.thDestroyed ? 0 : this.destructionPct <= 25 ? 3 : this.destructionPct <= 55 ? 2 : 1;
+      if (this.thDestroyed) {
+        this.stars = 0;
+      } else {
+        let remainingHp = 0;
+        for (let i = 0; i < this.buildings.length; i++) {
+          const b = this.buildings[i];
+          if (!b.isWall && !b.destroyed) remainingHp += b.hp;
+        }
+        const hpRatio = this._initialNonWallHp > 0 ? remainingHp / this._initialNonWallHp : 1;
+        const intactRatio = 1 - this.destructionPct / 100;
+        const integrity = clamp((hpRatio + intactRatio) * 0.5, 0, 1);
+        this.stars = integrity >= 0.85 ? 3 : integrity >= 0.6 ? 2 : 1;
+      }
     }
   }
 
@@ -3784,7 +3830,9 @@ export class BattleEngine {
         const baseElixir = this.totalLootElixir > 0 ? this.totalLootElixir : 600 * this.thLevel;
         this.lootedGold = Math.round(baseGold * integrity);
         this.lootedElixir = Math.round(baseElixir * integrity);
-        rewardChips = 20 + finalStars * 8;
+        rewardChips = this.baseRewardChips > 0
+          ? Math.max(15, Math.round(this.baseRewardChips * (0.75 + finalStars * 0.1)))
+          : 20 + finalStars * 8;
 
         bonusGems =
           this._optionsBonusGems !== null
@@ -3855,6 +3903,36 @@ export class BattleEngine {
       paintedHexes: this.paintedHexes,
       activeHacks: this.activeHacks,
       arenaGrid: this.arenaGrid,
+      arenaInitialAllyMaxHp: this._arenaInitialAllyMaxHp,
+      arenaInitialEnemyMaxHp: this._arenaInitialEnemyMaxHp,
+      arenaAllyRoster: this.mode === 'arena'
+        ? this._arenaAllyRoster.map((meta) => {
+            const live = this.troops.find((u) => u.team === 'ally' && u.uid === meta.uid);
+            return live
+              ? {
+                  uid: meta.uid,
+                  heroId: meta.heroId,
+                  name: meta.name,
+                  star: meta.star,
+                  hp: live.hp,
+                  maxHp: live.maxHp,
+                  mana: live.mana || 0,
+                  maxMana: live.maxMana || meta.maxMana,
+                  state: live.state,
+                }
+              : {
+                  uid: meta.uid,
+                  heroId: meta.heroId,
+                  name: meta.name,
+                  star: meta.star,
+                  hp: 0,
+                  maxHp: meta.maxHp,
+                  mana: 0,
+                  maxMana: meta.maxMana,
+                  state: 'dead',
+                };
+          })
+        : [],
       totalLootGold: this.totalLootGold,
       totalLootElixir: this.totalLootElixir,
       destructionPct: this.destructionPct,

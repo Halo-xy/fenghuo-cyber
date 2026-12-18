@@ -86,7 +86,7 @@ class SoundEngine {
     const ctx = this._ensureContext();
     if (!ctx) return;
     try {
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
         const p = ctx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
@@ -100,7 +100,7 @@ class SoundEngine {
     writeEnabledPref(this.enabled);
     if (this._ctx) {
       try {
-        if (this.enabled && this._ctx.state === 'suspended') {
+        if (this.enabled && (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted')) {
           const p = this._ctx.resume();
           if (p && typeof p.catch === 'function') p.catch(() => {});
         } else if (!this.enabled && this._ctx.state === 'running') {
@@ -172,7 +172,7 @@ class SoundEngine {
     if (!ctx) return;
 
     try {
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
         const p = ctx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }

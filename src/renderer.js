@@ -954,8 +954,16 @@ export class GameRenderer {
     const w = this.viewWidth || 390;
     const h = this.viewHeight || 844;
     const bottomW = Math.min(w - 20, 520);
-    const boardH = clamp(bottomW * 0.68, 224, Math.min(286, h * 0.36));
-    const topY = clamp(h * 0.31, 212, Math.max(216, h - boardH - 220));
+    const topMargin = Math.min(188, Math.max(84, h * 0.23));
+    const bottomMargin = Math.min(198, Math.max(118, h * 0.25));
+    const availH = Math.max(132, h - topMargin - bottomMargin);
+    const maxBoardH = Math.min(286, availH);
+    const minBoardH = Math.min(224, maxBoardH);
+    const boardH = clamp(bottomW * 0.68, minBoardH, maxBoardH);
+    const minTopY = Math.min(topMargin, Math.max(72, h - boardH - bottomMargin));
+    const maxTopY = Math.max(minTopY, h - boardH - bottomMargin);
+    const idealTopY = minTopY + Math.max(0, (maxTopY - minTopY) * 0.48);
+    const topY = clamp(h >= 720 ? Math.max(212, idealTopY) : idealTopY, minTopY, maxTopY);
     const bottomY = topY + boardH;
     const topW = bottomW * 0.80;
     return {
@@ -968,6 +976,28 @@ export class GameRenderer {
       cols: 6,
       rows: 4,
     };
+  }
+
+  hitTestArenaAllyToken(sx, sy, squadHeroes) {
+    if (!Array.isArray(squadHeroes) || squadHeroes.length === 0) return null;
+    // 优先按我方英雄实际悬浮圆形头像圆心命中（避免点到第2排头像上半截落入敌方第1排）
+    let best = null;
+    let bestDist = Infinity;
+    for (const h of squadHeroes) {
+      if (!h || !Number.isFinite(Number(h.col)) || !Number.isFinite(Number(h.row))) continue;
+      const pos = this._arenaCellToScreen(h.col + 0.5, h.row + 0.5);
+      const s = pos.scale;
+      const cy = pos.y - 19 * s;
+      const dHead = Math.hypot(sx - pos.x, sy - cy);
+      const dBase = Math.hypot(sx - pos.x, (sy - (pos.y + 3 * s)) * 1.45);
+      const hitR = 23 * s;
+      const d = Math.min(dHead, dBase);
+      if (d <= hitR && d < bestDist) {
+        bestDist = d;
+        best = h;
+      }
+    }
+    return best;
   }
 
   _arenaCellToScreen(col, row) {
@@ -1872,8 +1902,8 @@ export class GameRenderer {
     const w = this.viewWidth;
     const h = this.viewHeight;
     for (const r of this._rainDrops) {
-      const v = (r.v + tSec * r.speed) % 1;
-      const u = (r.u - tSec * r.speed * 0.22 + 10) % 1;
+      const v = (((r.v + tSec * r.speed) % 1) + 1) % 1;
+      const u = (((r.u - tSec * r.speed * 0.22) % 1) + 1) % 1;
       const sx = u * w;
       const sy = v * h;
       ctx.strokeStyle = r.tint;
@@ -3424,7 +3454,8 @@ export class GameRenderer {
     }
 
     const heroSig = squadHeroes.map((h) => `${h.uid}:${h.heroId}:${h.star}`).join(',');
-    const key = `${barracksList.length}|${troopKeys.map((k) => army[k] || 0).join(',')}|${heroSig}`;
+    const barSig = barracksList.map((b) => `${b.x},${b.y}`).join(';');
+    const key = `${barracksList.length}@${barSig}|${troopKeys.map((k) => army[k] || 0).join(',')}|${heroSig}`;
 
     if (key !== this._campArmyKey) {
       this._campArmyKey = key;
@@ -5458,6 +5489,10 @@ export class GameRenderer {
 
   _syncArenaImpacts(snapshot, effects, dtSec) {
     if (this._shakeTime > 0) this._shakeTime = Math.max(0, this._shakeTime - dtSec);
+    if ((snapshot?.elapsedSec || 0) < 0.08) {
+      this._knownEffectIds.clear();
+      this._localDebris = [];
+    }
     if (this._knownEffectIds.size > 400) this._knownEffectIds.clear();
     for (const ef of effects) {
       if (!ef || !ef.id || this._knownEffectIds.has(ef.id)) continue;
