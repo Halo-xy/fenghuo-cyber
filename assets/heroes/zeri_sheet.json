@@ -1,0 +1,89 @@
+{
+  "heroId": "zeri",
+  "cellWidth": 224,
+  "cellHeight": 224,
+  "cols": 8,
+  "rows": 12,
+  "anchorY": 0.888,
+  "fillRatio": 0.777,
+  "directions": [
+    "SE",
+    "SW",
+    "NE",
+    "NW"
+  ],
+  "clips": {
+    "idle_SE": {
+      "row": 0,
+      "frames": 6,
+      "action": "idle",
+      "dir": "SE"
+    },
+    "idle_SW": {
+      "row": 1,
+      "frames": 6,
+      "action": "idle",
+      "dir": "SW"
+    },
+    "idle_NE": {
+      "row": 2,
+      "frames": 6,
+      "action": "idle",
+      "dir": "NE"
+    },
+    "idle_NW": {
+      "row": 3,
+      "frames": 6,
+      "action": "idle",
+      "dir": "NW"
+    },
+    "walk_SE": {
+      "row": 4,
+      "frames": 8,
+      "action": "walk",
+      "dir": "SE"
+    },
+    "walk_SW": {
+      "row": 5,
+      "frames": 8,
+      "action": "walk",
+      "dir": "SW"
+    },
+    "walk_NE": {
+      "row": 6,
+      "frames": 8,
+      "action": "walk",
+      "dir": "NE"
+    },
+    "walk_NW": {
+      "row": 7,
+      "frames": 8,
+      "action": "walk",
+      "dir": "NW"
+    },
+    "attack_SE": {
+      "row": 8,
+      "frames": 8,
+      "action": "attack",
+      "dir": "SE"
+    },
+    "attack_SW": {
+      "row": 9,
+      "frames": 8,
+      "action": "attack",
+      "dir": "SW"
+    },
+    "attack_NE": {
+      "row": 10,
+      "frames": 8,
+      "action": "attack",
+      "dir": "NE"
+    },
+    "attack_NW": {
+      "row": 11,
+      "frames": 8,
+      "action": "attack",
+      "dir": "NW"
+    }
+  }
+}

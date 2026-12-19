@@ -2,12 +2,32 @@
 // 纯原生 ES Module，零外部依赖，100% 简体中文文案
 //
 // 单位约定（供战斗引擎、渲染器与界面统一对齐）：
-// - 基地网格：0 .. GRID_SIZE - 1（18x18），建筑坐标 (x, y) 为左上角整数格，占据 [x, x+size-1] x [y, y+size-1]
+// - 基地网格：0 .. GRID_SIZE - 1（26x26 宽敞大营地），建筑坐标 (x, y) 为左上角整数格，占据 [x, x+size-1] x [y, y+size-1]
 // - 防御建筑：damage = 单发伤害；fireRate = 每秒开火次数（开火间隔 = 1 / fireRate）；range / minRange / splash = 格数
 // - 兵种、英雄与守城怪物：hp = 生命值；dps = 每秒伤害；attackRate = 每秒攻击次数（单次伤害 = dps / attackRate）；speed = 每秒移动格数
 // - 法术：radius = 作用半径（格）；durationSec = 持续秒数；power = 超频倍率(1.55) / 纳米修复每秒回血量(68)
 
-export const GRID_SIZE = 18;
+export const LEGACY_GRID_SIZE = 18;
+export const PREV_GRID_SIZE = 26;
+export const GRID_SIZE = 36;
+export const GRID_MIGRATION_OFFSET = Math.floor((GRID_SIZE - PREV_GRID_SIZE) / 2);
+export const SCOUT_DURATION_SEC = 30;
+export const RAID_REROLL_COST = 80;
+
+// 36×36 精确格子与像素闭环比例尺（以 1 级大本营高度 ≈ 118px 为绝对基准，保证大城配小兵正统观感）
+export const UNIT_VISUAL_SCALE = {
+  townhallLv1H: 118,
+  normalBuildingAvgH: 66,
+  heroBaseH: 42,
+  heroStarStepH: 2,
+  heroBossFinalH: 48,
+  troopBaseH: 27,
+  wallbreakerBaseH: 27,
+  builderBaseH: 26,
+  scoutBaseH: 25,
+  guardianBaseH: 34,
+  bossMechBaseH: 54,
+};
 
 // ==================== 1~5 级赛博城堡阶梯演进体系 ====================
 export const TOWNHALL_TIERS = {
@@ -43,15 +63,117 @@ export const TOWNHALL_TIERS = {
   },
 };
 
-// ==================== 6 步「从零开始」建城引导定义 ====================
+// ==================== 5 幕正版节奏「遇袭守家→借援反击→建家练兵→建酒馆招将→起名」新手剧本 ====================
 export const TUTORIAL_STEPS = [
-  { step: 0, title: '修建第 1 座赛博金矿', target: 'goldmine', desc: '点击建造→资源，在绿野空地亲手建起你的第 1 座赛博金矿' },
-  { step: 1, title: '修建第 1 座赛博兵营', target: 'barracks', desc: '建起赛博兵营，大幅扩充部落出征人口并集结军团' },
-  { step: 2, title: '修建第 1 座赛博加农炮', target: 'cannon', desc: '架设赛博加农炮，为赛博前哨筑起第一道城防火力' },
-  { step: 3, title: '酒馆识职业并招募英雄', target: 'tavern', desc: '前往英雄酒馆认识肉盾/突袭/射手/法师四大职业并招募 1 位英雄' },
-  { step: 4, title: '首战攻城打怪拿三星', target: 'campaign1', desc: '出征第 1 关绿林前哨，击溃守城巡逻怪、推平敌堡拿经验升级' },
-  { step: 5, title: '领取首领建城大礼包', target: 'reward', desc: '领取丰厚启动资源，升级 2 级大本营进化【合金要塞】！' },
+  { step: 0, act: 1, title: '小前哨遇袭警报', target: 'alarm', desc: '向导波比欢迎首领上任，树林边缘突然冲出敌方侦察小怪！' },
+  { step: 1, act: 2, title: '紧急修建赛博加农炮', target: 'cannon', desc: '点右下「建造」架起第 1 座赛博加农炮，看小工人落成大炮轰飞敌人！' },
+  { step: 2, act: 3, title: '借盟友援军复仇首战', target: 'revenge', desc: '联盟先遣援军临时助阵！点左下「进攻！」推平敌哨拿第一桶战利品！' },
+  { step: 3, act: 4, title: '建家并亲手练兵', target: 'economy', desc: '修建金矿、圣水井与赛博兵营，再亲手训练第一批真正属于自己的小兵！' },
+  { step: 4, act: 4, title: '建造英雄酒馆并招将', target: 'tavern', desc: '在草坪建起英雄酒馆，亲手招募第一位主力赛博英雄驻守部落！' },
+  { step: 5, act: 5, title: '立碑起名正式自由玩', target: 'naming', desc: '为你的部落起一个响亮的名字，领取拓荒礼包开启自由经营！' },
 ];
+
+// ==================== 阳光草坪边缘可清理障碍物（清理必掉 1~3 颗宝石） ====================
+export const OBSTACLES = {
+  bush: {
+    id: 'bush',
+    name: '阳光灌木丛',
+    size: 1,
+    costGold: 50,
+    minGems: 1,
+    maxGems: 3,
+    xpReward: 10,
+    desc: '生长在绿野边缘的翠绿灌木丛，花少量金币清理后可腾出空地并随机发现 1~3 颗宝石。',
+  },
+  rock: {
+    id: 'rock',
+    name: '苔藓花岗岩',
+    size: 2,
+    costGold: 80,
+    minGems: 1,
+    maxGems: 3,
+    xpReward: 14,
+    desc: '日晒苔痕的部落风化岩石，清理后可拓展建城空间并随机发现 1~3 颗宝石。',
+  },
+  ruin: {
+    id: 'ruin',
+    name: '赛博废墟残骸',
+    size: 2,
+    costGold: 120,
+    minGems: 2,
+    maxGems: 3,
+    xpReward: 18,
+    desc: '旧赛博前哨遗留的金属晶核残骸，拆解清理后可腾出空地并随机回收 2~3 颗宝石。',
+  },
+};
+
+// 18 处自然障碍物散落在 36×36 草坪最外圈（完整留出中央大片宽敞绿野给玩家扩建大城）
+export const DEFAULT_VILLAGE_OBSTACLES = [
+  { id: 'obs_1', kind: 'bush', x: 1, y: 1 },
+  { id: 'obs_2', kind: 'rock', x: 0, y: 6 },
+  { id: 'obs_3', kind: 'bush', x: 1, y: 13 },
+  { id: 'obs_4', kind: 'ruin', x: 0, y: 19 },
+  { id: 'obs_5', kind: 'rock', x: 1, y: 27 },
+  { id: 'obs_6', kind: 'bush', x: 2, y: 33 },
+  { id: 'obs_7', kind: 'rock', x: 8, y: 33 },
+  { id: 'obs_8', kind: 'bush', x: 15, y: 34 },
+  { id: 'obs_9', kind: 'ruin', x: 22, y: 33 },
+  { id: 'obs_10', kind: 'bush', x: 30, y: 34 },
+  { id: 'obs_11', kind: 'rock', x: 33, y: 29 },
+  { id: 'obs_12', kind: 'ruin', x: 33, y: 21 },
+  { id: 'obs_13', kind: 'bush', x: 34, y: 14 },
+  { id: 'obs_14', kind: 'rock', x: 33, y: 7 },
+  { id: 'obs_15', kind: 'bush', x: 32, y: 1 },
+  { id: 'obs_16', kind: 'ruin', x: 24, y: 0 },
+  { id: 'obs_17', kind: 'bush', x: 17, y: 1 },
+  { id: 'obs_18', kind: 'rock', x: 9, y: 0 },
+];
+
+// 第 3 幕「复仇首战」专属敌方侦察前哨与临时精锐援军（36×36 居中舒展布局）
+export const INTRO_REVENGE_OUTPOST = {
+  id: 'intro_revenge',
+  name: '侦察者前哨（复仇首战）',
+  subtitle: '方才偷袭领地的敌方侦察据点，防御薄弱但满载战利品！',
+  thLevel: 1,
+  guardians: 2,
+  hasBoss: false,
+  rewardGold: 1200,
+  rewardElixir: 1000,
+  rewardChips: 40,
+  rewardGems: 10,
+  rewardXp: 90,
+  buildings: [
+    { id: 'ir_th', type: 'townhall', x: 16, y: 16, level: 1 },
+    { id: 'ir_cn', type: 'cannon', x: 22, y: 17, level: 1 },
+    { id: 'ir_gm', type: 'goldmine', x: 10, y: 17, level: 1 },
+    { id: 'ir_cl', type: 'collector', x: 16, y: 10, level: 1 },
+    { id: 'ir_w1', type: 'wall', x: 20, y: 15, level: 1 },
+    { id: 'ir_w2', type: 'wall', x: 21, y: 15, level: 1 },
+    { id: 'ir_w3', type: 'wall', x: 22, y: 15, level: 1 },
+    { id: 'ir_w4', type: 'wall', x: 23, y: 15, level: 1 },
+    { id: 'ir_w5', type: 'wall', x: 24, y: 15, level: 1 },
+    { id: 'ir_w6', type: 'wall', x: 24, y: 16, level: 1 },
+    { id: 'ir_w7', type: 'wall', x: 24, y: 17, level: 1 },
+    { id: 'ir_w8', type: 'wall', x: 24, y: 18, level: 1 },
+    { id: 'ir_w9', type: 'wall', x: 24, y: 19, level: 1 },
+  ],
+};
+
+export const INTRO_REVENGE_FORCES = {
+  heroes: [
+    { uid: 'intro_poppy', heroId: 'poppy', star: 1 },
+    { uid: 'intro_jinx', heroId: 'jinx', star: 1 },
+  ],
+  army: {
+    barbarian: 6,
+    archer: 5,
+    wallbreaker: 0,
+  },
+  spells: {
+    rage: 0,
+    heal: 0,
+  },
+};
 
 // ==================== 金铲铲式四大职业定位分类 ====================
 export const ROLES = {
@@ -117,11 +239,41 @@ export const BUILDINGS = {
     maxCountByTH: [1, 1, 1, 1, 1],
     desc: '领地核心城堡，随 1~5 级逐步进化（拓荒前哨→合金石堡→赛博要塞→霓虹金堡→圣光王城），解锁新建筑、法术与更多出战英雄席位。',
     levels: [
-      { level: 1, costGold: 0, costElixir: 0, buildTimeSec: 0, hp: 1200, capacity: 1600, outpostSpace: 10, spellCapacity: 0 },
-      { level: 2, costGold: 1200, costElixir: 0, buildTimeSec: 22, hp: 1750, capacity: 2800, outpostSpace: 10, spellCapacity: 2 },
-      { level: 3, costGold: 3000, costElixir: 0, buildTimeSec: 50, hp: 2450, capacity: 5000, outpostSpace: 10, spellCapacity: 3 },
-      { level: 4, costGold: 7000, costElixir: 0, buildTimeSec: 100, hp: 3300, capacity: 9000, outpostSpace: 10, spellCapacity: 4 },
-      { level: 5, costGold: 14000, costElixir: 0, buildTimeSec: 160, hp: 4350, capacity: 16000, outpostSpace: 10, spellCapacity: 5 },
+      { level: 1, costGold: 0, costElixir: 0, buildTimeSec: 0, hp: 1200, capacity: 1600, outpostSpace: 0, spellCapacity: 0 },
+      { level: 2, costGold: 1200, costElixir: 0, buildTimeSec: 22, hp: 1750, capacity: 2800, outpostSpace: 0, spellCapacity: 2 },
+      { level: 3, costGold: 3000, costElixir: 0, buildTimeSec: 50, hp: 2450, capacity: 5000, outpostSpace: 0, spellCapacity: 3 },
+      { level: 4, costGold: 7000, costElixir: 0, buildTimeSec: 100, hp: 3300, capacity: 9000, outpostSpace: 0, spellCapacity: 4 },
+      { level: 5, costGold: 14000, costElixir: 0, buildTimeSec: 160, hp: 4350, capacity: 16000, outpostSpace: 0, spellCapacity: 5 },
+    ],
+  },
+
+  builderhut: {
+    id: 'builderhut',
+    name: '建筑工人小屋',
+    category: 'resource',
+    size: 2,
+    unlockTH: 1,
+    maxCountByTH: [2, 3, 4, 4, 5],
+    desc: '驻扎迷你建筑工人的阳光赛博工坊，每多建 1 座小屋就会永久多出 1 名小工人同时施工！',
+    levels: [
+      { level: 1, costGold: 600, costElixir: 0, buildTimeSec: 0, hp: 320, extraBuilder: 1 },
+    ],
+  },
+
+  tavern: {
+    id: 'tavern',
+    name: '英雄酒馆',
+    category: 'army',
+    size: 2,
+    unlockTH: 1,
+    maxCountByTH: [1, 1, 1, 1, 1],
+    desc: '凝聚赛博英灵的荣耀祭坛酒馆，建造后解锁招募与管理金铲铲赛博英雄，上阵英雄会在酒馆周边巡逻。',
+    levels: [
+      { level: 1, costGold: 180, costElixir: 0, buildTimeSec: 6, hp: 460 },
+      { level: 2, costGold: 560, costElixir: 0, buildTimeSec: 18, hp: 620 },
+      { level: 3, costGold: 1400, costElixir: 0, buildTimeSec: 45, hp: 820 },
+      { level: 4, costGold: 3200, costElixir: 0, buildTimeSec: 90, hp: 1080 },
+      { level: 5, costGold: 6500, costElixir: 0, buildTimeSec: 150, hp: 1380 },
     ],
   },
 
@@ -253,11 +405,11 @@ export const BUILDINGS = {
     maxCountByTH: [1, 2, 3, 4, 4],
     desc: '石台架设的白钛重型电磁加农炮，火力稳健扎实，是拓荒前哨守卫城防的第一主力。',
     levels: [
-      { level: 1, costGold: 200, costElixir: 0, buildTimeSec: 6, hp: 440, damage: 26, range: 6.4, fireRate: 1.15, splash: 0, minRange: 0 },
-      { level: 2, costGold: 620, costElixir: 0, buildTimeSec: 18, hp: 580, damage: 35, range: 6.6, fireRate: 1.18, splash: 0, minRange: 0 },
-      { level: 3, costGold: 1550, costElixir: 0, buildTimeSec: 48, hp: 760, damage: 47, range: 6.8, fireRate: 1.22, splash: 0, minRange: 0 },
-      { level: 4, costGold: 3500, costElixir: 0, buildTimeSec: 96, hp: 980, damage: 62, range: 7.0, fireRate: 1.26, splash: 0, minRange: 0 },
-      { level: 5, costGold: 7000, costElixir: 0, buildTimeSec: 155, hp: 1240, damage: 80, range: 7.2, fireRate: 1.32, splash: 0, minRange: 0 },
+      { level: 1, costGold: 200, costElixir: 0, buildTimeSec: 6, hp: 440, damage: 26, range: 8.8, fireRate: 1.15, splash: 0, minRange: 0 },
+      { level: 2, costGold: 620, costElixir: 0, buildTimeSec: 18, hp: 580, damage: 35, range: 9.1, fireRate: 1.18, splash: 0, minRange: 0 },
+      { level: 3, costGold: 1550, costElixir: 0, buildTimeSec: 48, hp: 760, damage: 47, range: 9.4, fireRate: 1.22, splash: 0, minRange: 0 },
+      { level: 4, costGold: 3500, costElixir: 0, buildTimeSec: 96, hp: 980, damage: 62, range: 9.7, fireRate: 1.26, splash: 0, minRange: 0 },
+      { level: 5, costGold: 7000, costElixir: 0, buildTimeSec: 155, hp: 1240, damage: 80, range: 10.0, fireRate: 1.32, splash: 0, minRange: 0 },
     ],
   },
 
@@ -270,11 +422,11 @@ export const BUILDINGS = {
     maxCountByTH: [0, 1, 2, 3, 4],
     desc: '2 级【合金石堡】解锁的高耸光弩哨塔，射程辽阔连发迅捷，精准点射敌方脆皮输出。',
     levels: [
-      { level: 1, costGold: 350, costElixir: 0, buildTimeSec: 8, hp: 390, damage: 15, range: 7.5, fireRate: 1.6, splash: 0, minRange: 0 },
-      { level: 2, costGold: 850, costElixir: 0, buildTimeSec: 22, hp: 510, damage: 21, range: 7.7, fireRate: 1.65, splash: 0, minRange: 0 },
-      { level: 3, costGold: 1950, costElixir: 0, buildTimeSec: 52, hp: 670, damage: 29, range: 7.9, fireRate: 1.7, splash: 0, minRange: 0 },
-      { level: 4, costGold: 4300, costElixir: 0, buildTimeSec: 105, hp: 870, damage: 39, range: 8.1, fireRate: 1.75, splash: 0, minRange: 0 },
-      { level: 5, costGold: 8400, costElixir: 0, buildTimeSec: 160, hp: 1120, damage: 52, range: 8.3, fireRate: 1.8, splash: 0, minRange: 0 },
+      { level: 1, costGold: 350, costElixir: 0, buildTimeSec: 8, hp: 390, damage: 15, range: 10.4, fireRate: 1.6, splash: 0, minRange: 0 },
+      { level: 2, costGold: 850, costElixir: 0, buildTimeSec: 22, hp: 510, damage: 21, range: 10.7, fireRate: 1.65, splash: 0, minRange: 0 },
+      { level: 3, costGold: 1950, costElixir: 0, buildTimeSec: 52, hp: 670, damage: 29, range: 11.0, fireRate: 1.7, splash: 0, minRange: 0 },
+      { level: 4, costGold: 4300, costElixir: 0, buildTimeSec: 105, hp: 870, damage: 39, range: 11.3, fireRate: 1.75, splash: 0, minRange: 0 },
+      { level: 5, costGold: 8400, costElixir: 0, buildTimeSec: 160, hp: 1120, damage: 52, range: 11.6, fireRate: 1.8, splash: 0, minRange: 0 },
     ],
   },
 
@@ -287,11 +439,11 @@ export const BUILDINGS = {
     maxCountByTH: [0, 0, 1, 2, 2],
     desc: '3 级【赛博要塞】解锁的重型曲射脉冲炮，超远距离范围轰炸密集敌群，近身存在盲区。',
     levels: [
-      { level: 1, costGold: 950, costElixir: 0, buildTimeSec: 10, hp: 470, damage: 58, range: 9.0, fireRate: 0.28, splash: 1.8, minRange: 2.8 },
-      { level: 2, costGold: 2100, costElixir: 0, buildTimeSec: 26, hp: 610, damage: 78, range: 9.2, fireRate: 0.29, splash: 1.85, minRange: 2.8 },
-      { level: 3, costGold: 4200, costElixir: 0, buildTimeSec: 62, hp: 790, damage: 102, range: 9.4, fireRate: 0.30, splash: 1.9, minRange: 2.8 },
-      { level: 4, costGold: 7800, costElixir: 0, buildTimeSec: 115, hp: 1010, damage: 132, range: 9.6, fireRate: 0.31, splash: 1.95, minRange: 2.8 },
-      { level: 5, costGold: 13500, costElixir: 0, buildTimeSec: 170, hp: 1280, damage: 168, range: 9.8, fireRate: 0.32, splash: 2.0, minRange: 2.8 },
+      { level: 1, costGold: 950, costElixir: 0, buildTimeSec: 10, hp: 470, damage: 58, range: 12.4, fireRate: 0.28, splash: 2.3, minRange: 3.6 },
+      { level: 2, costGold: 2100, costElixir: 0, buildTimeSec: 26, hp: 610, damage: 78, range: 12.7, fireRate: 0.29, splash: 2.4, minRange: 3.6 },
+      { level: 3, costGold: 4200, costElixir: 0, buildTimeSec: 62, hp: 790, damage: 102, range: 13.0, fireRate: 0.30, splash: 2.45, minRange: 3.6 },
+      { level: 4, costGold: 7800, costElixir: 0, buildTimeSec: 115, hp: 1010, damage: 132, range: 13.3, fireRate: 0.31, splash: 2.55, minRange: 3.6 },
+      { level: 5, costGold: 13500, costElixir: 0, buildTimeSec: 170, hp: 1280, damage: 168, range: 13.6, fireRate: 0.32, splash: 2.65, minRange: 3.6 },
     ],
   },
 
@@ -304,11 +456,11 @@ export const BUILDINGS = {
     maxCountByTH: [0, 0, 0, 1, 2],
     desc: '4 级【霓虹金堡】解锁的晶球高塔，向逼近的敌军连环释放高爆奥术能量溅射。',
     levels: [
-      { level: 1, costGold: 2200, costElixir: 0, buildTimeSec: 10, hp: 550, damage: 30, range: 5.6, fireRate: 0.8, splash: 1.35, minRange: 0 },
-      { level: 2, costGold: 4200, costElixir: 0, buildTimeSec: 28, hp: 710, damage: 42, range: 5.8, fireRate: 0.82, splash: 1.4, minRange: 0 },
-      { level: 3, costGold: 7600, costElixir: 0, buildTimeSec: 68, hp: 910, damage: 56, range: 6.0, fireRate: 0.85, splash: 1.45, minRange: 0 },
-      { level: 4, costGold: 12000, costElixir: 0, buildTimeSec: 120, hp: 1160, damage: 74, range: 6.2, fireRate: 0.88, splash: 1.5, minRange: 0 },
-      { level: 5, costGold: 17500, costElixir: 0, buildTimeSec: 175, hp: 1460, damage: 96, range: 6.4, fireRate: 0.9, splash: 1.55, minRange: 0 },
+      { level: 1, costGold: 2200, costElixir: 0, buildTimeSec: 10, hp: 550, damage: 30, range: 7.8, fireRate: 0.8, splash: 1.8, minRange: 0 },
+      { level: 2, costGold: 4200, costElixir: 0, buildTimeSec: 28, hp: 710, damage: 42, range: 8.1, fireRate: 0.82, splash: 1.9, minRange: 0 },
+      { level: 3, costGold: 7600, costElixir: 0, buildTimeSec: 68, hp: 910, damage: 56, range: 8.4, fireRate: 0.85, splash: 1.95, minRange: 0 },
+      { level: 4, costGold: 12000, costElixir: 0, buildTimeSec: 120, hp: 1160, damage: 74, range: 8.7, fireRate: 0.88, splash: 2.05, minRange: 0 },
+      { level: 5, costGold: 17500, costElixir: 0, buildTimeSec: 175, hp: 1460, damage: 96, range: 9.0, fireRate: 0.9, splash: 2.15, minRange: 0 },
     ],
   },
 };
@@ -317,6 +469,26 @@ export const BUILDING_LIST = Object.values(BUILDINGS);
 
 // ==================== 4.0 敌方城堡守城怪物与首领 BOSS ====================
 export const MONSTERS = {
+  scout: {
+    id: 'scout',
+    name: '赛博侦察小怪',
+    shortName: '侦察小怪',
+    title: '轻装偷袭斥候',
+    isBoss: false,
+    color: '#ef4444',
+    accent: '#fb7185',
+    hp: 95,
+    dps: 10,
+    attackRate: 1.35,
+    speed: 4.35,
+    range: 0.95,
+    splash: 0,
+    aggroRange: 7.6,
+    radius: 0.24,
+    bountyGold: 25,
+    rewardXp: 12,
+    desc: '身材矮小敏捷的轻装侦察斥候，喜欢成群偷袭拓荒前哨，一发赛博加农炮就能轰退！',
+  },
   guardian: {
     id: 'guardian',
     name: '赛博城防卫兵',
@@ -327,11 +499,11 @@ export const MONSTERS = {
     accent: '#fb923c',
     hp: 130,
     dps: 14,
-    attackRate: 0.9,
-    speed: 1.75,
-    range: 0.85,
+    attackRate: 1.15,
+    speed: 3.55,
+    range: 1.05,
     splash: 0,
-    aggroRange: 5.8,
+    aggroRange: 8.0,
     radius: 0.30,
     bountyGold: 45,
     rewardXp: 18,
@@ -347,11 +519,11 @@ export const MONSTERS = {
     accent: '#fbbf24',
     hp: 460,
     dps: 32,
-    attackRate: 0.72,
-    speed: 1.45,
-    range: 1.35,
-    splash: 1.15,
-    aggroRange: 7.2,
+    attackRate: 0.95,
+    speed: 3.0,
+    range: 1.65,
+    splash: 1.55,
+    aggroRange: 9.8,
     radius: 0.44,
     bountyGold: 160,
     rewardXp: 65,
@@ -371,9 +543,9 @@ export const TROOPS = {
     housing: 1,
     trainCostElixir: 25,
     trainTimeSec: 2,
-    speed: 2.15,
-    range: 0.78,
-    attackRate: 1.05,
+    speed: 4.4,
+    range: 0.98,
+    attackRate: 1.35,
     preferredTarget: 'any',
     splash: 0,
     wallMultiplier: 1,
@@ -397,9 +569,9 @@ export const TROOPS = {
     housing: 1,
     trainCostElixir: 35,
     trainTimeSec: 2,
-    speed: 2.25,
-    range: 3.7,
-    attackRate: 1.15,
+    speed: 4.6,
+    range: 5.4,
+    attackRate: 1.45,
     preferredTarget: 'any',
     splash: 0,
     wallMultiplier: 1,
@@ -423,11 +595,11 @@ export const TROOPS = {
     housing: 2,
     trainCostElixir: 110,
     trainTimeSec: 3,
-    speed: 2.6,
-    range: 0.9,
-    attackRate: 1.0,
+    speed: 5.3,
+    range: 1.05,
+    attackRate: 1.25,
     preferredTarget: 'wall',
-    splash: 1.6,
+    splash: 2.1,
     wallMultiplier: 15,
     resourceMultiplier: 1,
     desc: '怀抱高能赛博等离子炸弹直扑城墙，瞬间轰开大缺口引导英雄与大军长驱直入。',
@@ -449,7 +621,7 @@ export const SPELLS = {
     name: '狂暴法术',
     unlockTH: 2,
     costElixir: 260,
-    radius: 3.6,
+    radius: 4.8,
     durationSec: 12,
     power: 1.55,
     speedBoost: 0.55,
@@ -463,7 +635,7 @@ export const SPELLS = {
     name: '治疗法术',
     unlockTH: 2,
     costElixir: 260,
-    radius: 3.6,
+    radius: 4.8,
     durationSec: 10,
     power: 68,
     healPerSec: 68,
@@ -487,9 +659,9 @@ export const HEROES = {
     traits: ['cyberboss', 'bastion'],
     roleClass: 'tank',
     role: '肉盾·护盾壁垒',
-    range: 0.95,
-    speed: 1.95,
-    attackRate: 0.85,
+    range: 1.15,
+    speed: 4.0,
+    attackRate: 1.12,
     maxMana: 70,
     startMana: 25,
     skillName: '霓虹盾投',
@@ -512,9 +684,9 @@ export const HEROES = {
     traits: ['streetdemon', 'rapidfire'],
     roleClass: 'marksman',
     role: '射手·范围爆破',
-    range: 4.2,
-    speed: 2.25,
-    attackRate: 1.15,
+    range: 6.1,
+    speed: 4.6,
+    attackRate: 1.48,
     maxMana: 65,
     startMana: 20,
     skillName: '霓虹爆弹',
@@ -537,9 +709,9 @@ export const HEROES = {
     traits: ['animasquad', 'rapidfire'],
     roleClass: 'marksman',
     role: '射手·穿甲真伤',
-    range: 4.4,
-    speed: 2.4,
-    attackRate: 1.25,
+    range: 6.4,
+    speed: 4.9,
+    attackRate: 1.58,
     maxMana: 55,
     startMana: 15,
     skillName: '圣银激光弩',
@@ -562,9 +734,9 @@ export const HEROES = {
     traits: ['animasquad', 'bastion'],
     roleClass: 'tank',
     role: '肉盾·日炎群控',
-    range: 1.0,
-    speed: 1.85,
-    attackRate: 0.75,
+    range: 1.2,
+    speed: 3.8,
+    attackRate: 1.02,
     maxMana: 80,
     startMana: 30,
     skillName: '日炎轨道炮',
@@ -587,9 +759,9 @@ export const HEROES = {
     traits: ['exotech', 'rapidfire'],
     roleClass: 'assassin',
     role: '突袭·电弧穿插',
-    range: 2.6,
-    speed: 2.85,
-    attackRate: 1.3,
+    range: 3.9,
+    speed: 5.6,
+    attackRate: 1.65,
     maxMana: 60,
     startMana: 20,
     skillName: '超载连锁电弧',
@@ -612,9 +784,9 @@ export const HEROES = {
     traits: ['streetdemon', 'bastion'],
     roleClass: 'mage',
     role: '法师·群控护盾',
-    range: 1.35,
-    speed: 2.05,
-    attackRate: 0.85,
+    range: 2.0,
+    speed: 4.2,
+    attackRate: 1.12,
     maxMana: 75,
     startMana: 30,
     skillName: '全息涂鸦怒放',
@@ -637,9 +809,9 @@ export const HEROES = {
     traits: ['cyberboss', 'streetdemon'],
     roleClass: 'tank',
     role: '肉盾·终极巨擘',
-    range: 1.15,
-    speed: 1.95,
-    attackRate: 0.9,
+    range: 1.4,
+    speed: 4.0,
+    attackRate: 1.18,
     maxMana: 85,
     startMana: 35,
     skillName: '终极BOSS重拳',
@@ -662,9 +834,9 @@ export const HEROES = {
     traits: ['godofnet', 'exotech'],
     roleClass: 'assassin',
     role: '突袭·圣剑统帅',
-    range: 1.3,
-    speed: 2.15,
-    attackRate: 0.95,
+    range: 1.55,
+    speed: 4.4,
+    attackRate: 1.25,
     maxMana: 80,
     startMana: 35,
     skillName: '封禁数据浪潮',
@@ -679,6 +851,50 @@ export const HEROES = {
 };
 
 export const HERO_ORDER = ['poppy', 'jinx', 'vayne', 'leona', 'zeri', 'neeko', 'kobuko', 'garen'];
+
+// R2: 主城英雄点击互动短台词（8 位英雄各配置 3 句简体中文）
+export const HERO_INTERACT_LINES = {
+  poppy: [
+    '全息盾已就位，后背交给我！',
+    '谁敢往前一步，尝尝像素重锤！',
+    '这片绿野，由铁壁来守护！',
+  ],
+  jinx: [
+    '嘿！别眨眼，烟花马上开炸！',
+    '哪座塔看着不顺眼，涂鸦了它！',
+    '炮火再响一点，这样才够带劲！',
+  ],
+  vayne: [
+    '圣银激光已锁定，暗影无处可逃。',
+    '保持警惕，真正的猎手从不松懈。',
+    '一发穿甲，足够解决麻烦。',
+  ],
+  leona: [
+    '破晓之光，照亮整座防线！',
+    '只要我站在前排，烈日就不会坠落。',
+    '轨道棱镜充能完毕，随时迎敌！',
+  ],
+  zeri: [
+    '全身充满电了，走起！',
+    '跟得上我的闪电速度吗？',
+    '高压电弧就绪，一秒切入敌阵！',
+  ],
+  neeko: [
+    '妮蔻喜欢阳光，也喜欢闪亮亮的能量花！',
+    '猜猜哪个才是真正的妮蔻？',
+    '全息色彩绽放，大家一起开心战斗！',
+  ],
+  kobuko: [
+    '终极机甲引擎预热完成，轰隆隆！',
+    '别看我圆滚滚的，这一拳可是超频级的！',
+    '谁想来和可酷伯切磋一回合？',
+  ],
+  garen: [
+    '数据洪流听我号令，防线稳如磐石！',
+    '违章信号一律封禁，圣剑出鞘！',
+    '为了赛博之城的荣耀，全军加速！',
+  ],
+};
 
 // ==================== 7 大赛博羁绊系统 ====================
 
@@ -1078,7 +1294,7 @@ function markOccupy(grid, x, y, size) {
   }
 }
 
-function buildValidatedLayout(prefix, items, wallRects = [], wallPoints = []) {
+function buildValidatedLayout(prefix, items, wallRects = [], wallPoints = [], offset = GRID_MIGRATION_OFFSET) {
   const grid = createOccupancyGrid();
   const buildings = [];
   let seq = 1;
@@ -1094,30 +1310,30 @@ function buildValidatedLayout(prefix, items, wallRects = [], wallPoints = []) {
   };
 
   for (const item of items) {
-    tryAdd(item.type, item.x, item.y, item.level);
+    tryAdd(item.type, item.x + offset, item.y + offset, item.level);
   }
 
   for (const rect of wallRects) {
     const { x1, y1, x2, y2, level = 1, gaps = [] } = rect;
     const gapSet = new Set(gaps.map(([gx, gy]) => `${gx},${gy}`));
     for (let x = x1; x <= x2; x++) {
-      if (!gapSet.has(`${x},${y1}`)) tryAdd('wall', x, y1, level);
-      if (!gapSet.has(`${x},${y2}`)) tryAdd('wall', x, y2, level);
+      if (!gapSet.has(`${x},${y1}`)) tryAdd('wall', x + offset, y1 + offset, level);
+      if (!gapSet.has(`${x},${y2}`)) tryAdd('wall', x + offset, y2 + offset, level);
     }
     for (let y = y1 + 1; y < y2; y++) {
-      if (!gapSet.has(`${x1},${y}`)) tryAdd('wall', x1, y, level);
-      if (!gapSet.has(`${x2},${y}`)) tryAdd('wall', x2, y, level);
+      if (!gapSet.has(`${x1},${y}`)) tryAdd('wall', x1 + offset, y + offset, level);
+      if (!gapSet.has(`${x2},${y}`)) tryAdd('wall', x2 + offset, y + offset, level);
     }
   }
 
   for (const wp of wallPoints) {
-    tryAdd('wall', wp[0], wp[1], wp[2] || 1);
+    tryAdd('wall', wp[0] + offset, wp[1] + offset, wp[2] || 1);
   }
 
   return buildings;
 }
 
-// 12 个手工排布、零重叠零缺口的攻城打怪单人战役关卡（第 3/6/9/12 关设强力首领 BOSS）
+// 12 个手工排布、大气舒展、分格城墙纵深布局的 36×36 攻城打怪单人战役关卡（第 3/6/9/12 关设强力首领 BOSS）
 export const CAMPAIGN_LEVELS = [
   {
     id: 1,
@@ -1135,20 +1351,25 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c1',
       [
-        { type: 'townhall', x: 7, y: 7, level: 1 },
-        { type: 'cannon', x: 10, y: 8, level: 1 },
-        { type: 'goldmine', x: 5, y: 7, level: 1 },
-        { type: 'collector', x: 8, y: 10, level: 1 },
-        { type: 'goldstorage', x: 7, y: 5, level: 1 },
+        { type: 'townhall', x: 11, y: 11, level: 1 },
+        { type: 'cannon', x: 17, y: 13, level: 1 },
+        { type: 'goldmine', x: 5, y: 11, level: 1 },
+        { type: 'collector', x: 11, y: 18, level: 1 },
+        { type: 'goldstorage', x: 12, y: 5, level: 1 },
       ],
       [],
-      [[10, 10, 1], [11, 10, 1], [12, 10, 1], [12, 9, 1]]
+      [
+        [15, 16, 1], [16, 16, 1], [17, 16, 1], [18, 16, 1], [19, 16, 1], [20, 16, 1],
+        [20, 15, 1], [20, 14, 1], [20, 13, 1], [20, 12, 1],
+        [9, 9, 1], [10, 9, 1], [11, 9, 1], [9, 10, 1], [9, 11, 1],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 2,
     name: '双塔渡口',
-    subtitle: '加农炮与激光箭塔协防，3 名守城卫兵巡弋，分散小队突破',
+    subtitle: '加农炮与激光箭塔分翼协防，3 名守城卫兵巡弋，分散小队突破',
     difficulty: '简单',
     thLevel: 1,
     guardians: 3,
@@ -1161,19 +1382,22 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c2',
       [
-        { type: 'townhall', x: 7, y: 7, level: 1 },
-        { type: 'cannon', x: 5, y: 8, level: 1 },
-        { type: 'archertower', x: 10, y: 7, level: 1 },
+        { type: 'townhall', x: 11, y: 11, level: 1 },
+        { type: 'cannon', x: 6, y: 13, level: 1 },
+        { type: 'archertower', x: 17, y: 10, level: 1 },
         { type: 'goldmine', x: 5, y: 5, level: 1 },
-        { type: 'collector', x: 11, y: 10, level: 1 },
-        { type: 'goldstorage', x: 8, y: 5, level: 1 },
-        { type: 'elixirstorage', x: 7, y: 10, level: 1 },
+        { type: 'collector', x: 18, y: 17, level: 1 },
+        { type: 'goldstorage', x: 12, y: 5, level: 1 },
+        { type: 'elixirstorage', x: 11, y: 17, level: 1 },
       ],
       [],
       [
-        [4, 7, 1], [4, 8, 1], [4, 9, 1], [4, 10, 1],
-        [5, 10, 1], [6, 10, 1], [10, 10, 1], [11, 9, 1], [12, 9, 1], [12, 8, 1],
-      ]
+        [4, 11, 1], [4, 12, 1], [4, 13, 1], [4, 14, 1], [4, 15, 1], [4, 16, 1],
+        [5, 16, 1], [6, 16, 1], [7, 16, 1], [8, 16, 1], [9, 16, 1],
+        [15, 8, 1], [16, 8, 1], [17, 8, 1], [18, 8, 1], [19, 8, 1], [20, 8, 1],
+        [20, 9, 1], [20, 10, 1], [20, 11, 1], [20, 12, 1], [20, 13, 1],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
@@ -1193,22 +1417,26 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c3',
       [
-        { type: 'townhall', x: 7, y: 7, level: 2 },
-        { type: 'cannon', x: 5, y: 7, level: 1 },
-        { type: 'cannon', x: 10, y: 8, level: 1 },
-        { type: 'archertower', x: 8, y: 5, level: 1 },
-        { type: 'goldstorage', x: 6, y: 10, level: 1 },
-        { type: 'elixirstorage', x: 9, y: 10, level: 1 },
-        { type: 'goldmine', x: 1, y: 6, level: 2 },
-        { type: 'collector', x: 14, y: 9, level: 2 },
+        { type: 'townhall', x: 11, y: 11, level: 2 },
+        { type: 'cannon', x: 7, y: 11, level: 1 },
+        { type: 'cannon', x: 16, y: 12, level: 1 },
+        { type: 'archertower', x: 12, y: 7, level: 1 },
+        { type: 'goldstorage', x: 8, y: 15, level: 1 },
+        { type: 'elixirstorage', x: 14, y: 15, level: 1 },
+        { type: 'goldmine', x: 2, y: 10, level: 2 },
+        { type: 'collector', x: 22, y: 13, level: 2 },
       ],
-      [{ x1: 4, y1: 4, x2: 12, y2: 12, level: 1, gaps: [[8, 12]] }]
+      [{ x1: 5, y1: 5, x2: 20, y2: 19, level: 1, gaps: [[12, 19], [13, 19]] }],
+      [
+        [10, 10, 1], [11, 10, 1], [12, 10, 1], [13, 10, 1], [14, 10, 1],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 4,
     name: '烽火炮台',
-    subtitle: '脉冲迫击炮远程轰炸配合巡逻守卫，切忌兵力扎堆',
+    subtitle: '脉冲迫击炮与双翼城防纵深布阵，切忌兵力扎堆',
     difficulty: '普通',
     thLevel: 2,
     guardians: 3,
@@ -1221,24 +1449,29 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c4',
       [
-        { type: 'townhall', x: 7, y: 6, level: 2 },
-        { type: 'mortar', x: 8, y: 9, level: 1 },
-        { type: 'cannon', x: 5, y: 7, level: 2 },
-        { type: 'archertower', x: 10, y: 7, level: 2 },
-        { type: 'goldstorage', x: 6, y: 9, level: 2 },
-        { type: 'elixirstorage', x: 10, y: 9, level: 2 },
-        { type: 'goldmine', x: 1, y: 5, level: 2 },
-        { type: 'goldmine', x: 14, y: 5, level: 2 },
-        { type: 'collector', x: 1, y: 10, level: 2 },
-        { type: 'collector', x: 14, y: 10, level: 2 },
+        { type: 'townhall', x: 11, y: 9, level: 2 },
+        { type: 'mortar', x: 12, y: 15, level: 1 },
+        { type: 'cannon', x: 7, y: 11, level: 2 },
+        { type: 'archertower', x: 16, y: 11, level: 2 },
+        { type: 'goldstorage', x: 8, y: 15, level: 2 },
+        { type: 'elixirstorage', x: 16, y: 15, level: 2 },
+        { type: 'goldmine', x: 2, y: 7, level: 2 },
+        { type: 'goldmine', x: 22, y: 7, level: 2 },
+        { type: 'collector', x: 2, y: 16, level: 2 },
+        { type: 'collector', x: 22, y: 16, level: 2 },
       ],
-      [{ x1: 4, y1: 5, x2: 12, y2: 11, level: 2 }]
+      [
+        { x1: 5, y1: 6, x2: 20, y2: 19, level: 2 },
+        { x1: 10, y1: 8, x2: 15, y2: 13, level: 2 },
+      ],
+      [],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 5,
     name: '双门关隘',
-    subtitle: '左右双门联防与 4 名城防卫兵迎敌，先清怪拆塔再收割',
+    subtitle: '左右双门分格联防与 4 名城防卫兵迎敌，先清怪拆塔再收割',
     difficulty: '普通',
     thLevel: 2,
     guardians: 4,
@@ -1251,21 +1484,24 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c5',
       [
-        { type: 'townhall', x: 7, y: 7, level: 2 },
-        { type: 'mortar', x: 8, y: 5, level: 1 },
-        { type: 'cannon', x: 5, y: 6, level: 2 },
-        { type: 'cannon', x: 10, y: 6, level: 2 },
-        { type: 'archertower', x: 5, y: 9, level: 2 },
-        { type: 'archertower', x: 10, y: 9, level: 2 },
-        { type: 'goldstorage', x: 7, y: 10, level: 2 },
-        { type: 'elixirstorage', x: 13, y: 7, level: 2 },
-        { type: 'goldmine', x: 2, y: 7, level: 2 },
-        { type: 'collector', x: 7, y: 2, level: 2 },
-        { type: 'barracks', x: 14, y: 11, level: 2 },
+        { type: 'townhall', x: 11, y: 11, level: 2 },
+        { type: 'mortar', x: 12, y: 7, level: 1 },
+        { type: 'cannon', x: 7, y: 8, level: 2 },
+        { type: 'cannon', x: 16, y: 8, level: 2 },
+        { type: 'archertower', x: 7, y: 15, level: 2 },
+        { type: 'archertower', x: 16, y: 15, level: 2 },
+        { type: 'goldstorage', x: 11, y: 16, level: 2 },
+        { type: 'elixirstorage', x: 21, y: 11, level: 2 },
+        { type: 'goldmine', x: 2, y: 11, level: 2 },
+        { type: 'collector', x: 11, y: 2, level: 2 },
+        { type: 'barracks', x: 21, y: 19, level: 2 },
       ],
       [
-        { x1: 4, y1: 4, x2: 12, y2: 12, level: 2, gaps: [[4, 8], [12, 8]] },
-      ]
+        { x1: 5, y1: 5, x2: 20, y2: 20, level: 2, gaps: [[5, 12], [20, 12]] },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 2 },
+      ],
+      [],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
@@ -1285,27 +1521,35 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c6',
       [
-        { type: 'townhall', x: 7, y: 7, level: 3 },
-        { type: 'wizardtower', x: 8, y: 10, level: 1 },
-        { type: 'mortar', x: 8, y: 5, level: 2 },
-        { type: 'cannon', x: 5, y: 7, level: 2 },
-        { type: 'cannon', x: 10, y: 7, level: 2 },
-        { type: 'archertower', x: 5, y: 10, level: 2 },
-        { type: 'archertower', x: 10, y: 10, level: 2 },
-        { type: 'goldstorage', x: 5, y: 5, level: 2 },
-        { type: 'elixirstorage', x: 10, y: 5, level: 2 },
-        { type: 'goldmine', x: 2, y: 5, level: 3 },
-        { type: 'goldmine', x: 2, y: 10, level: 3 },
-        { type: 'collector', x: 14, y: 5, level: 3 },
-        { type: 'collector', x: 14, y: 10, level: 3 },
+        { type: 'townhall', x: 11, y: 11, level: 3 },
+        { type: 'wizardtower', x: 12, y: 16, level: 1 },
+        { type: 'mortar', x: 12, y: 7, level: 2 },
+        { type: 'cannon', x: 7, y: 11, level: 2 },
+        { type: 'cannon', x: 16, y: 11, level: 2 },
+        { type: 'archertower', x: 7, y: 16, level: 2 },
+        { type: 'archertower', x: 16, y: 16, level: 2 },
+        { type: 'goldstorage', x: 7, y: 7, level: 2 },
+        { type: 'elixirstorage', x: 16, y: 7, level: 2 },
+        { type: 'goldmine', x: 2, y: 7, level: 3 },
+        { type: 'goldmine', x: 2, y: 16, level: 3 },
+        { type: 'collector', x: 22, y: 7, level: 3 },
+        { type: 'collector', x: 22, y: 16, level: 3 },
       ],
-      [{ x1: 4, y1: 4, x2: 12, y2: 12, level: 2 }]
+      [
+        { x1: 5, y1: 5, x2: 20, y2: 20, level: 2 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 3 },
+      ],
+      [
+        [10, 6, 2], [10, 7, 2], [10, 8, 2], [10, 9, 2],
+        [15, 15, 2], [15, 16, 2], [15, 17, 2], [15, 18, 2],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 7,
     name: '十字坚城',
-    subtitle: '内城能量石墙隔断，爆破炸弹人开路协同清怪显神威',
+    subtitle: '内城十字能量石墙划分四大防御舱室，爆破炸弹人开路显神威',
     difficulty: '进阶',
     thLevel: 3,
     guardians: 4,
@@ -1318,34 +1562,36 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c7',
       [
-        { type: 'townhall', x: 7, y: 7, level: 3 },
-        { type: 'wizardtower', x: 5, y: 5, level: 2 },
-        { type: 'mortar', x: 10, y: 10, level: 2 },
-        { type: 'cannon', x: 10, y: 5, level: 3 },
-        { type: 'cannon', x: 5, y: 10, level: 3 },
-        { type: 'cannon', x: 8, y: 12, level: 2 },
-        { type: 'archertower', x: 7, y: 4, level: 3 },
-        { type: 'archertower', x: 12, y: 8, level: 3 },
-        { type: 'goldstorage', x: 4, y: 7, level: 3 },
-        { type: 'elixirstorage', x: 10, y: 7, level: 3 },
-        { type: 'goldmine', x: 1, y: 3, level: 3 },
-        { type: 'collector', x: 15, y: 3, level: 3 },
-        { type: 'goldmine', x: 1, y: 13, level: 3 },
-        { type: 'collector', x: 15, y: 13, level: 3 },
+        { type: 'townhall', x: 11, y: 11, level: 3 },
+        { type: 'wizardtower', x: 7, y: 7, level: 2 },
+        { type: 'mortar', x: 16, y: 16, level: 2 },
+        { type: 'cannon', x: 16, y: 7, level: 3 },
+        { type: 'cannon', x: 7, y: 16, level: 3 },
+        { type: 'cannon', x: 12, y: 18, level: 2 },
+        { type: 'archertower', x: 11, y: 6, level: 3 },
+        { type: 'archertower', x: 18, y: 12, level: 3 },
+        { type: 'goldstorage', x: 6, y: 11, level: 3 },
+        { type: 'elixirstorage', x: 16, y: 11, level: 3 },
+        { type: 'goldmine', x: 1, y: 5, level: 3 },
+        { type: 'collector', x: 23, y: 5, level: 3 },
+        { type: 'goldmine', x: 1, y: 19, level: 3 },
+        { type: 'collector', x: 23, y: 19, level: 3 },
       ],
       [
-        { x1: 3, y1: 3, x2: 14, y2: 14, level: 3 },
+        { x1: 4, y1: 4, x2: 21, y2: 21, level: 3 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 3 },
       ],
       [
-        [7, 6, 3], [8, 6, 3], [9, 6, 3],
-        [7, 10, 3], [8, 10, 3], [9, 10, 3],
-      ]
+        [5, 10, 3], [6, 10, 3], [7, 10, 3], [8, 10, 3], [9, 10, 3],
+        [15, 14, 3], [16, 14, 3], [17, 14, 3], [18, 14, 3], [19, 14, 3], [20, 14, 3],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 8,
     name: '黑石要塞',
-    subtitle: '六塔交叉火力网与重甲卫兵联防，双层城墙密不透风',
+    subtitle: '六塔交叉火力网与重甲卫兵联防，内外双层回字城墙纵深严密',
     difficulty: '困难',
     thLevel: 3,
     guardians: 4,
@@ -1358,26 +1604,31 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c8',
       [
-        { type: 'townhall', x: 7, y: 7, level: 3 },
-        { type: 'wizardtower', x: 8, y: 4, level: 2 },
-        { type: 'mortar', x: 8, y: 11, level: 3 },
-        { type: 'cannon', x: 4, y: 7, level: 3 },
-        { type: 'cannon', x: 11, y: 7, level: 3 },
+        { type: 'townhall', x: 11, y: 11, level: 3 },
+        { type: 'wizardtower', x: 12, y: 6, level: 2 },
+        { type: 'mortar', x: 12, y: 17, level: 3 },
         { type: 'cannon', x: 6, y: 11, level: 3 },
-        { type: 'archertower', x: 5, y: 4, level: 3 },
-        { type: 'archertower', x: 11, y: 4, level: 3 },
-        { type: 'archertower', x: 11, y: 11, level: 3 },
-        { type: 'goldstorage', x: 4, y: 10, level: 3 },
-        { type: 'elixirstorage', x: 11, y: 9, level: 3 },
-        { type: 'goldmine', x: 1, y: 6, level: 3 },
+        { type: 'cannon', x: 17, y: 11, level: 3 },
+        { type: 'cannon', x: 8, y: 17, level: 3 },
+        { type: 'archertower', x: 7, y: 6, level: 3 },
+        { type: 'archertower', x: 17, y: 6, level: 3 },
+        { type: 'archertower', x: 17, y: 17, level: 3 },
+        { type: 'goldstorage', x: 6, y: 15, level: 3 },
+        { type: 'elixirstorage', x: 17, y: 14, level: 3 },
         { type: 'goldmine', x: 1, y: 9, level: 3 },
-        { type: 'collector', x: 14, y: 6, level: 3 },
-        { type: 'collector', x: 14, y: 9, level: 3 },
+        { type: 'goldmine', x: 1, y: 15, level: 3 },
+        { type: 'collector', x: 23, y: 9, level: 3 },
+        { type: 'collector', x: 23, y: 15, level: 3 },
       ],
       [
-        { x1: 3, y1: 3, x2: 13, y2: 13, level: 3 },
-        { x1: 6, y1: 6, x2: 10, y2: 10, level: 3 },
-      ]
+        { x1: 4, y1: 4, x2: 21, y2: 21, level: 3 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 3 },
+      ],
+      [
+        [10, 5, 3], [10, 6, 3], [10, 7, 3], [10, 8, 3], [10, 9, 3],
+        [14, 15, 3], [14, 16, 3], [14, 17, 3], [14, 18, 3], [14, 19, 3], [14, 20, 3],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
@@ -1397,32 +1648,37 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c9',
       [
-        { type: 'townhall', x: 7, y: 7, level: 4 },
-        { type: 'mortar', x: 4, y: 4, level: 3 },
-        { type: 'mortar', x: 10, y: 11, level: 3 },
-        { type: 'wizardtower', x: 10, y: 4, level: 3 },
-        { type: 'wizardtower', x: 4, y: 11, level: 3 },
-        { type: 'cannon', x: 4, y: 6, level: 3 },
-        { type: 'cannon', x: 11, y: 6, level: 3 },
-        { type: 'cannon', x: 7, y: 11, level: 3 },
-        { type: 'archertower', x: 7, y: 4, level: 3 },
-        { type: 'archertower', x: 12, y: 4, level: 3 },
-        { type: 'archertower', x: 4, y: 8, level: 3 },
-        { type: 'goldstorage', x: 12, y: 11, level: 4 },
-        { type: 'elixirstorage', x: 11, y: 8, level: 4 },
-        { type: 'goldmine', x: 1, y: 7, level: 4 },
-        { type: 'collector', x: 15, y: 7, level: 4 },
+        { type: 'townhall', x: 11, y: 11, level: 4 },
+        { type: 'mortar', x: 6, y: 6, level: 3 },
+        { type: 'mortar', x: 17, y: 17, level: 3 },
+        { type: 'wizardtower', x: 17, y: 6, level: 3 },
+        { type: 'wizardtower', x: 6, y: 17, level: 3 },
+        { type: 'cannon', x: 6, y: 10, level: 3 },
+        { type: 'cannon', x: 18, y: 10, level: 3 },
+        { type: 'cannon', x: 11, y: 18, level: 3 },
+        { type: 'archertower', x: 11, y: 6, level: 3 },
+        { type: 'archertower', x: 18, y: 14, level: 3 },
+        { type: 'archertower', x: 6, y: 14, level: 3 },
+        { type: 'goldstorage', x: 14, y: 17, level: 4 },
+        { type: 'elixirstorage', x: 14, y: 6, level: 4 },
+        { type: 'goldmine', x: 1, y: 11, level: 4 },
+        { type: 'collector', x: 23, y: 11, level: 4 },
       ],
       [
-        { x1: 3, y1: 3, x2: 14, y2: 14, level: 3 },
-        { x1: 6, y1: 6, x2: 10, y2: 10, level: 4 },
-      ]
+        { x1: 4, y1: 4, x2: 21, y2: 21, level: 3 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 4 },
+      ],
+      [
+        [9, 5, 3], [9, 6, 3], [9, 7, 3], [9, 8, 3], [9, 9, 3],
+        [15, 15, 3], [15, 16, 3], [15, 17, 3], [15, 18, 3], [15, 19, 3], [15, 20, 3],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 10,
     name: '秘法星廊',
-    subtitle: '重甲能量石墙护卫双奥术法师塔，狂暴法术速破防线',
+    subtitle: '重甲能量石墙分格护卫双奥术法师塔，狂暴法术速破防线',
     difficulty: '精英',
     thLevel: 4,
     guardians: 5,
@@ -1435,33 +1691,38 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c10',
       [
-        { type: 'townhall', x: 7, y: 7, level: 4 },
-        { type: 'wizardtower', x: 4, y: 7, level: 3 },
-        { type: 'wizardtower', x: 11, y: 7, level: 3 },
-        { type: 'mortar', x: 8, y: 4, level: 4 },
-        { type: 'mortar', x: 8, y: 11, level: 4 },
-        { type: 'cannon', x: 4, y: 4, level: 4 },
-        { type: 'cannon', x: 12, y: 4, level: 4 },
-        { type: 'cannon', x: 4, y: 11, level: 4 },
-        { type: 'cannon', x: 11, y: 11, level: 4 },
-        { type: 'archertower', x: 10, y: 4, level: 4 },
-        { type: 'archertower', x: 6, y: 11, level: 4 },
-        { type: 'archertower', x: 11, y: 9, level: 4 },
-        { type: 'goldstorage', x: 4, y: 9, level: 4 },
-        { type: 'elixirstorage', x: 6, y: 4, level: 4 },
-        { type: 'goldmine', x: 1, y: 7, level: 4 },
-        { type: 'collector', x: 15, y: 7, level: 4 },
+        { type: 'townhall', x: 11, y: 11, level: 4 },
+        { type: 'wizardtower', x: 6, y: 11, level: 3 },
+        { type: 'wizardtower', x: 18, y: 11, level: 3 },
+        { type: 'mortar', x: 12, y: 6, level: 4 },
+        { type: 'mortar', x: 12, y: 18, level: 4 },
+        { type: 'cannon', x: 6, y: 6, level: 4 },
+        { type: 'cannon', x: 18, y: 6, level: 4 },
+        { type: 'cannon', x: 6, y: 18, level: 4 },
+        { type: 'cannon', x: 18, y: 18, level: 4 },
+        { type: 'archertower', x: 15, y: 6, level: 4 },
+        { type: 'archertower', x: 9, y: 18, level: 4 },
+        { type: 'archertower', x: 18, y: 14, level: 4 },
+        { type: 'goldstorage', x: 6, y: 14, level: 4 },
+        { type: 'elixirstorage', x: 9, y: 6, level: 4 },
+        { type: 'goldmine', x: 1, y: 11, level: 4 },
+        { type: 'collector', x: 23, y: 11, level: 4 },
       ],
       [
-        { x1: 3, y1: 3, x2: 14, y2: 14, level: 4 },
-        { x1: 6, y1: 6, x2: 10, y2: 10, level: 4 },
-      ]
+        { x1: 4, y1: 4, x2: 21, y2: 21, level: 4 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 4 },
+      ],
+      [
+        [5, 10, 4], [6, 10, 4], [7, 10, 4], [8, 10, 4], [9, 10, 4],
+        [15, 14, 4], [16, 14, 4], [17, 14, 4], [18, 14, 4], [19, 14, 4], [20, 14, 4],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 11,
     name: '黄金王城',
-    subtitle: '五级圣光王城外围重防，5 名重甲守卫严阵以待',
+    subtitle: '五级圣光王城多层宽广重防，5 名重甲守卫严阵以待',
     difficulty: '史诗',
     thLevel: 5,
     guardians: 5,
@@ -1474,34 +1735,39 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c11',
       [
-        { type: 'townhall', x: 7, y: 7, level: 5 },
-        { type: 'wizardtower', x: 5, y: 3, level: 4 },
-        { type: 'wizardtower', x: 10, y: 12, level: 4 },
-        { type: 'mortar', x: 11, y: 3, level: 4 },
-        { type: 'mortar', x: 4, y: 12, level: 4 },
-        { type: 'cannon', x: 3, y: 6, level: 4 },
-        { type: 'cannon', x: 12, y: 9, level: 4 },
-        { type: 'cannon', x: 7, y: 3, level: 4 },
-        { type: 'cannon', x: 8, y: 12, level: 4 },
-        { type: 'archertower', x: 3, y: 3, level: 4 },
-        { type: 'archertower', x: 12, y: 6, level: 4 },
-        { type: 'archertower', x: 3, y: 9, level: 4 },
-        { type: 'archertower', x: 12, y: 12, level: 4 },
-        { type: 'goldstorage', x: 9, y: 3, level: 4 },
-        { type: 'elixirstorage', x: 6, y: 12, level: 4 },
-        { type: 'goldmine', x: 0, y: 7, level: 5 },
-        { type: 'collector', x: 15, y: 7, level: 5 },
+        { type: 'townhall', x: 11, y: 11, level: 5 },
+        { type: 'wizardtower', x: 8, y: 6, level: 4 },
+        { type: 'wizardtower', x: 16, y: 18, level: 4 },
+        { type: 'mortar', x: 16, y: 6, level: 4 },
+        { type: 'mortar', x: 8, y: 18, level: 4 },
+        { type: 'cannon', x: 5, y: 10, level: 4 },
+        { type: 'cannon', x: 19, y: 14, level: 4 },
+        { type: 'cannon', x: 11, y: 5, level: 4 },
+        { type: 'cannon', x: 12, y: 19, level: 4 },
+        { type: 'archertower', x: 5, y: 5, level: 4 },
+        { type: 'archertower', x: 19, y: 10, level: 4 },
+        { type: 'archertower', x: 5, y: 14, level: 4 },
+        { type: 'archertower', x: 19, y: 19, level: 4 },
+        { type: 'goldstorage', x: 14, y: 5, level: 4 },
+        { type: 'elixirstorage', x: 9, y: 19, level: 4 },
+        { type: 'goldmine', x: 0, y: 11, level: 5 },
+        { type: 'collector', x: 24, y: 11, level: 5 },
       ],
       [
-        { x1: 2, y1: 2, x2: 14, y2: 14, level: 4 },
-        { x1: 6, y1: 6, x2: 10, y2: 10, level: 5 },
-      ]
+        { x1: 3, y1: 3, x2: 22, y2: 22, level: 4 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 5 },
+      ],
+      [
+        [10, 4, 4], [10, 5, 4], [10, 6, 4], [10, 7, 4], [10, 8, 4], [10, 9, 4],
+        [14, 15, 4], [14, 16, 4], [14, 17, 4], [14, 18, 4], [14, 19, 4], [14, 20, 4], [14, 21, 4],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
   {
     id: 12,
     name: '圣光王座',
-    subtitle: '终极首领战！圣光机甲王镇守五级王城，击败登顶部落之巅',
+    subtitle: '终极首领战！圣光机甲王镇守五级宏伟王城，击败登顶部落之巅',
     difficulty: '终极首领',
     thLevel: 5,
     guardians: 6,
@@ -1515,29 +1781,34 @@ export const CAMPAIGN_LEVELS = [
     buildings: buildValidatedLayout(
       'c12',
       [
-        { type: 'townhall', x: 7, y: 7, level: 5 },
-        { type: 'wizardtower', x: 3, y: 7, level: 5 },
-        { type: 'wizardtower', x: 12, y: 7, level: 5 },
-        { type: 'mortar', x: 7, y: 3, level: 5 },
-        { type: 'mortar', x: 8, y: 12, level: 5 },
-        { type: 'cannon', x: 3, y: 3, level: 5 },
-        { type: 'cannon', x: 11, y: 3, level: 5 },
-        { type: 'cannon', x: 3, y: 12, level: 5 },
-        { type: 'cannon', x: 11, y: 12, level: 5 },
-        { type: 'archertower', x: 5, y: 3, level: 5 },
-        { type: 'archertower', x: 3, y: 5, level: 5 },
-        { type: 'archertower', x: 3, y: 9, level: 5 },
-        { type: 'archertower', x: 12, y: 5, level: 5 },
-        { type: 'goldstorage', x: 9, y: 3, level: 5 },
-        { type: 'elixirstorage', x: 6, y: 12, level: 5 },
-        { type: 'lab', x: 12, y: 9, level: 5 },
-        { type: 'goldmine', x: 0, y: 7, level: 5 },
-        { type: 'collector', x: 15, y: 7, level: 5 },
+        { type: 'townhall', x: 11, y: 11, level: 5 },
+        { type: 'wizardtower', x: 6, y: 11, level: 5 },
+        { type: 'wizardtower', x: 18, y: 11, level: 5 },
+        { type: 'mortar', x: 11, y: 6, level: 5 },
+        { type: 'mortar', x: 12, y: 18, level: 5 },
+        { type: 'cannon', x: 5, y: 5, level: 5 },
+        { type: 'cannon', x: 19, y: 5, level: 5 },
+        { type: 'cannon', x: 5, y: 19, level: 5 },
+        { type: 'cannon', x: 19, y: 19, level: 5 },
+        { type: 'archertower', x: 8, y: 5, level: 5 },
+        { type: 'archertower', x: 5, y: 8, level: 5 },
+        { type: 'archertower', x: 5, y: 15, level: 5 },
+        { type: 'archertower', x: 19, y: 8, level: 5 },
+        { type: 'goldstorage', x: 15, y: 5, level: 5 },
+        { type: 'elixirstorage', x: 8, y: 19, level: 5 },
+        { type: 'lab', x: 19, y: 15, level: 5 },
+        { type: 'goldmine', x: 0, y: 11, level: 5 },
+        { type: 'collector', x: 24, y: 11, level: 5 },
       ],
       [
-        { x1: 2, y1: 2, x2: 14, y2: 14, level: 5 },
-        { x1: 6, y1: 6, x2: 10, y2: 10, level: 5 },
-      ]
+        { x1: 3, y1: 3, x2: 22, y2: 22, level: 5 },
+        { x1: 10, y1: 10, x2: 14, y2: 14, level: 5 },
+      ],
+      [
+        [4, 10, 5], [5, 10, 5], [6, 10, 5], [7, 10, 5], [8, 10, 5], [9, 10, 5],
+        [15, 14, 5], [16, 14, 5], [17, 14, 5], [18, 14, 5], [19, 14, 5], [20, 14, 5], [21, 14, 5],
+      ],
+      GRID_MIGRATION_OFFSET
     ),
   },
 ];
@@ -1581,9 +1852,10 @@ function generateProceduralBase({ prefix, targetTH, defenseOffset = 0, wallPaddi
     return true;
   };
 
-  const thX = 7 + randInt(0, 1);
-  const thY = 7 + randInt(0, 1);
-  tryPlace('townhall', thX, thY, targetTH, 2);
+  const edgePad = Math.max(4, wallPadding + 2);
+  const thX = Math.floor((GRID_SIZE - 3) / 2) + randInt(-1, 1);
+  const thY = Math.floor((GRID_SIZE - 3) / 2) + randInt(-1, 1);
+  tryPlace('townhall', thX, thY, targetTH, edgePad);
 
   const defLv = (offset = 0) => Math.max(1, Math.min(5, targetTH + defenseOffset + offset));
   const coreDefenses = [];
@@ -1597,10 +1869,12 @@ function generateProceduralBase({ prefix, targetTH, defenseOffset = 0, wallPaddi
   for (let i = 0; i < cannonCount; i++) coreDefenses.push({ type: 'cannon', level: defLv(i === 0 ? 0 : -1) });
   for (let i = 0; i < archerCount; i++) coreDefenses.push({ type: 'archertower', level: defLv(i === 0 ? 0 : -1) });
 
+  // 36×36 宽敞内城排布：建筑间留足 2~3 格通道与双层城墙分格空间，大气舒展
   const innerSpots = [
-    [thX - 2, thY], [thX + 3, thY], [thX, thY - 2], [thX + 1, thY + 3],
-    [thX - 2, thY - 2], [thX + 3, thY - 2], [thX - 2, thY + 3], [thX + 3, thY + 3],
-    [thX - 3, thY + 1], [thX + 4, thY + 1], [thX + 1, thY - 3], [thX, thY + 4],
+    [thX - 5, thY], [thX + 6, thY], [thX, thY - 5], [thX + 1, thY + 6],
+    [thX - 5, thY - 5], [thX + 6, thY - 5], [thX - 5, thY + 6], [thX + 6, thY + 6],
+    [thX - 8, thY + 1], [thX + 9, thY + 1], [thX + 1, thY - 8], [thX, thY + 9],
+    [thX - 4, thY - 3], [thX + 5, thY - 3], [thX - 4, thY + 4], [thX + 5, thY + 4],
   ];
   for (let i = innerSpots.length - 1; i > 0; i--) {
     const j = randInt(0, i);
@@ -1650,23 +1924,38 @@ function generateProceduralBase({ prefix, targetTH, defenseOffset = 0, wallPaddi
     if (b.y + s - 1 > maxY) maxY = b.y + s - 1;
   }
 
-  const wx1 = Math.max(wallPadding, minX - 1);
-  const wy1 = Math.max(wallPadding, minY - 1);
-  const wx2 = Math.min(GRID_SIZE - 1 - wallPadding, maxX + 1);
-  const wy2 = Math.min(GRID_SIZE - 1 - wallPadding, maxY + 1);
+  const wx1 = Math.max(edgePad, minX - 1);
+  const wy1 = Math.max(edgePad, minY - 1);
+  const wx2 = Math.min(GRID_SIZE - 1 - edgePad, maxX + 1);
+  const wy2 = Math.min(GRID_SIZE - 1 - edgePad, maxY + 1);
   const wallLevel = Math.max(1, Math.min(5, targetTH + (defenseOffset < 0 ? -1 : 0)));
   const leaveGate = targetTH === 1 || Math.random() < leaveGateChance;
   const gateX = Math.floor((wx1 + wx2) / 2);
 
   for (let x = wx1; x <= wx2; x++) {
-    tryPlace('wall', x, wy1, wallLevel, 1);
+    tryPlace('wall', x, wy1, wallLevel, edgePad - 1);
     if (!(leaveGate && x === gateX)) {
-      tryPlace('wall', x, wy2, wallLevel, 1);
+      tryPlace('wall', x, wy2, wallLevel, edgePad - 1);
     }
   }
   for (let y = wy1 + 1; y < wy2; y++) {
-    tryPlace('wall', wx1, y, wallLevel, 1);
-    tryPlace('wall', wx2, y, wallLevel, 1);
+    tryPlace('wall', wx1, y, wallLevel, edgePad - 1);
+    tryPlace('wall', wx2, y, wallLevel, edgePad - 1);
+  }
+  // 2 本及以上增加内城护墙环，形成《部落冲突》经典分格城防层次
+  if (targetTH >= 2) {
+    const ix1 = thX - 1;
+    const iy1 = thY - 1;
+    const ix2 = thX + 3;
+    const iy2 = thY + 3;
+    for (let x = ix1; x <= ix2; x++) {
+      tryPlace('wall', x, iy1, wallLevel, 2);
+      tryPlace('wall', x, iy2, wallLevel, 2);
+    }
+    for (let y = iy1 + 1; y < iy2; y++) {
+      tryPlace('wall', ix1, y, wallLevel, 2);
+      tryPlace('wall', ix2, y, wallLevel, 2);
+    }
   }
 
   const outerItems = [
@@ -1682,11 +1971,13 @@ function generateProceduralBase({ prefix, targetTH, defenseOffset = 0, wallPaddi
     outerItems.push({ type: 'lab', level: defLv(-1) });
   }
 
+  const outerMin = Math.max(2, wx1 - 3);
+  const outerMax = Math.min(GRID_SIZE - 4, wx2 + 2);
   const outerCandidates = [
-    [1, 1], [15, 1], [1, 15], [15, 15],
-    [7, 1], [9, 1], [1, 7], [15, 7],
-    [7, 15], [9, 15], [1, 10], [15, 10],
-    [4, 1], [12, 1], [4, 15], [12, 15],
+    [outerMin, outerMin], [outerMax, outerMin], [outerMin, outerMax], [outerMax, outerMax],
+    [thX - 1, outerMin], [thX + 2, outerMin], [outerMin, thY - 1], [outerMax, thY - 1],
+    [thX - 1, outerMax], [thX + 2, outerMax], [outerMin, thY + 2], [outerMax, thY + 2],
+    [wx1 - 3, wy1 + 1], [wx2 + 2, wy1 + 1], [wx1 + 1, wy1 - 3], [wx1 + 1, wy2 + 2],
   ];
   for (let i = outerCandidates.length - 1; i > 0; i--) {
     const j = randInt(0, i);
@@ -1695,7 +1986,7 @@ function generateProceduralBase({ prefix, targetTH, defenseOffset = 0, wallPaddi
 
   for (const item of outerItems) {
     for (const [ox, oy] of outerCandidates) {
-      if (tryPlace(item.type, ox, oy, item.level, 1)) break;
+      if (tryPlace(item.type, ox, oy, item.level, 2)) break;
     }
   }
 

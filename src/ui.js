@@ -5,6 +5,7 @@
 
 import {
   BUILDINGS,
+  OBSTACLES,
   TOWNHALL_TIERS,
   MONSTERS,
   TROOPS,
@@ -16,6 +17,7 @@ import {
   LEAGUES,
   QUESTS,
   CAMPAIGN_LEVELS,
+  RAID_REROLL_COST,
   getLeague,
 } from './config.js';
 import {
@@ -31,6 +33,7 @@ import {
   getSpellUsed,
   getBusyBuilders,
   getBuildingCount,
+  hasBuiltBuilding,
   getNextBuildCost,
   getGemCostForSeconds,
   getQuestProgress,
@@ -42,6 +45,7 @@ import {
   getHeroSellValue,
   canAnyShopOfferMerge,
   exportSaveCode,
+  getSaveMeta,
 } from './state.js';
 import {
   COST_META,
@@ -168,28 +172,34 @@ function readCommanderXp(state) {
 
 const TUTORIAL_STEPS = [
   {
-    title: '从零拓荒！修建第 1 座赛博金矿',
-    desc: '点右下「建造」→「资源」修建赛博金矿，开启金币开采！',
+    act: '第1幕',
+    title: '欢迎接管赛博前哨！',
+    desc: '首领，欢迎接管这片阳光绿野领地！快看看你的 1 级小城堡和建筑工人小屋吧。',
   },
   {
-    title: '组建军团！修建第 1 座赛博兵营',
-    desc: '点右下「建造」→「军事」修建赛博兵营，建立军团根基！',
+    act: '第2幕',
+    title: '紧急修建赛博加农炮守家！',
+    desc: '点右下「建造」修建第 1 座赛博加农炮（新手送 2 秒快建），轰飞来犯侦察小怪！',
   },
   {
-    title: '筑牢城防！修建第 1 座赛博加农炮',
-    desc: '点右下「建造」→「防御」修建赛博加农炮，守卫赛博前哨！',
+    act: '第3幕',
+    title: '借盟友援军反击复仇首战！',
+    desc: '联盟先遣援军临时助阵，点左下「进攻！」推平敌方侦察前哨拿回第一桶战利品！',
   },
   {
-    title: '英雄酒馆！识四大职业招主力英雄',
-    desc: '点「英雄酒馆」按肉盾/突袭/射手/法师筛选，招募 1 位主力英雄！',
+    act: '第4幕',
+    title: '战利品建家并亲手练兵',
+    desc: '依次修建金矿、圣水井与赛博兵营，再亲手训练第一批真正属于自己的部落小兵！',
   },
   {
-    title: '首战打怪！攻克第 1 关敌方城堡',
-    desc: '点左下「进攻！」挑战第 1 关，清剿守城怪物、摧毁敌堡拿首胜升级！',
+    act: '第4幕',
+    title: '建造英雄酒馆并招募主力',
+    desc: '在草坪建起英雄酒馆，亲手招募第一位主力赛博英雄驻守部落！',
   },
   {
-    title: '拓荒大捷！领取首领拓荒大礼包',
-    desc: '收下拓荒豪礼，攒资源升级 2 级大本营，进化为【合金要塞】！',
+    act: '第5幕',
+    title: '立碑起名，正式自由游玩！',
+    desc: '为你的部落刻下响亮名号，领取丰厚拓荒礼包并解锁全部功能！',
   },
 ];
 
@@ -209,6 +219,9 @@ export class UIController {
     this.seenSkillBannerIds = new Set();
     this.battleTipTimer = null;
     this.starupTimer = null;
+    this._bannerQueue = [];
+    this._bannerShowing = false;
+    this._saveImportOpen = false;
     this.modalRefreshTimer = null;
     this._cacheDom();
     this._injectStaticIcons();
@@ -219,6 +232,19 @@ export class UIController {
   _cacheDom() {
     this.el = {
       sceneTransition: document.getElementById('scene-transition'),
+      cloudTransitionLabel: document.getElementById('cloud-transition-label'),
+      splashCover: document.getElementById('splash-cover'),
+      btnSplashAudio: document.getElementById('btn-splash-audio'),
+      splashDemoBadge: document.getElementById('splash-demo-badge'),
+      splashSaveBadge: document.getElementById('splash-save-badge'),
+      splashProgressWrap: document.getElementById('splash-progress-wrap'),
+      splashProgressFill: document.getElementById('splash-progress-fill'),
+      splashStatus: document.getElementById('splash-status'),
+      splashActions: document.getElementById('splash-actions'),
+      btnSplashEnter: document.getElementById('btn-splash-enter'),
+      btnSplashReplayIntro: document.getElementById('btn-splash-replay-intro'),
+      demoSandboxBar: document.getElementById('demo-sandbox-bar'),
+      btnExitDemoSandbox: document.getElementById('btn-exit-demo-sandbox'),
       rotateHintBar: document.getElementById('rotate-hint-bar'),
       btnTryLandscape: document.getElementById('btn-try-landscape'),
       btnCloseRotateHint: document.getElementById('btn-close-rotate-hint'),
@@ -233,6 +259,7 @@ export class UIController {
       villageHud: document.getElementById('village-hud'),
       btnPlayerStatus: document.getElementById('btn-player-status'),
       leagueShield: document.getElementById('league-shield'),
+      hudVillageName: document.getElementById('hud-village-name'),
       hudCommanderLv: document.getElementById('hud-commander-lv'),
       hudXpWrap: document.getElementById('hud-xp-wrap'),
       hudXpFill: document.getElementById('hud-xp-fill'),
@@ -245,6 +272,7 @@ export class UIController {
       hudElixirText: document.getElementById('hud-elixir-text'),
       hudChips: document.getElementById('hud-chips'),
       hudGems: document.getElementById('hud-gems'),
+      btnBuilders: document.getElementById('btn-builders'),
       hudBuilders: document.getElementById('hud-builders'),
       btnAudio: document.getElementById('btn-audio'),
       btnSettings: document.getElementById('btn-settings'),
@@ -299,6 +327,7 @@ export class UIController {
       battleStars: document.getElementById('battle-stars'),
       battlePctLabel: document.getElementById('battle-pct-label'),
       battlePct: document.getElementById('battle-pct'),
+      btnRaidNext: document.getElementById('btn-raid-next'),
       btnBattleSpeed: document.getElementById('btn-battle-speed'),
       btnSurrender: document.getElementById('btn-surrender'),
       battleTraitsBar: document.getElementById('battle-traits-bar'),
@@ -350,15 +379,24 @@ export class UIController {
     const on = (el, evt, fn) => el && el.addEventListener(evt, fn);
 
     on(this.el.btnAudio, 'click', () => this.actions.onToggleAudio());
+    on(this.el.btnSplashAudio, 'click', () => this.actions.onToggleAudio());
+    on(this.el.btnBuilders, 'click', () => this.actions.onBuilderPillClick?.());
     on(this.el.btnSettings, 'click', () => this.openModal('settings'));
     on(this.el.btnPlayerStatus, 'click', () => this.openModal('leagues'));
     on(this.el.btnCollectAll, 'click', () => this.actions.onCollectAll());
     on(this.el.btnRecenter, 'click', () => this.actions.onRecenter());
 
     on(this.el.btnTutorialSkip, 'click', () => this.actions.onSkipTutorial());
+    on(this.el.btnSplashEnter, 'click', () => this.actions.onSplashEnter?.());
+    on(this.el.btnSplashReplayIntro, 'click', () => this.actions.onStartIntroDemo?.());
+    on(this.el.btnExitDemoSandbox, 'click', () => this.actions.onExitIntroDemo?.());
     on(this.el.tutorialCtaRow, 'click', (e) => {
       if (e.target.closest('[data-tut-claim]')) {
         this.actions.onClaimTutorialReward?.();
+      } else if (e.target.closest('[data-tut-next-intro]')) {
+        this.actions.onIntroAdvanceCta?.();
+      } else if (e.target.closest('[data-tut-open-naming]')) {
+        this.actions.onOpenNamingCeremony?.();
       }
     });
     on(this.el.btnCloseRotateHint, 'click', () => {
@@ -383,17 +421,50 @@ export class UIController {
     on(this.el.btnPlaceCancel, 'click', () => this.actions.onCancelPlacement());
     on(this.el.btnPlaceConfirm, 'click', () => this.actions.onConfirmPlacement());
 
-    on(this.el.btnAttack, 'click', () => this.openModal('attack', 'campaign'));
-    on(this.el.btnTavern, 'click', () => this.openModal('tavern'));
+    on(this.el.btnAttack, 'click', () => {
+      const st = this.actions.getState?.();
+      if (st?.tutorialStep === 2) {
+        this.actions.onStartIntroRevenge?.();
+        return;
+      }
+      this.openModal('attack', 'campaign');
+    });
+    on(this.el.btnTavern, 'click', () => {
+      const st = this.actions.getState?.();
+      if (st && !hasBuiltBuilding(st, 'tavern') && (st.heroBench || []).length === 0) {
+        this.showToast('请先在「建造 → 军事」修建英雄酒馆，再招募英雄！', 'info');
+        this.openModal('shop', 'army');
+        return;
+      }
+      this.openModal('tavern');
+    });
     on(this.el.btnShop, 'click', () => {
       const st = this.actions.getState();
       const step = st?.tutorialStep;
-      const targetTab = step === 0 ? 'resource' : step === 1 ? 'army' : step === 2 ? 'defense' : 'resource';
+      let targetTab = 'resource';
+      if (step === 1) {
+        targetTab = 'defense';
+      } else if (step === 3) {
+        const hasMine = getBuildingCount(st, 'goldmine') >= 1;
+        const hasCol = getBuildingCount(st, 'collector') >= 1;
+        targetTab = hasMine && hasCol ? 'army' : 'resource';
+      } else if (step === 4 && !hasBuiltBuilding(st, 'tavern')) {
+        targetTab = 'army';
+      }
       this.openModal('shop', targetTab);
     });
-    on(this.el.btnArmy, 'click', () => this.openModal('army', 'train'));
+    on(this.el.btnArmy, 'click', () => {
+      const st = this.actions.getState?.();
+      if (st && !hasBuiltBuilding(st, 'barracks') && getArmyUsed(st) === 0) {
+        this.showToast('请先在「建造 → 军事」修建赛博兵营，再训练小兵！', 'info');
+        this.openModal('shop', 'army');
+        return;
+      }
+      this.openModal('army', 'train');
+    });
     on(this.el.btnQuests, 'click', () => this.openModal('quests'));
 
+    on(this.el.btnRaidNext, 'click', () => this.actions.onRerollRaidInBattle?.());
     on(this.el.btnBattleSpeed, 'click', () => this.actions.onToggleBattleSpeed());
     on(this.el.btnSurrender, 'click', () => this.actions.onRequestSurrender());
 
@@ -422,6 +493,7 @@ export class UIController {
       else if (act === 'finish') this.actions.onInstantFinish(bid);
       else if (act === 'collect') this.actions.onCollectOne(bid);
       else if (act === 'removeWall') this.actions.onRemoveWall(bid);
+      else if (act === 'clearObstacle') this.actions.onClearObstacle?.(bid);
       else if (act === 'openArmy') this.openModal('army', 'train');
       else if (act === 'openLab') this.openModal('army', 'research');
       else if (act === 'openTavern') this.openModal('tavern');
@@ -441,11 +513,13 @@ export class UIController {
 
   setSceneMode(mode) {
     const isVillage = mode === 'village';
+    document.body.classList.toggle('scene-battle', !isVillage);
     this.el.villageHud.classList.toggle('hidden', !isVillage);
     this.el.battleHud.classList.toggle('hidden', isVillage);
     if (!isVillage) {
       this.el.placementBar.classList.add('hidden');
       this.el.buildingCard.classList.add('hidden');
+      this.el.btnRaidNext?.classList.add('hidden');
       this.closeModal(true);
       this.lastBattleCardSig = '';
       this.lastBattleStars = -1;
@@ -460,14 +534,22 @@ export class UIController {
   }
 
   updateAudioButton(enabled) {
-    this.el.btnAudio.innerHTML = getIconSvg(enabled ? 'audioOn' : 'audioOff', 19);
-    this.el.btnAudio.classList.toggle('is-muted', !enabled);
+    const svg = getIconSvg(enabled ? 'audioOn' : 'audioOff', 19);
+    if (this.el.btnAudio) {
+      this.el.btnAudio.innerHTML = svg;
+      this.el.btnAudio.classList.toggle('is-muted', !enabled);
+    }
+    if (this.el.btnSplashAudio) {
+      this.el.btnSplashAudio.innerHTML = svg;
+      this.el.btnSplashAudio.classList.toggle('is-muted', !enabled);
+    }
   }
 
   showToast(message, type = 'info') {
     if (!this.el.overlayBackdrop.classList.contains('hidden')) return;
+    if (this._bannerShowing) return;
     this._syncToastPosition();
-    // 同一时刻仅保留最新 1 条轻盈横幅，杜绝双层黑框叠字
+    // 同一时刻仅保留最新 1 条轻盈横幅，杜绝多层叠字
     this.el.toastContainer.innerHTML = '';
     const item = document.createElement('div');
     item.className = `toast-item ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`;
@@ -478,6 +560,31 @@ export class UIController {
       item.classList.add('toast-leave');
       setTimeout(() => item.remove(), 220);
     }, 1850);
+  }
+
+  _enqueueBanner(html, durationMs = 2800) {
+    this._bannerQueue.push({ html, durationMs });
+    if (!this._bannerShowing) {
+      this._flushNextBanner();
+    }
+  }
+
+  _flushNextBanner() {
+    if (this._bannerQueue.length === 0) {
+      this._bannerShowing = false;
+      this.el.starupBanner.classList.add('hidden');
+      return;
+    }
+    this._bannerShowing = true;
+    this.clearToasts();
+    const next = this._bannerQueue.shift();
+    this.el.starupBanner.innerHTML = next.html;
+    this.el.starupBanner.classList.remove('hidden');
+    if (this.starupTimer) clearTimeout(this.starupTimer);
+    this.starupTimer = setTimeout(() => {
+      this.el.starupBanner.classList.add('hidden');
+      this.starupTimer = setTimeout(() => this._flushNextBanner(), 140);
+    }, next.durationMs);
   }
 
   _syncToastPosition() {
@@ -503,20 +610,18 @@ export class UIController {
   showStarUpBanner(heroId, newStar) {
     const h = HEROES[heroId];
     if (!h) return;
-    this.el.starupBanner.innerHTML = `
-      <div style="width:48px;height:48px;border-radius:7px;overflow:hidden;border:1.5px solid #fbbf24;flex-shrink:0;">
+    this._enqueueBanner(
+      `
+      <div style="width:48px;height:48px;border-radius:7px;overflow:hidden;border:2px solid #f59e0b;flex-shrink:0;">
         ${getHeroPortraitSvg(heroId, 48)}
       </div>
       <div>
         <div class="starup-title">三合一升星突破 · ${starString(newStar)}！</div>
         <div class="starup-sub">${escapeHtml(h.title)}·${escapeHtml(h.name)} 进化至 ${newStar}星 战力暴涨！</div>
       </div>
-    `;
-    this.el.starupBanner.classList.remove('hidden');
-    if (this.starupTimer) clearTimeout(this.starupTimer);
-    this.starupTimer = setTimeout(() => {
-      this.el.starupBanner.classList.add('hidden');
-    }, 2800);
+    `,
+      2800
+    );
   }
 
   showLevelUpBanner(newLevel, reward = null) {
@@ -530,40 +635,36 @@ export class UIController {
     if (rElixir > 0) rewardParts.push(`圣水+${formatCompact(rElixir)}`);
     if (rGems > 0) rewardParts.push(`宝石+${rGems}`);
     const rewardText = rewardParts.length ? ` · 赏金 ${rewardParts.join(' ')}` : '';
-    this.el.starupBanner.innerHTML = `
-      <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#0891b2,#0284c7);border:2px solid #fde047;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:14px;flex-shrink:0;">
+    this._enqueueBanner(
+      `
+      <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#d97706,#92400e);border:2px solid #fde047;display:flex;align-items:center;justify-content:center;color:#fffbeb;font-weight:900;font-size:14px;flex-shrink:0;">
         Lv.${lv}
       </div>
       <div>
         <div class="starup-title">首领晋升 Lv.${lv}！统帅光环增强</div>
         <div class="starup-sub">全军血量与攻击永久 +${aura}%${rewardText}</div>
       </div>
-    `;
-    this.el.starupBanner.classList.remove('hidden');
-    if (this.starupTimer) clearTimeout(this.starupTimer);
-    this.starupTimer = setTimeout(() => {
-      this.el.starupBanner.classList.add('hidden');
-    }, 3200);
+    `,
+      3100
+    );
   }
 
   showTownhallEvoBanner(newLevel) {
     const lv = Math.max(2, Math.min(5, Math.floor(Number(newLevel) || 2)));
     const tier = getTownhallTierInfo(lv);
     const unlockStr = Array.isArray(tier.unlocks) && tier.unlocks.length ? tier.unlocks.slice(0, 3).join(' · ') : tier.tagline;
-    this.el.starupBanner.innerHTML = `
-      <div style="width:48px;height:48px;border-radius:10px;background:#fffbeb;border:2px solid #f59e0b;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+    this._enqueueBanner(
+      `
+      <div style="width:48px;height:48px;border-radius:10px;background:#fef3c7;border:2px solid #d97706;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
         ${getBuildingIconSvg('townhall', 42, lv)}
       </div>
       <div>
         <div class="starup-title">大本营进化 · ${lv}级【${escapeHtml(tier.name)}】！</div>
         <div class="starup-sub">全新立体建筑建模解锁：${escapeHtml(unlockStr)}</div>
       </div>
-    `;
-    this.el.starupBanner.classList.remove('hidden');
-    if (this.starupTimer) clearTimeout(this.starupTimer);
-    this.starupTimer = setTimeout(() => {
-      this.el.starupBanner.classList.add('hidden');
-    }, 3400);
+    `,
+      3300
+    );
   }
 
   hideBattleTip() {
@@ -605,6 +706,16 @@ export class UIController {
     const xpInfo = readCommanderXp(state);
     const thTier = getTownhallTierInfo(thLevel);
 
+    if (this.el.hudVillageName) {
+      this.el.hudVillageName.textContent = state.villageName || '烽火部落';
+    }
+    if (this.el.demoSandboxBar) {
+      const isDemo = Boolean(state.__isDemoSandbox);
+      const splashVisible = Boolean(this.el.splashCover && !this.el.splashCover.classList.contains('hidden'));
+      const showDemoBar = isDemo && !splashVisible;
+      this.el.demoSandboxBar.classList.toggle('hidden', !showDemoBar);
+      document.body.classList.toggle('has-demo-sandbox', showDemoBar);
+    }
     if (this.el.hudCommanderLv) this.el.hudCommanderLv.textContent = `Lv.${xpInfo.level}`;
     if (this.el.hudXpFill) this.el.hudXpFill.style.width = `${xpInfo.pct}%`;
     if (this.el.hudXpWrap) {
@@ -635,11 +746,13 @@ export class UIController {
     this.el.badgeSquad.textContent = `${squadCount}/${squadLimit}`;
     this.el.badgeArmy.textContent = `${armyUsed}/${armyCap}`;
 
-    // 酒馆红点：仅在可三合一升星或出战未满且有可用英雄/免费刷新时提示，满编不再误导
+    // 酒馆红点：仅在已建英雄酒馆，且可三合一升星或出战未满且有可用英雄/免费刷新时提示
+    const tavernBuilt = hasBuiltBuilding(state, 'tavern') || (state.heroBench || []).length > 0;
     const shopInfo = getShopRollCost(state);
     const hasTavernDot =
-      canAnyShopOfferMerge(state) ||
-      (squadCount < squadLimit && ((state.heroBench || []).length > squadCount || shopInfo.freeRerolls > 0));
+      tavernBuilt &&
+      (canAnyShopOfferMerge(state) ||
+        (squadCount < squadLimit && ((state.heroBench || []).length > squadCount || shopInfo.freeRerolls > 0)));
     this.el.dotTavern.classList.toggle('hidden', !hasTavernDot);
 
     // 一键收菜
@@ -672,11 +785,57 @@ export class UIController {
     this.updatePlacementBar(viewCtx, state);
 
     const selectedB =
-      !viewCtx.isPlacing && !viewCtx.isMoving && viewCtx.selectedId
+      !viewCtx.isPlacing && !viewCtx.isMoving && !viewCtx.dragMove && viewCtx.selectedId
         ? (state.buildings || []).find((b) => b.id === viewCtx.selectedId) || null
         : null;
-    this.updateBuildingCard(state, selectedB, nowMs);
-    this.updateTutorial(state, Boolean(selectedB), Boolean(viewCtx.isPlacing || viewCtx.isMoving));
+    const selectedObs =
+      !selectedB && !viewCtx.isPlacing && !viewCtx.isMoving && !viewCtx.dragMove && viewCtx.selectedObstacleId
+        ? (state.obstacles || []).find((o) => o.id === viewCtx.selectedObstacleId) || null
+        : null;
+    if (selectedObs) {
+      this.updateObstacleCard(state, selectedObs);
+    } else {
+      this.updateBuildingCard(state, selectedB, nowMs);
+    }
+    this.updateTutorial(
+      state,
+      Boolean(selectedB || selectedObs),
+      Boolean(viewCtx.isPlacing || viewCtx.isMoving),
+      null,
+      viewCtx.introMeta || null
+    );
+  }
+
+  updateObstacleCard(state, obs) {
+    if (!obs) {
+      this.el.buildingCard.classList.add('hidden');
+      this._lastCardSig = '';
+      return;
+    }
+    const cfg = OBSTACLES[obs.kind];
+    if (!cfg) return;
+    this.el.buildingCard.classList.remove('hidden');
+    this.el.bcardProgressWrap.classList.add('hidden');
+    if (this.el.bcardThEvo) {
+      this.el.bcardThEvo.classList.add('hidden');
+      this.el.bcardThEvo.innerHTML = '';
+    }
+    const canAfford = (state.gold || 0) >= cfg.costGold;
+    const sig = `obs|${obs.id}|${obs.kind}|${canAfford ? 1 : 0}`;
+    this.el.bcardName.textContent = cfg.name;
+    this.el.bcardLevel.textContent = `${cfg.size}×${cfg.size} 障碍物`;
+    this.el.bcardLevel.classList.add('is-obs-badge');
+    this.el.bcardStatus.classList.add('hidden');
+    this.el.bcardStats.textContent = `清理腾出草坪并随机掉落 ${cfg.minGems}~${cfg.maxGems} 颗宝石 · 经验 +${cfg.xpReward || 10}`;
+    if (this._lastCardSig === sig) return;
+    this._lastCardSig = sig;
+    const obsImgSrc = `./assets/obstacles/${obs.kind}.png`;
+    this.el.bcardIcon.innerHTML = `<div class="hd-art-thumb bld-art-thumb" style="width:40px;height:40px"><img src="${obsImgSrc}" alt="${escapeHtml(cfg.name)}" decoding="async"/></div>`;
+    this.el.bcardActions.innerHTML = `
+      <button class="game-btn btn-green ${canAfford ? '' : 'is-disabled'}" data-baction="clearObstacle" data-bid="${obs.id}" type="button">
+        清理 ${getIconSvg('gold', 13)} ${formatNum(cfg.costGold)}
+      </button>
+    `;
   }
 
   updatePlacementBar(viewCtx, state) {
@@ -760,6 +919,7 @@ export class UIController {
 
     this.el.bcardName.textContent = b.type === 'townhall' ? `${cfg.name} · ${getTownhallTierInfo(lv).name}` : cfg.name;
     this.el.bcardLevel.textContent = `${lv}级`;
+    this.el.bcardLevel.classList.remove('is-obs-badge');
     this.el.bcardStatus.classList.toggle('hidden', !busy);
     this.el.bcardStatus.textContent = b.status === 'building' ? '建造中' : '升级中';
     this.el.bcardStats.textContent = this._formatBuildingStats(b, cfg, lvCfg, stored);
@@ -808,11 +968,13 @@ export class UIController {
       `);
     }
 
-    if (b.type === 'townhall') {
+    if (b.type === 'tavern' && !busy) {
+      buttons.push(`<button class="game-btn btn-amber" data-baction="openTavern" data-bid="${b.id}" type="button">招募英雄</button>`);
+    } else if (b.type === 'townhall' && (hasBuiltBuilding(state, 'tavern') || (state.heroBench || []).length > 0)) {
       buttons.push(`<button class="game-btn btn-amber" data-baction="openTavern" data-bid="${b.id}" type="button">英雄酒馆</button>`);
-    } else if (b.type === 'barracks') {
+    } else if (b.type === 'barracks' && !busy) {
       buttons.push(`<button class="game-btn btn-green" data-baction="openArmy" data-bid="${b.id}" type="button">训练士兵</button>`);
-    } else if (b.type === 'lab') {
+    } else if (b.type === 'lab' && !busy) {
       buttons.push(`<button class="game-btn btn-amber" data-baction="openLab" data-bid="${b.id}" type="button">科技升级</button>`);
     }
 
@@ -844,7 +1006,7 @@ export class UIController {
           </button>
         `);
       }
-    } else {
+    } else if (b.type !== 'builderhut') {
       buttons.push(`<button class="game-btn btn-amber is-disabled" disabled type="button">已达满级</button>`);
     }
 
@@ -859,6 +1021,12 @@ export class UIController {
 
   _formatBuildingStats(b, cfg, lvCfg, stored) {
     if (!lvCfg) return cfg.desc || '';
+    if (b.type === 'builderhut') {
+      return `耐久 ${lvCfg.hp} · 驻扎 1 名建筑小工人，施工时自动前往工地焊接建造`;
+    }
+    if (b.type === 'tavern') {
+      return `耐久 ${lvCfg.hp} · 解锁金铲铲赛博英雄招募，上阵英雄驻守周边巡逻`;
+    }
     const parts = [`耐久 ${lvCfg.hp}`];
     if (lvCfg.prodPerHour) {
       parts.push(`产出 ${lvCfg.prodPerHour}/时`);
@@ -875,24 +1043,134 @@ export class UIController {
     return parts.join(' · ');
   }
 
-  playSceneTransition(onMidpoint) {
+  showSplashCover({ isDemo = false, showReplayBtn = false } = {}) {
+    const el = this.el.splashCover;
+    if (!el) return;
+    el.classList.remove('hidden', 'is-leaving');
+    if (this.el.splashDemoBadge) {
+      this.el.splashDemoBadge.classList.toggle('hidden', !isDemo);
+    }
+    if (this.el.splashSaveBadge) {
+      this.el.splashSaveBadge.classList.add('hidden');
+      this.el.splashSaveBadge.textContent = '';
+    }
+    if (this.el.splashProgressWrap) {
+      this.el.splashProgressWrap.classList.remove('hidden', 'is-done');
+    }
+    if (this.el.splashActions) this.el.splashActions.classList.add('hidden');
+    if (this.el.btnSplashReplayIntro) {
+      this.el.btnSplashReplayIntro.classList.toggle('hidden', !showReplayBtn || isDemo);
+    }
+    if (this.el.demoSandboxBar) this.el.demoSandboxBar.classList.add('hidden');
+    document.body.classList.remove('has-demo-sandbox');
+  }
+
+  updateSplashProgress(pct, statusText) {
+    if (this.el.splashProgressFill) {
+      this.el.splashProgressFill.style.width = `${Math.max(8, Math.min(100, Math.round(pct)))}%`;
+    }
+    if (this.el.splashStatus && statusText) {
+      this.el.splashStatus.textContent = statusText;
+    }
+  }
+
+  showSplashReady({ buttonText = '开始游戏', saveBadgeText = '', showReplayBtn = false, isDemo = false } = {}) {
+    if (this.el.splashProgressFill) {
+      this.el.splashProgressFill.style.width = '100%';
+    }
+    if (this.el.splashProgressWrap) {
+      this.el.splashProgressWrap.classList.add('is-done');
+    }
+    if (this.el.splashSaveBadge) {
+      if (saveBadgeText && !isDemo) {
+        this.el.splashSaveBadge.textContent = saveBadgeText;
+        this.el.splashSaveBadge.classList.remove('hidden');
+      } else {
+        this.el.splashSaveBadge.classList.add('hidden');
+      }
+    }
+    if (this.el.btnSplashEnter) {
+      this.el.btnSplashEnter.textContent = buttonText;
+    }
+    if (this.el.btnSplashReplayIntro) {
+      this.el.btnSplashReplayIntro.classList.toggle('hidden', !showReplayBtn || isDemo);
+    }
+    if (this.el.splashActions) {
+      this.el.splashActions.classList.remove('hidden');
+    }
+  }
+
+  hideSplashCover() {
+    const el = this.el.splashCover;
+    if (!el || el.classList.contains('hidden')) return;
+    el.classList.add('is-leaving');
+    setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('is-leaving');
+    }, 380);
+  }
+
+  playSceneTransition(onMidpoint, opts = {}) {
     const el = this.el.sceneTransition;
     if (!el) {
       if (onMidpoint) onMidpoint();
+      if (opts?.onRevealed) opts.onRevealed();
       return;
     }
     if (this._sceneTransitionTimer) {
       clearTimeout(this._sceneTransitionTimer);
       this._sceneTransitionTimer = null;
     }
+    if (this._sceneRevealTimer) {
+      clearTimeout(this._sceneRevealTimer);
+      this._sceneRevealTimer = null;
+    }
+
+    const label = opts?.label || '号角吹响 · 云雾散开';
+    if (this.el.cloudTransitionLabel) {
+      this.el.cloudTransitionLabel.textContent = label;
+    }
+
+    if (opts?.revealOnly) {
+      el.classList.remove('is-opening');
+      el.classList.add('is-active', 'is-closed');
+      if (onMidpoint) onMidpoint();
+      this._sceneTransitionTimer = setTimeout(() => {
+        if (opts?.playHorn) this.actions.onPlayTransitionHorn?.();
+        else this.actions.onPlayCloudWhoosh?.();
+        el.classList.remove('is-closed');
+        el.classList.add('is-opening');
+        this._sceneRevealTimer = setTimeout(() => {
+          el.classList.remove('is-active', 'is-opening');
+          this._sceneRevealTimer = null;
+          if (opts?.onRevealed) opts.onRevealed();
+        }, 560);
+        this._sceneTransitionTimer = null;
+      }, 90);
+      return;
+    }
+
+    this.actions.onPlayCloudWhoosh?.();
+    el.classList.remove('is-opening');
     el.classList.add('is-active');
+    requestAnimationFrame(() => {
+      el.classList.add('is-closed');
+    });
+
     this._sceneTransitionTimer = setTimeout(() => {
       if (onMidpoint) onMidpoint();
-      requestAnimationFrame(() => {
-        el.classList.remove('is-active');
-      });
+      if (opts?.playHorn) this.actions.onPlayTransitionHorn?.();
+      this._sceneRevealTimer = setTimeout(() => {
+        el.classList.remove('is-closed');
+        el.classList.add('is-opening');
+        this._sceneRevealTimer = setTimeout(() => {
+          el.classList.remove('is-active', 'is-opening');
+          this._sceneRevealTimer = null;
+          if (opts?.onRevealed) opts.onRevealed();
+        }, 560);
+      }, 140);
       this._sceneTransitionTimer = null;
-    }, 150);
+    }, 390);
   }
 
   syncRotateHint() {
@@ -943,15 +1221,64 @@ export class UIController {
     ptr.style.top = `${Math.round(pointUp ? top + h + 6 : Math.max(6, top - 40))}px`;
   }
 
-  updateTutorial(state, hasBottomOverlay = false, isPlacementMode = false, battleSnapshot = null) {
+  _syncIntroHudLocks(state, scene, splashVisible) {
+    const cls = document.body.classList;
+    cls.remove(
+      'intro-lock-act1',
+      'intro-lock-act2',
+      'intro-lock-act3',
+      'intro-lock-act4-build',
+      'intro-lock-act4-tavern',
+      'intro-hide-army',
+      'intro-hide-tavern'
+    );
+    if (!state || scene !== 'village' || splashVisible) return;
+    const step = state.tutorialStep;
+    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length) return;
+    if (step === 0) {
+      cls.add('intro-lock-act1');
+    } else if (step === 1) {
+      cls.add('intro-lock-act2');
+    } else if (step === 2) {
+      cls.add('intro-lock-act3');
+    } else if (step === 3) {
+      cls.add('intro-lock-act4-build');
+      if (!hasBuiltBuilding(state, 'barracks')) {
+        cls.add('intro-hide-army');
+      }
+    } else if (step === 4) {
+      cls.add('intro-lock-act4-tavern');
+      if (!hasBuiltBuilding(state, 'tavern')) {
+        cls.add('intro-hide-tavern');
+      }
+    }
+  }
+
+  updateTutorial(state, hasBottomOverlay = false, isPlacementMode = false, battleSnapshot = null, introMeta = null) {
     const layer = this.el.tutorialSpotlightLayer;
     if (!layer || !state) return;
     const step = state.tutorialStep;
     const scene = this.actions.getCurrentScene ? this.actions.getCurrentScene() : 'village';
     const overlayOpen = !this.el.overlayBackdrop.classList.contains('hidden');
+    const splashVisible = Boolean(this.el.splashCover && !this.el.splashCover.classList.contains('hidden'));
+    this._syncIntroHudLocks(state, scene, splashVisible);
 
-    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length || overlayOpen) {
+    if (typeof step !== 'number' || step < 0 || step >= TUTORIAL_STEPS.length || splashVisible) {
       layer.classList.add('hidden');
+      this.el.tutorialBanner.classList.add('hidden');
+      this.el.btnTutorialSkip?.classList.add('hidden');
+      this.el.tutorialHole?.classList.add('hidden');
+      this.el.tutorialPointer?.classList.add('hidden');
+      document.body.classList.remove('has-tutorial-modal-bar', 'has-tutorial-top-bar');
+      this._syncToastPosition();
+      return;
+    }
+
+    // 只要引导未结束，右上角常驻「跳过引导」按钮始终可用
+    layer.classList.remove('hidden');
+    this.el.btnTutorialSkip?.classList.remove('hidden');
+
+    if (overlayOpen) {
       this.el.tutorialBanner.classList.add('hidden');
       this.el.tutorialHole?.classList.add('hidden');
       this.el.tutorialPointer?.classList.add('hidden');
@@ -960,8 +1287,8 @@ export class UIController {
       return;
     }
 
-    // 攻城实战一旦英雄或士兵下场或开始摧毁建筑，立刻自动收起教程浮层，绝不遮挡战场！
-    if (scene === 'battle' && step === 4) {
+    // 第 3 幕复仇首战：一旦英雄或士兵下场，自动收起引导浮层不遮战场（右上角仍保留跳过按钮）
+    if (scene === 'battle' && step === 2) {
       if (battleSnapshot) {
         const usedTroopAny = Object.values(battleSnapshot.usedArmy || {}).some((n) => n > 0);
         this._battleTutDeployed =
@@ -970,7 +1297,6 @@ export class UIController {
           (battleSnapshot.destructionPct || 0) > 2;
       }
       if (this._battleTutDeployed) {
-        layer.classList.add('hidden');
         this.el.tutorialBanner.classList.add('hidden');
         this.el.tutorialHole?.classList.add('hidden');
         this.el.tutorialPointer?.classList.add('hidden');
@@ -982,120 +1308,239 @@ export class UIController {
       this._battleTutDeployed = false;
     }
 
-    layer.classList.remove('hidden');
     this.el.tutorialBanner.classList.remove('hidden');
     const info = TUTORIAL_STEPS[step];
-    this.el.tutorialStepNum.textContent = `${step + 1}/${TUTORIAL_STEPS.length}`;
-    this.el.tutorialTitle.textContent = info.title;
-
+    let stepTag = info.act || `${step + 1}/6`;
+    let dynamicTitle = info.title;
     let dynamicDesc = info.desc;
     let targetRect = null;
     let preferAbove = false;
     let preferLeft = false;
     let preferRight = false;
-    let showClaimBtn = false;
+    let ctaHtml = '';
 
     this.el.tutorialBanner.classList.remove(
       'is-top-compact',
       'is-modal-open',
       'is-step1-dock',
       'is-gift-center',
-      'is-bottom-center-safe'
+      'is-bottom-center-safe',
+      'is-story-bubble',
+      'is-alarm'
     );
 
-    if (scene === 'battle' && step === 4) {
-      dynamicDesc = '先选蓝色【肉盾】放外圈草地扛炮清怪，再派射手/部队拆城！';
+    const phase = introMeta?.phase || '';
+    const raidState = introMeta?.raidState || '';
+
+    if (scene === 'battle' && step === 2) {
+      stepTag = '第3幕';
+      dynamicTitle = '联盟援军助阵 · 推平敌方侦察前哨！';
+      dynamicDesc = '联盟先遣援军临时助阵，点红线外草地放【波比】【金克丝】与小兵，推平前哨拿回战利品！';
       const firstCard = document.querySelector('#battle-deploy-cards .deploy-card:not(.is-empty)');
       if (firstCard) {
         targetRect = firstCard.getBoundingClientRect();
         preferAbove = true;
       }
       this.el.tutorialBanner.classList.add('is-top-compact');
-    } else if (step === 0 || step === 1 || step === 2) {
-      const buildGuideMap = {
-        0: { tab: 'resource', tabLabel: '资源', type: 'goldmine', name: '赛博金矿' },
-        1: { tab: 'army', tabLabel: '军事', type: 'barracks', name: '赛博兵营' },
-        2: { tab: 'defense', tabLabel: '防御', type: 'cannon', name: '赛博加农炮' },
-      };
-      const cfgGuide = buildGuideMap[step];
-      if (isPlacementMode) {
-        dynamicDesc = `落位完成！点上方绿色「确认建造」修建${cfgGuide.name}！`;
+    } else if (step === 0) {
+      // 第 1 幕：欢迎接管 -> 突然拉响警报！
+      this.el.tutorialBanner.classList.add('is-story-bubble');
+      if (phase === 'alarm') {
+        stepTag = '警报！';
+        dynamicTitle = '敌方侦察小怪冲上草坪了！';
+        dynamicDesc = '不好！几只矮小敏捷的赛博侦察小怪正朝 1 级小城堡扑来！首领，快架起防御大炮守住家园！';
+        this.el.tutorialBanner.classList.add('is-alarm');
+        ctaHtml = `<button type="button" class="game-btn btn-red btn-sm" data-tut-next-intro="1">立即建炮迎敌</button>`;
+      } else {
+        stepTag = '第1幕';
+        dynamicTitle = '向导波比：欢迎首领接管领地！';
+        dynamicDesc = '眼下草坪上只有 1 座小城堡和建筑工人小屋，待开荒的灌木岩石都在边缘……等等，东边树林有动静！';
+        ctaHtml = `<button type="button" class="game-btn btn-amber btn-sm" data-tut-next-intro="1">查看动静</button>`;
+      }
+    } else if (step === 1) {
+      // 第 2 幕：紧急建炮 -> 亲眼守家轰飞敌军！
+      if (raidState === 'charging' || raidState === 'firing') {
+        stepTag = '守家战！';
+        dynamicTitle = '赛博加农炮落成！全火力轰飞侦察小怪！';
+        dynamicDesc = '赛博侦察小怪冲进射程了！看你的赛博加农炮开火把它们逐个轰飞！';
+        this.el.tutorialBanner.classList.add('is-top-compact', 'is-alarm');
+      } else if (phase === 'raid_won' || raidState === 'won') {
+        stepTag = '守家大捷';
+        dynamicTitle = '来犯赛博侦察小怪全数歼灭！';
+        dynamicDesc = '干得漂亮首领！赛博加农炮立下首功！联盟已派先遣军前来助阵，咱们顺藤摸瓜反击敌方侦察据点！';
+        this.el.tutorialBanner.classList.add('is-story-bubble');
+        ctaHtml = `<button type="button" class="game-btn btn-green btn-sm" data-tut-next-intro="1">准备反击</button>`;
+      } else if (getBuildingCount(state, 'cannon') >= 1) {
+        stepTag = '第2幕';
+        dynamicTitle = '建筑工人正在加急建炮…';
+        dynamicDesc = '新手引导送极速完工，2 秒落成后马上转向开火迎敌！';
+        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else if (isPlacementMode) {
+        stepTag = '第2幕';
+        dynamicTitle = '放好赛博加农炮，准备迎敌！';
+        dynamicDesc = '点上方绿色「确认建造」（新手送 2 秒快速完工），马上开火守家！';
         targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
         this.el.tutorialBanner.classList.add('is-top-compact');
       } else if (this.activeModal?.kind === 'shop') {
-        if (this.activeModal.tab !== cfgGuide.tab) {
-          dynamicDesc = `先点「${cfgGuide.tabLabel}」标签，找到${cfgGuide.name}！`;
-          targetRect = document.querySelector(`#modal-tabs [data-tab="${cfgGuide.tab}"]`)?.getBoundingClientRect() || null;
+        if (this.activeModal.tab !== 'defense') {
+          dynamicDesc = '点上方「防御」标签，找到赛博加农炮！';
+          targetRect = document.querySelector('#modal-tabs [data-tab="defense"]')?.getBoundingClientRect() || null;
         } else {
-          dynamicDesc = `点${cfgGuide.name}右侧的「建造」按钮，落在清新草坪动工！`;
-          const btn =
-            document.querySelector(`#modal-body [data-action="startBuild"][data-type="${cfgGuide.type}"]`) ||
-            document.querySelector('#modal-body [data-action="startBuild"]:not(.is-disabled)');
+          dynamicDesc = '点「赛博加农炮」右侧的绿色「建造」按钮，紧急架炮守家！';
+          const btn = document.querySelector('#modal-body [data-action="startBuild"][data-type="cannon"]');
           targetRect = btn?.getBoundingClientRect() || null;
           preferLeft = true;
         }
-      } else if (!this.activeModal) {
+      } else {
+        stepTag = '第2幕';
+        dynamicTitle = '紧急建炮！击退来犯侦察小怪';
+        dynamicDesc = '点右下刚亮起的「建造」按钮，立刻在草坪建起第 1 座赛博加农炮！';
         targetRect = this.el.btnShop?.getBoundingClientRect() || null;
-        if (hasBottomOverlay) {
+        preferAbove = !hasBottomOverlay;
+        preferLeft = hasBottomOverlay;
+        this.el.tutorialBanner.classList.add('is-top-compact', 'is-alarm');
+      }
+    } else if (step === 2) {
+      // 第 3 幕：借盟友援军复仇首战
+      stepTag = '第3幕';
+      dynamicTitle = '借联盟援军复仇！点左下「进攻！」';
+      dynamicDesc = '联盟先遣援军（波比+金克丝+11名士兵）临时助阵，战后归队！点「进攻！」夺回第一桶战利品！';
+      targetRect = this.el.btnAttack?.getBoundingClientRect() || null;
+      preferAbove = !hasBottomOverlay;
+      preferRight = hasBottomOverlay;
+      this.el.tutorialBanner.classList.add('is-top-compact');
+    } else if (step === 3) {
+      // 第 4 幕前半：战利品建家（金矿 -> 圣水收集井 -> 赛博兵营 -> 亲手练出第一批小兵）
+      const hasMineCount = getBuildingCount(state, 'goldmine') >= 1;
+      const hasColCount = getBuildingCount(state, 'collector') >= 1;
+      const hasBarracksCount = getBuildingCount(state, 'barracks') >= 1;
+      const barracksReady = hasBuiltBuilding(state, 'barracks');
+
+      if (hasMineCount && hasColCount && hasBarracksCount && !barracksReady) {
+        stepTag = '第4幕 · 3/4';
+        dynamicTitle = '迷你小工人正在搭建赛博兵营…';
+        dynamicDesc = '稍等 2 秒兵营落成，就能亲手训练第一批真正属于自己的部落小兵！';
+        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else if (hasMineCount && hasColCount && barracksReady) {
+        stepTag = '第4幕 · 4/4';
+        if (this.activeModal?.kind === 'army') {
+          dynamicTitle = '亲手训练你的第一批部落小兵！';
+          dynamicDesc = '点「近战能源兵」右侧的「+1」或「+5」，快速练好就会走出兵营列阵待命！';
+          const trainBtn = document.querySelector('#modal-body [data-action="trainTroop"]:not(.is-disabled)');
+          targetRect = trainBtn?.getBoundingClientRect() || null;
           preferLeft = true;
         } else {
-          preferAbove = true;
+          dynamicTitle = '兵营已落成！亲手训练第一批小兵';
+          dynamicDesc = '刚才的联盟援军已归队。点右下「兵营」亲手练出第一批属于自己的士兵！';
+          targetRect = this.el.btnArmy?.getBoundingClientRect() || null;
+          preferAbove = !hasBottomOverlay;
+          preferLeft = hasBottomOverlay;
+          this.el.tutorialBanner.classList.add('is-top-compact');
         }
-        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else {
+        const nextGuide = !hasMineCount
+          ? { tab: 'resource', tabLabel: '资源', type: 'goldmine', name: '赛博金矿', subIdx: '1/4' }
+          : !hasColCount
+            ? { tab: 'resource', tabLabel: '资源', type: 'collector', name: '圣水收集井', subIdx: '2/4' }
+            : { tab: 'army', tabLabel: '军事', type: 'barracks', name: '赛博兵营', subIdx: '3/4' };
+        stepTag = `第4幕 · ${nextGuide.subIdx}`;
+        dynamicTitle = `战利品建家：修建第 1 座${nextGuide.name}`;
+        if (isPlacementMode) {
+          dynamicDesc = `位置已挑好！点上方绿色「确认建造」极速建起${nextGuide.name}！`;
+          targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        } else if (this.activeModal?.kind === 'shop') {
+          if (this.activeModal.tab !== nextGuide.tab) {
+            dynamicDesc = `点上方「${nextGuide.tabLabel}」标签，找到${nextGuide.name}！`;
+            targetRect = document.querySelector(`#modal-tabs [data-tab="${nextGuide.tab}"]`)?.getBoundingClientRect() || null;
+          } else {
+            dynamicDesc = `点「${nextGuide.name}」右侧的「建造」按钮，落在草坪上！`;
+            const btn = document.querySelector(`#modal-body [data-action="startBuild"][data-type="${nextGuide.type}"]`);
+            targetRect = btn?.getBoundingClientRect() || null;
+            preferLeft = true;
+          }
+        } else {
+          dynamicDesc = `联盟援军已归队！用战利品点右下「建造」→「${nextGuide.tabLabel}」修建${nextGuide.name}！`;
+          targetRect = this.el.btnShop?.getBoundingClientRect() || null;
+          preferAbove = !hasBottomOverlay;
+          preferLeft = hasBottomOverlay;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
       }
-    } else if (step === 3) {
-      if (this.activeModal?.kind === 'tavern') {
-        dynamicDesc = '顶部可按肉盾/突袭/射手/法师筛选，点右侧按钮招募 1 位主力英雄！';
+    } else if (step === 4) {
+      // 第 4 幕后半：先建造实体「英雄酒馆」，再亲手招募第一位赛博英雄！
+      const tavernCount = getBuildingCount(state, 'tavern');
+      const tavernReady = hasBuiltBuilding(state, 'tavern');
+      if (tavernCount >= 1 && !tavernReady) {
+        stepTag = '第4幕 · 酒馆';
+        dynamicTitle = '小工人正在加急搭建英雄酒馆…';
+        dynamicDesc = '2 秒后英雄酒馆落成，即可亲手招募第一位金铲铲赛博英雄驻守主城！';
+        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else if (!tavernReady) {
+        stepTag = '第4幕 · 建酒馆';
+        dynamicTitle = '在草坪修建「英雄酒馆」解锁招将！';
+        if (isPlacementMode) {
+          dynamicDesc = '点上方绿色「确认建造」，2 秒在草坪立起英雄酒馆！';
+          targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        } else if (this.activeModal?.kind === 'shop') {
+          if (this.activeModal.tab !== 'army') {
+            dynamicDesc = '点上方「军事」标签，找到「英雄酒馆」！';
+            targetRect = document.querySelector('#modal-tabs [data-tab="army"]')?.getBoundingClientRect() || null;
+          } else {
+            dynamicDesc = '点「英雄酒馆」右侧绿色「建造」按钮，在草坪立起酒馆！';
+            const btn = document.querySelector('#modal-body [data-action="startBuild"][data-type="tavern"]');
+            targetRect = btn?.getBoundingClientRect() || null;
+            preferLeft = true;
+          }
+        } else {
+          dynamicDesc = '小兵已列阵！点右下「建造」→「军事」建起实体英雄酒馆！';
+          targetRect = this.el.btnShop?.getBoundingClientRect() || null;
+          preferAbove = !hasBottomOverlay;
+          preferLeft = hasBottomOverlay;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
+      } else if (this.activeModal?.kind === 'tavern') {
+        stepTag = '第4幕 · 招将';
+        dynamicTitle = '亲手招募第一位主力赛博英雄！';
+        dynamicDesc = '挑一位顺眼的赛博英雄，点右侧按钮招募加入主城小队，他会立刻在酒馆旁巡逻！';
         const buyBtn = document.querySelector('#modal-body [data-action="buyHero"]:not(.is-disabled)');
         targetRect = buyBtn?.getBoundingClientRect() || null;
         preferLeft = true;
-      } else if (!this.activeModal) {
+      } else {
+        stepTag = '第4幕 · 招将';
+        dynamicTitle = '英雄酒馆已落成！快去招募主力英雄';
+        dynamicDesc = '点右下刚亮起的「英雄酒馆」（或直接点草坪上的酒馆），招募你的第一位赛博英雄！';
         targetRect = this.el.btnTavern?.getBoundingClientRect() || null;
-        if (hasBottomOverlay) {
-          preferLeft = true;
-        } else {
-          preferAbove = true;
-        }
-        this.el.tutorialBanner.classList.add('is-top-compact');
-      }
-    } else if (step === 4) {
-      if (this.activeModal?.kind === 'attack') {
-        if (this.activeModal.tab !== 'campaign') {
-          dynamicDesc = '先点「打怪闯关」标签，挑战第 1 关敌方城堡！';
-          targetRect = document.querySelector('#modal-tabs [data-tab="campaign"]')?.getBoundingClientRect() || null;
-        } else {
-          dynamicDesc = '点第 1 关右侧的红色「开战」按钮，打怪拆城拿首胜升级！';
-          targetRect =
-            document.querySelector('#modal-body [data-action="startCampaign"][data-level="1"]')?.getBoundingClientRect() || null;
-          preferLeft = true;
-        }
-      } else if (!this.activeModal) {
-        targetRect = this.el.btnAttack?.getBoundingClientRect() || null;
-        if (hasBottomOverlay) {
-          preferRight = true;
-        } else {
-          preferAbove = true;
-        }
+        preferAbove = !hasBottomOverlay;
+        preferLeft = hasBottomOverlay;
         this.el.tutorialBanner.classList.add('is-top-compact');
       }
     } else if (step === 5) {
-      showClaimBtn = true;
-      dynamicDesc = '内含 金币+500 · 圣水+500 · 宝石+30 · 经验+60，领完攒资源升级 2 级大本营进化【合金要塞】！';
-      this.el.tutorialBanner.classList.add('is-gift-center');
+      // 第 5 幕：立碑起名仪式
+      stepTag = '第5幕';
+      dynamicTitle = '部落根基已成！立碑为部落起名';
+      dynamicDesc = '点击下方按钮完成部落立碑起名仪式，领取丰厚拓荒礼包并解锁全部功能！';
+      this.el.tutorialBanner.classList.add('is-story-bubble');
+      ctaHtml = `<button type="button" class="game-btn btn-amber btn-sm" data-tut-open-naming="1">为我的部落起名！</button>`;
     }
 
+    this.el.tutorialStepNum.textContent = stepTag;
+    this.el.tutorialTitle.textContent = dynamicTitle;
     this.el.tutorialDesc.textContent = dynamicDesc;
+
     const isModalTut = Boolean(this.activeModal);
-    const isTopTut = !isModalTut && !showClaimBtn && this.el.tutorialBanner.classList.contains('is-top-compact');
-    this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay && !isModalTut && !isTopTut));
+    const isStoryBubble = this.el.tutorialBanner.classList.contains('is-story-bubble');
+    const isTopTut = !isModalTut && !isStoryBubble && this.el.tutorialBanner.classList.contains('is-top-compact');
+    this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay && !isModalTut && !isTopTut && !isStoryBubble));
     this.el.tutorialBanner.classList.toggle('is-modal-open', isModalTut);
     document.body.classList.toggle('has-tutorial-modal-bar', isModalTut);
     document.body.classList.toggle('has-tutorial-top-bar', isTopTut);
 
     if (this.el.tutorialCtaRow) {
-      if (showClaimBtn) {
+      if (ctaHtml) {
         this.el.tutorialCtaRow.classList.remove('hidden');
-        this.el.tutorialCtaRow.innerHTML = `<button type="button" class="game-btn btn-amber btn-sm tutorial-claim-btn" data-tut-claim="1">立即领取首领拓荒大礼包</button>`;
+        this.el.tutorialCtaRow.innerHTML = ctaHtml;
       } else {
         this.el.tutorialCtaRow.classList.add('hidden');
         this.el.tutorialCtaRow.innerHTML = '';
@@ -1131,10 +1576,34 @@ export class UIController {
       isDefense ? snapshot.totalLootElixir || 0 : snapshot.lootedElixir || 0
     );
 
-    const remSec = Math.max(0, (snapshot.durationSec || 150) - (snapshot.elapsedSec || 0));
-    this.el.battleTimerLabel.textContent = '剩余时间';
-    this.el.battleTimer.textContent = formatTimer(remSec);
-    this.el.battleTimer.classList.toggle('is-urgent', remSec <= 20);
+    const isScout = snapshot.mode === 'attack' && !snapshot.battleStarted;
+    if (isScout) {
+      const scoutRem = Math.max(0, snapshot.scoutRemainingSec ?? 0);
+      this.el.battleTimerLabel.textContent = '侦察准备';
+      this.el.battleTimer.textContent = formatTimer(scoutRem);
+      this.el.battleTimer.classList.toggle('is-urgent', scoutRem <= 5);
+      this.el.battleTimer.parentElement?.classList.add('is-scout');
+    } else {
+      const remSec = Math.max(0, (snapshot.durationSec || 150) - (snapshot.elapsedSec || 0));
+      this.el.battleTimerLabel.textContent = '剩余时间';
+      this.el.battleTimer.textContent = formatTimer(remSec);
+      this.el.battleTimer.classList.toggle('is-urgent', remSec <= 20);
+      this.el.battleTimer.parentElement?.classList.remove('is-scout');
+    }
+
+    const showRaidNext =
+      snapshot.mode === 'attack' &&
+      Boolean(snapshot.isRaid) &&
+      !snapshot.battleStarted &&
+      !snapshot.hasDeployedAny &&
+      !snapshot.finished;
+    if (this.el.btnRaidNext) {
+      this.el.btnRaidNext.classList.toggle('hidden', !showRaidNext);
+      if (showRaidNext) {
+        const rerollCost = this.actions.getRaidRerollCost ? this.actions.getRaidRerollCost() : RAID_REROLL_COST;
+        this.el.btnRaidNext.textContent = `换对手 (${rerollCost}金)`;
+      }
+    }
 
     this.el.battlePctLabel.textContent = isDefense ? '防线完好' : '摧毁';
     if (isDefense) {
@@ -1143,28 +1612,44 @@ export class UIController {
       this.el.battlePct.textContent = `${Math.floor(snapshot.destructionPct || 0)}%`;
     }
 
-    // 三星严格比对同步（lastBattleStars 开局为 -1，彻底杜绝残留）
+    // 三星严格比对同步（50%、大本营、100% 依次清脆弹亮 + 音效）
     const stars = snapshot.stars || 0;
     if (stars !== this.lastBattleStars) {
+      const prevStars = this.lastBattleStars;
       this.lastBattleStars = stars;
       const starEls = this.el.battleStars.querySelectorAll('.bstar');
       starEls.forEach((el, idx) => {
-        el.classList.toggle('lit', idx < stars);
+        const shouldLit = idx < stars;
+        el.classList.toggle('lit', shouldLit);
+        if (shouldLit && prevStars >= 0 && idx >= prevStars) {
+          el.classList.remove('star-pop');
+          void el.offsetWidth;
+          el.classList.add('star-pop');
+        }
       });
+      if (prevStars >= 0 && stars > prevStars && !isDefense) {
+        this.actions.onPlayStarSfx?.();
+      }
     }
 
     const spd = snapshot.speed || 1;
     this.el.btnBattleSpeed.textContent = `${spd}倍速`;
     this.el.btnBattleSpeed.classList.toggle('btn-amber', spd > 1);
     this.el.btnBattleSpeed.classList.toggle('btn-blue', spd <= 1);
-    this.el.btnSurrender.textContent = isDefense ? '结束' : '撤退';
+    if (isDefense) {
+      this.el.btnSurrender.textContent = '结束';
+    } else if (snapshot.mode === 'attack' && !snapshot.hasDeployedAny) {
+      this.el.btnSurrender.textContent = '返回主城';
+    } else {
+      this.el.btnSurrender.textContent = '撤退';
+    }
 
     // 羁绊栏与英雄大招播报横幅
     this._renderBattleTraitsBar(snapshot.activeTraits || []);
     this._syncSkillBanners(snapshot.skillBanners || []);
     if (!isDefense) {
       const curState = this.actions.getState?.();
-      if (curState && curState.tutorialStep === 4) {
+      if (curState && curState.tutorialStep === 2) {
         this.updateTutorial(curState, false, false, snapshot);
       }
     }
@@ -1300,7 +1785,7 @@ export class UIController {
   }
 
   _renderBattleTraitsBar(traits) {
-    const traitList = (traits || []).filter((t) => t.count > 0).slice(0, 4);
+    const traitList = (traits || []).filter((t) => t.count > 0).slice(0, 5);
     const sig = traitList.map((t) => `${t.id}:${t.count}:${t.active ? 1 : 0}`).join(',');
     if (sig === this.lastBattleTraitSig) return;
     this.lastBattleTraitSig = sig;
@@ -1313,7 +1798,10 @@ export class UIController {
     this.el.battleTraitsBar.innerHTML = `<div class="battle-traits-row">${traitList
       .map(
         (t) =>
-          `<span class="trait-chip-mini ${t.active ? 'is-active' : 'is-pending'}">${getTraitIconSvg(t.id, 12)} ${escapeHtml(t.name)} ${t.count}/${t.nextThreshold}</span>`
+          `<span class="trait-badge-compact ${t.active ? 'is-active' : 'is-pending'}" title="${escapeHtml(t.name)} (${t.count}/${t.nextThreshold})">
+            <span class="trait-badge-ico">${getTraitIconSvg(t.id, 14)}</span>
+            <span class="trait-badge-cnt">${t.count}/${t.nextThreshold}</span>
+          </span>`
       )
       .join('')}</div>`;
   }
@@ -1355,8 +1843,10 @@ export class UIController {
       attack: 'campaign',
     };
     this.activeModal = { kind, tab: tab || defaultTabs[kind] || null };
+    if (kind === 'settings') this._saveImportOpen = false;
     this.clearToasts();
     this.el.modalBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
     this.syncRotateHint();
     this._syncToastPosition();
     this.actions.onUiTap();
@@ -1389,6 +1879,7 @@ export class UIController {
     if (!this.activeModal) return;
     this.activeModal = null;
     this.el.modalBackdrop.classList.add('hidden');
+    document.body.classList.toggle('is-modal-open', this.isModalOpen());
     this.syncRotateHint();
     this._syncToastPosition();
     if (this.modalRefreshTimer) {
@@ -2343,9 +2834,50 @@ export class UIController {
     this._setModalHeader('系统设置与存档', 'settings');
     const audioOn = this.actions.isAudioEnabled();
     const saveCode = exportSaveCode(state);
+    const saveMeta = typeof getSaveMeta === 'function' ? getSaveMeta() : null;
+    const dualReady = Boolean(saveMeta?.hasPrimary && saveMeta?.hasBackup);
+    const savedTimeText = saveMeta?.lastSavedAt
+      ? new Date(saveMeta.lastSavedAt).toLocaleTimeString('zh-CN', { hour12: false })
+      : '';
+    const saveMetaHint = [
+      dualReady ? '主档 + 本地备份双重校验已同步' : '自动保存于本机浏览器',
+      saveMeta?.idbSupported ? '含浏览器离线镜像保护' : '',
+      savedTimeText ? `最近保存 ${savedTimeText}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     this.el.modalBody.innerHTML = `
       <div class="card-list">
+        <div class="p-card" style="border-color:rgba(14,165,233,0.55);background:linear-gradient(135deg,rgba(240,249,255,0.95),rgba(255,251,235,0.95));">
+          <div class="item-actions-row">
+            <div>
+              <div class="item-title">${state.__isDemoSandbox ? '当前正处于「新开场剧情试玩」' : '体验新开场剧情（不覆盖原存档）'}</div>
+              <div class="item-desc">
+                ${
+                  state.__isDemoSandbox
+                    ? '随时可一键切回你原本的部落进度，老存档完好无损。'
+                    : '从封面加载、云雾推近、遇袭建炮守家、复仇首战到起名完整体验一遍，你的现有进度 100% 安全保留！'
+                }
+              </div>
+            </div>
+            ${
+              state.__isDemoSandbox
+                ? '<button type="button" class="game-btn btn-green btn-sm" data-action="exitIntroDemo">返回我的存档</button>'
+                : '<button type="button" class="game-btn btn-amber btn-sm" data-action="startIntroDemo">体验新开场剧情</button>'
+            }
+          </div>
+        </div>
+
+        <div class="p-card">
+          <div class="item-title">修改部落名称</div>
+          <div class="item-desc">自定义中文部落旗号（最多 12 字），确认后立即保存并刷新左上角徽章。</div>
+          <div class="settings-rename-row">
+            <input id="settings-village-name" class="settings-rename-input" type="text" maxlength="12" value="${escapeHtml(state.villageName || '烽火部落')}" placeholder="输入新的部落名称…" />
+            <button type="button" class="game-btn btn-amber btn-sm" data-action="renameVillage">确认改名</button>
+          </div>
+        </div>
+
         <div class="p-card">
           <div class="item-actions-row">
             <div>
@@ -2359,12 +2891,23 @@ export class UIController {
         </div>
 
         <div class="p-card">
-          <div class="item-title">存档备份与迁移</div>
-          <div class="item-desc">自动保存于本机浏览器，支持粘贴存档码跨设备恢复进度。</div>
-          <textarea id="save-code-box" class="save-textarea" spellcheck="false">${escapeHtml(saveCode)}</textarea>
-          <div style="display:flex;gap:8px;margin-top:4px;">
-            <button type="button" class="game-btn btn-blue btn-sm" style="flex:1;" data-action="copySave">复制存档码</button>
-            <button type="button" class="game-btn btn-green btn-sm" style="flex:1;" data-action="importSave">导入恢复</button>
+          <div class="save-card-head">
+            <div class="item-title">存档备份与迁移</div>
+            <span class="save-status-badge ${dualReady ? 'is-ready' : ''}">
+              <span class="save-status-dot"></span>
+              本地双重实时存档 · 已开启
+            </span>
+          </div>
+          <div class="save-meta-sub">${escapeHtml(saveMetaHint)}；更换手机或电脑时可一键复制进度码迁移。</div>
+          <div class="save-actions-row">
+            <button type="button" class="game-btn btn-blue btn-sm" data-action="copySave">复制进度码</button>
+            <button type="button" class="game-btn btn-green btn-sm" data-action="toggleImportSave">${this._saveImportOpen ? '收起输入框' : '导入进度码'}</button>
+          </div>
+          <div id="save-import-wrap" class="save-import-wrap ${this._saveImportOpen ? '' : 'hidden'}">
+            <textarea id="save-code-box" class="save-textarea" spellcheck="false" placeholder="在此粘贴另一台设备复制的进度码，再点击下方确认导入"></textarea>
+            <div class="save-actions-row" style="margin-top:6px;">
+              <button type="button" class="game-btn btn-amber btn-sm" data-action="importSave">确认导入进度</button>
+            </div>
           </div>
         </div>
 
@@ -2373,16 +2916,6 @@ export class UIController {
           • <b>从零建城进化</b>：在阳光绿野亲手建造金矿、兵营与防御塔，将大本营从 1 级赛博前哨一路进化到 5 级霓虹王城。<br/>
           • <b>英雄酒馆合星</b>：按肉盾/突袭/射手/法师四大职业招募 3D 立体英雄，三张同星自动升星并激活羁绊。<br/>
           • <b>攻城打怪通关</b>：率领英雄与 3 种部落士兵攻克 12 座敌方城堡，清剿守城怪与首领 BOSS 拿经验升级！
-        </div>
-
-        <div class="p-card">
-          <div class="item-actions-row">
-            <div>
-              <div class="item-title">从零拓荒引导教程</div>
-              <div class="item-desc">重新体验 6 步聚光灯从零拓荒引导，快速掌握建城、招将与打怪攻城</div>
-            </div>
-            <button type="button" class="game-btn btn-amber btn-sm" data-action="restartTutorial">重温教程</button>
-          </div>
         </div>
 
         <div class="p-card">
@@ -2422,6 +2955,12 @@ export class UIController {
       }
       case 'restartTutorial':
         this.actions.onRestartTutorial?.();
+        break;
+      case 'startIntroDemo':
+        this.actions.onStartIntroDemo?.();
+        break;
+      case 'exitIntroDemo':
+        this.actions.onExitIntroDemo?.();
         break;
       case 'rollShop':
         this.actions.onRollHeroShop(btn.getAttribute('data-chip') === '1');
@@ -2499,25 +3038,53 @@ export class UIController {
         this.actions.onToggleAudio();
         this.renderActiveModal(true);
         break;
+      case 'renameVillage': {
+        const inp = document.getElementById('settings-village-name');
+        if (inp) this.actions.onRenameVillage?.(inp.value);
+        break;
+      }
       case 'copySave': {
-        const box = document.getElementById('save-code-box');
-        if (box) {
-          box.focus();
-          box.select();
-          try { box.setSelectionRange(0, box.value.length); } catch {}
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(box.value).then(
-              () => this.showToast('存档码已复制到剪贴板！', 'success'),
-              () => this.showToast('已选中存档码，请长按复制', 'info')
-            );
-          } else {
-            try {
-              document.execCommand('copy');
-              this.showToast('存档码已复制到剪贴板！', 'success');
-            } catch {
-              this.showToast('已选中存档码，请手动复制', 'info');
+        const st = this.actions.getState?.();
+        const codeStr = st ? exportSaveCode(st) : '';
+        if (!codeStr) break;
+        const fallbackCopy = () => {
+          const tmp = document.createElement('textarea');
+          tmp.value = codeStr;
+          tmp.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+          document.body.appendChild(tmp);
+          tmp.select();
+          try {
+            document.execCommand('copy');
+            this.showToast('进度码已复制到剪贴板！', 'success');
+          } catch {
+            this._saveImportOpen = true;
+            this.renderActiveModal(true);
+            const box = document.getElementById('save-code-box');
+            if (box) {
+              box.value = codeStr;
+              box.select();
             }
+            this.showToast('已展开进度码，请长按复制', 'info');
+          } finally {
+            tmp.remove();
           }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeStr).then(
+            () => this.showToast('进度码已复制到剪贴板！', 'success'),
+            () => fallbackCopy()
+          );
+        } else {
+          fallbackCopy();
+        }
+        break;
+      }
+      case 'toggleImportSave': {
+        this._saveImportOpen = !this._saveImportOpen;
+        this.actions.onUiTap();
+        this.renderActiveModal(true);
+        if (this._saveImportOpen) {
+          setTimeout(() => document.getElementById('save-code-box')?.focus(), 40);
         }
         break;
       }
@@ -2592,8 +3159,9 @@ export class UIController {
       </div>
     `;
 
+    const isIntroRevenge = Boolean(result.isIntroRevenge);
     const secondaryBtn =
-      isCampaign && victory && extra.nextCampaignId
+      !isIntroRevenge && isCampaign && victory && extra.nextCampaignId
         ? `<button type="button" class="game-btn btn-amber" id="btn-res-next">挑战下一关</button>`
         : '';
 
@@ -2661,12 +3229,14 @@ export class UIController {
       </div>
 
       <div class="result-actions">
-        <button type="button" class="game-btn btn-green" id="btn-res-home">返回部落</button>
+        <button type="button" class="game-btn btn-green" id="btn-res-home">${isIntroRevenge ? '凯旋回城建家！' : '返回部落'}</button>
         ${secondaryBtn}
       </div>
     `;
 
+    this.el.overlayCard.classList.remove('is-naming-stele');
     this.el.overlayBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
 
     const starNodes = this.el.overlayCard.querySelectorAll('.rstar');
     for (let i = 0; i < stars; i++) {
@@ -2691,13 +3261,15 @@ export class UIController {
     if (!summary) return;
     const goldGained = Math.floor(summary.goldGained || 0);
     const elixirGained = Math.floor(summary.elixirGained || 0);
-    if (goldGained <= 0 && elixirGained <= 0) return;
+    const completedBuilds = Array.isArray(summary.completedBuilds) ? summary.completedBuilds : [];
+    const completedTroopsCount = Math.max(0, Math.floor(Number(summary.completedTroopsCount) || 0));
+    const hasResources = goldGained > 0 || elixirGained > 0;
+    const hasWork = completedBuilds.length > 0 || completedTroopsCount > 0;
+    if (!hasResources && !hasWork) return;
     this.clearToasts();
 
-    this.el.overlayCard.innerHTML = `
-      <h2 class="result-banner-title is-victory">欢迎回归部落首领！</h2>
-      <div class="result-subtitle">在你离线的 ${formatDuration(summary.seconds || 60)} 中，部落金矿与圣水井持续产出丰厚资源</div>
-      <div class="result-body-sheet">
+    const metricsHtml = hasResources
+      ? `
         <div class="result-metrics">
           <div class="result-metric">
             <div class="result-metric-label">离线金币</div>
@@ -2708,15 +3280,134 @@ export class UIController {
             <div class="result-metric-val">${getIconSvg('elixir', 17)} +${formatNum(elixirGained)}</div>
           </div>
         </div>
+      `
+      : '';
+
+    const buildsHtml = completedBuilds.length
+      ? `
+        <div class="offline-summary-section" style="${hasResources ? '' : 'margin-top:0;padding-top:0;border-top:none;'}">
+          <div class="offline-summary-title">离线完工 / 升级设施 (${completedBuilds.length})</div>
+          <div class="offline-builds-list">
+            ${completedBuilds
+              .map((cb) => {
+                const isUp = cb.action === 'upgrade' || cb.wasUpgrade;
+                const label = isUp
+                  ? `${escapeHtml(cb.name || cb.type)} · 升至 ${cb.level || 1}级`
+                  : `${escapeHtml(cb.name || cb.type)} · 建造完工`;
+                return `<span class="offline-build-chip ${isUp ? 'is-upgrade' : ''}">${label}</span>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+      : '';
+
+    const troopsHtml = completedTroopsCount > 0
+      ? `<div class="offline-troop-note">赛博兵营离线整备完毕：练成士兵 ${completedTroopsCount} 名</div>`
+      : '';
+
+    const subtitle = hasResources && hasWork
+      ? `在你离线的 ${formatDuration(summary.seconds || 15)} 中，工程建造与资源产出圆满完成`
+      : hasResources
+        ? `在你离线的 ${formatDuration(summary.seconds || 60)} 中，部落金矿与圣水井持续产出丰厚资源`
+        : `在你离线的 ${formatDuration(summary.seconds || 15)} 中，部落建筑工与兵营已按期完成任务`;
+
+    this.el.overlayCard.innerHTML = `
+      <h2 class="result-banner-title is-victory">欢迎回归部落首领！</h2>
+      <div class="result-subtitle">${subtitle}</div>
+      <div class="result-body-sheet">
+        ${metricsHtml}
+        ${buildsHtml}
+        ${troopsHtml}
       </div>
       <div class="result-actions">
-        <button type="button" class="game-btn btn-amber" id="btn-offline-collect">一键收入金库</button>
+        ${
+          hasResources
+            ? `<button type="button" class="game-btn btn-amber" id="btn-offline-collect">一键收入金库</button>`
+            : `<button type="button" class="game-btn btn-green" id="btn-offline-ok">太棒了</button>`
+        }
       </div>
     `;
+    this.el.overlayCard.classList.remove('is-naming-stele');
     this.el.overlayBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
     document.getElementById('btn-offline-collect')?.addEventListener('click', () => {
       this.hideOverlay();
       this.actions.onCollectAll();
+    });
+    document.getElementById('btn-offline-ok')?.addEventListener('click', () => {
+      this.actions.onUiTap();
+      this.hideOverlay();
+    });
+  }
+
+  showNamingCeremony({ defaultName = '', onConfirm }) {
+    this.clearToasts();
+    const presets = ['星耀赛博城', '破晓绿洲', '苍穹前哨'];
+    const presetsHtml = presets
+      .map((n) => `<button type="button" class="naming-preset-chip" data-preset-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`)
+      .join('');
+
+    this.el.overlayCard.classList.add('is-naming-stele');
+    this.el.overlayCard.innerHTML = `
+      <div class="naming-banner-ribbon">部落建城立碑仪式</div>
+      <div class="naming-ceremony-head">
+        <div class="naming-guide-pic">${getGuidePortraitSvg(74)}</div>
+        <h2 class="result-banner-title is-victory naming-stele-title">首领，请为你的部落刻下名号！</h2>
+      </div>
+      <div class="result-body-sheet naming-stele-sheet" style="text-align:center;">
+        <div class="naming-stele-sub">名号将铭刻在左上角首领徽章上，伴随你一路进化至 5 级霓虹王城</div>
+        <div class="naming-input-wrap">
+          <input id="clan-naming-input" class="naming-input" type="text" maxlength="12" placeholder="输入自定义中文部落名（如：星枢赛博城）" value="${escapeHtml(defaultName)}" />
+        </div>
+        <div class="naming-presets">${presetsHtml}</div>
+        <div class="naming-gift-strip">
+          <span>拓荒礼包：</span>
+          <span class="naming-gift-item">${getIconSvg('gold', 13)} +500</span>
+          <span class="naming-gift-item">${getIconSvg('elixir', 13)} +500</span>
+          <span class="naming-gift-item">${getIconSvg('gem', 13)} +30</span>
+          <span class="naming-gift-item">⚡ 经验+60</span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="game-btn btn-amber" id="btn-naming-confirm" style="min-width:228px;">立碑命名并领取拓荒礼包</button>
+      </div>
+    `;
+    this.el.overlayBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
+
+    const input = document.getElementById('clan-naming-input');
+    if (input) {
+      setTimeout(() => {
+        try {
+          input.focus();
+          input.select();
+        } catch {}
+      }, 60);
+    }
+
+    this.el.overlayCard.querySelectorAll('[data-preset-name]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        this.actions.onUiTap?.();
+        if (input) {
+          input.value = chip.getAttribute('data-preset-name') || '';
+          input.focus();
+        }
+      });
+    });
+
+    const submit = () => {
+      const val = (input?.value || '').trim() || '星耀赛博城';
+      this.hideOverlay();
+      if (onConfirm) onConfirm(val);
+    };
+
+    document.getElementById('btn-naming-confirm')?.addEventListener('click', submit);
+    input?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submit();
+      }
     });
   }
 
@@ -2730,7 +3421,9 @@ export class UIController {
         <button type="button" class="game-btn ${confirmStyle}" id="btn-confirm-yes">${escapeHtml(confirmText)}</button>
       </div>
     `;
+    this.el.overlayCard.classList.remove('is-naming-stele');
     this.el.overlayBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
 
     document.getElementById('btn-confirm-no')?.addEventListener('click', () => {
       this.actions.onUiTap();
@@ -2742,7 +3435,13 @@ export class UIController {
     });
   }
 
+  isOverlayOpen() {
+    return Boolean(this.el.overlayBackdrop && !this.el.overlayBackdrop.classList.contains('hidden'));
+  }
+
   hideOverlay() {
     this.el.overlayBackdrop.classList.add('hidden');
+    this.el.overlayCard?.classList.remove('is-naming-stele');
+    document.body.classList.toggle('is-modal-open', this.isModalOpen());
   }
 }

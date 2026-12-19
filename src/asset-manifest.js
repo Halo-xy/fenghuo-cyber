@@ -8,7 +8,7 @@ export const MAP_ASSETS = {
     src: './assets/map/village_base.png',
     worldWidth: 1920,
     worldHeight: 1080,
-    // 底图中 18×18 45° 阳光绿野菱形可建草坪四顶点（相对底图中心 960, 540）
+    // 底图中 36×36 45° 阳光绿野菱形可建草坪四顶点（相对底图中心 960, 540；单格宽约 37.1px）
     meadowCorners: {
       top: { wx: 0, wy: -348 },
       right: { wx: 668, wy: -42 },
@@ -17,6 +17,26 @@ export const MAP_ASSETS = {
     },
     safeBottomY: 412,
   },
+  enemy_base: {
+    src: './assets/map/enemy_base.png',
+    worldWidth: 1920,
+    worldHeight: 1080,
+    // 敌方黄昏秋野高地菱形可建草坪四顶点（相对底图中心 960, 540，内收留白不压秋林）
+    meadowCorners: {
+      top: { wx: 0, wy: -366 },
+      right: { wx: 636, wy: 20 },
+      bottom: { wx: 0, wy: 400 },
+      left: { wx: -640, wy: 20 },
+    },
+    safeBottomY: 446,
+  },
+};
+
+export const SPLASH_COVER_URL = './assets/map/splash_cover.png';
+
+export const UI_CLOUD_URLS = {
+  a: './assets/ui/cloud_bank_a.png',
+  b: './assets/ui/cloud_bank_b.png',
 };
 
 export const TOWNHALL_TIER_URLS = {
@@ -29,6 +49,8 @@ export const TOWNHALL_TIER_URLS = {
 
 export const BUILDING_URLS = {
   townhall: './assets/buildings/townhall_lv1.png',
+  builderhut: './assets/buildings/builderhut.png',
+  tavern: './assets/buildings/tavern.png',
   goldmine: './assets/buildings/goldmine.png',
   collector: './assets/buildings/collector.png',
   goldstorage: './assets/buildings/goldstorage.png',
@@ -42,6 +64,43 @@ export const BUILDING_URLS = {
   wizardtower: './assets/buildings/wizardtower.png',
 };
 
+// 4 座核心防御炮台：固定光影底座 PNG + 独立四方向(SE/SW/NE/NW)旋转炮头横条（底座与阴影永不翻转！）
+export const TURRET_PART_ASSETS = {
+  cannon: {
+    base: './assets/buildings/cannon_base.png',
+    turretDirs: './assets/buildings/cannon_turret_dirs.png',
+    pivotYRatio: 0.43,
+    headScale: 0.86,
+    recoilPx: 5.2,
+    muzzleRadius: 0.34,
+  },
+  archertower: {
+    base: './assets/buildings/archertower_base.png',
+    turretDirs: './assets/buildings/archertower_turret_dirs.png',
+    pivotYRatio: 0.14,
+    headScale: 0.94,
+    recoilPx: 3.0,
+    muzzleRadius: 0.28,
+  },
+  mortar: {
+    base: './assets/buildings/mortar_base.png',
+    turretDirs: './assets/buildings/mortar_turret_dirs.png',
+    pivotYRatio: 0.37,
+    headScale: 0.72,
+    recoilPx: 4.4,
+    muzzleRadius: 0.26,
+  },
+  wizardtower: {
+    base: './assets/buildings/wizardtower_base.png',
+    turretDirs: './assets/buildings/wizardtower_turret_dirs.png',
+    pivotYRatio: 0.19,
+    headScale: 0.80,
+    recoilPx: 2.6,
+    muzzleRadius: 0.23,
+    muzzleYOffsetRatio: 0.085,
+  },
+};
+
 export const HERO_URLS = {
   poppy: './assets/heroes/poppy.png',
   jinx: './assets/heroes/jinx.png',
@@ -53,6 +112,41 @@ export const HERO_URLS = {
   garen: './assets/heroes/garen.png',
 };
 
+// 全角色 15 人统一四方向(SE/SW/NE/NW) × 三动作(idle/walk/attack)透明动作表（永久杜绝任何单图纸片翻面）
+export const UNIT_SPRITESHEETS = {
+  // 8 位赛博英雄
+  poppy: { image: './assets/heroes/poppy_sheet.png', meta: './assets/heroes/poppy_sheet.json', category: 'heroes' },
+  jinx: { image: './assets/heroes/jinx_sheet.png', meta: './assets/heroes/jinx_sheet.json', category: 'heroes' },
+  vayne: { image: './assets/heroes/vayne_sheet.png', meta: './assets/heroes/vayne_sheet.json', category: 'heroes' },
+  leona: { image: './assets/heroes/leona_sheet.png', meta: './assets/heroes/leona_sheet.json', category: 'heroes' },
+  zeri: { image: './assets/heroes/zeri_sheet.png', meta: './assets/heroes/zeri_sheet.json', category: 'heroes' },
+  neeko: { image: './assets/heroes/neeko_sheet.png', meta: './assets/heroes/neeko_sheet.json', category: 'heroes' },
+  kobuko: { image: './assets/heroes/kobuko_sheet.png', meta: './assets/heroes/kobuko_sheet.json', category: 'heroes' },
+  garen: { image: './assets/heroes/garen_sheet.png', meta: './assets/heroes/garen_sheet.json', category: 'heroes' },
+  // 1 位迷你建筑工人（走路 + 工地挥锤施工）
+  builder: { image: './assets/units/builder_sheet.png', meta: './assets/units/builder_sheet.json', category: 'units' },
+  // 3 种部落小兵
+  barbarian: { image: './assets/troops/barbarian_sheet.png', meta: './assets/troops/barbarian_sheet.json', category: 'troops' },
+  archer: { image: './assets/troops/archer_sheet.png', meta: './assets/troops/archer_sheet.json', category: 'troops' },
+  wallbreaker: { image: './assets/troops/wallbreaker_sheet.png', meta: './assets/troops/wallbreaker_sheet.json', category: 'troops' },
+  // 3 种敌方怪物（侦察小怪 / 守城卫兵 / 熔核首领）
+  scout: { image: './assets/monsters/scout_sheet.png', meta: './assets/monsters/scout_sheet.json', category: 'monsters' },
+  guardian: { image: './assets/monsters/guardian_sheet.png', meta: './assets/monsters/guardian_sheet.json', category: 'monsters' },
+  boss_mech: { image: './assets/monsters/boss_mech_sheet.png', meta: './assets/monsters/boss_mech_sheet.json', category: 'monsters' },
+};
+
+// 兼容旧引用导出
+export const HERO_SPRITESHEETS = {
+  poppy: UNIT_SPRITESHEETS.poppy,
+  jinx: UNIT_SPRITESHEETS.jinx,
+  vayne: UNIT_SPRITESHEETS.vayne,
+  leona: UNIT_SPRITESHEETS.leona,
+  zeri: UNIT_SPRITESHEETS.zeri,
+  neeko: UNIT_SPRITESHEETS.neeko,
+  kobuko: UNIT_SPRITESHEETS.kobuko,
+  garen: UNIT_SPRITESHEETS.garen,
+};
+
 export const TROOP_URLS = {
   barbarian: './assets/troops/barbarian.png',
   archer: './assets/troops/archer.png',
@@ -60,8 +154,19 @@ export const TROOP_URLS = {
 };
 
 export const MONSTER_URLS = {
+  scout: './assets/monsters/scout.png',
   guardian: './assets/monsters/guardian.png',
   boss_mech: './assets/monsters/boss_mech.png',
+};
+
+export const UNIT_URLS = {
+  builder: './assets/units/builder.png',
+};
+
+export const OBSTACLE_URLS = {
+  bush: './assets/obstacles/bush.png',
+  rock: './assets/obstacles/rock.png',
+  ruin: './assets/obstacles/ruin.png',
 };
 
 // 预留外部 .glb 真 3D 模型升级接口（后续只需将 .glb 放入 assets/models/ 并开启 3D 适配层即可无缝替换）
@@ -73,24 +178,26 @@ export const MODEL3D_URLS = {
   poppy: './assets/models/hero_poppy.glb',
 };
 
-// 建筑尺寸与底座锚点比例（严格对齐 18×18 等距草坪透视，满城疏朗零挤压）
+// 36×36 精确格子与像素闭环比例尺（1格宽≈37px，2×2底座≈74px，3×3底座≈111px；建筑严丝合缝落在逻辑格内，绝不超格压邻居！）
 export const BUILDING_VISUAL_META = {
-  townhall_1: { drawW: 146, anchorY: 0.79 },
-  townhall_2: { drawW: 160, anchorY: 0.80 },
-  townhall_3: { drawW: 174, anchorY: 0.81 },
-  townhall_4: { drawW: 188, anchorY: 0.81 },
-  townhall_5: { drawW: 204, anchorY: 0.82 },
-  goldmine: { drawW: 96, anchorY: 0.78 },
-  collector: { drawW: 94, anchorY: 0.79 },
-  goldstorage: { drawW: 96, anchorY: 0.78 },
-  elixirstorage: { drawW: 96, anchorY: 0.79 },
-  barracks: { drawW: 104, anchorY: 0.79 },
-  lab: { drawW: 100, anchorY: 0.79 },
-  wall: { drawW: 48, anchorY: 0.74 },
-  cannon: { drawW: 94, anchorY: 0.77 },
-  archertower: { drawW: 88, anchorY: 0.83 },
-  mortar: { drawW: 94, anchorY: 0.78 },
-  wizardtower: { drawW: 90, anchorY: 0.83 },
+  townhall_1: { drawW: 108, anchorY: 0.79 },
+  townhall_2: { drawW: 116, anchorY: 0.80 },
+  townhall_3: { drawW: 122, anchorY: 0.81 },
+  townhall_4: { drawW: 128, anchorY: 0.81 },
+  townhall_5: { drawW: 134, anchorY: 0.82 },
+  builderhut: { drawW: 56, anchorY: 0.78 },
+  tavern: { drawW: 70, anchorY: 0.79 },
+  goldmine: { drawW: 66, anchorY: 0.78 },
+  collector: { drawW: 62, anchorY: 0.79 },
+  goldstorage: { drawW: 64, anchorY: 0.78 },
+  elixirstorage: { drawW: 64, anchorY: 0.79 },
+  barracks: { drawW: 68, anchorY: 0.79 },
+  lab: { drawW: 68, anchorY: 0.79 },
+  wall: { drawW: 39, anchorY: 0.74 },
+  cannon: { drawW: 64, anchorY: 0.77 },
+  archertower: { drawW: 54, anchorY: 0.84 },
+  mortar: { drawW: 66, anchorY: 0.78 },
+  wizardtower: { drawW: 55, anchorY: 0.84 },
 };
 
 // 保持 v5-demo 兼容导出

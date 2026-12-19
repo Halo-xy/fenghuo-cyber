@@ -345,6 +345,40 @@ class SoundEngine {
           this._tone(ctx, { type: 'sine', f0: 1567.98, start: 0.48, dur: 0.48, gain: 0.14 });
           break;
 
+        case 'horn':
+          // 经典部落出征号角（云雾散开露出敌方城堡时吹响：清脆铜管五度上行）
+          this._tone(ctx, { type: 'sawtooth', f0: 293.66, f1: 293.66, start: 0, dur: 0.17, gain: 0.12, attack: 0.015, filterFreq: 1650 });
+          this._tone(ctx, { type: 'triangle', f0: 293.66, start: 0, dur: 0.18, gain: 0.16, attack: 0.012 });
+          this._tone(ctx, { type: 'sawtooth', f0: 440, f1: 440, start: 0.14, dur: 0.18, gain: 0.13, attack: 0.015, filterFreq: 2100 });
+          this._tone(ctx, { type: 'triangle', f0: 440, start: 0.14, dur: 0.2, gain: 0.17, attack: 0.012 });
+          this._tone(ctx, { type: 'sawtooth', f0: 587.33, f1: 587.33, start: 0.29, dur: 0.44, gain: 0.14, attack: 0.018, filterFreq: 2500 });
+          this._tone(ctx, { type: 'triangle', f0: 587.33, start: 0.29, dur: 0.46, gain: 0.19, attack: 0.015 });
+          this._tone(ctx, { type: 'sine', f0: 880, start: 0.31, dur: 0.38, gain: 0.09, attack: 0.02 });
+          break;
+
+        case 'cloudWhoosh':
+          // 柔和白云合拢/散开微风声
+          this._noise(ctx, { start: 0, dur: 0.34, gain: 0.11, filterType: 'bandpass', freq: 520, freqEnd: 1180, q: 0.9 });
+          this._tone(ctx, { type: 'sine', f0: 220, f1: 340, start: 0, dur: 0.26, gain: 0.05, attack: 0.06 });
+          break;
+
+        case 'alarm':
+          // 第 1 幕敌军侦察小怪来袭战术警报双响（醒目不刺耳）
+          this._tone(ctx, { type: 'sawtooth', f0: 540, f1: 760, start: 0, dur: 0.18, gain: 0.12, attack: 0.01, filterFreq: 1900 });
+          this._tone(ctx, { type: 'triangle', f0: 540, f1: 760, start: 0, dur: 0.18, gain: 0.14, attack: 0.01 });
+          this._tone(ctx, { type: 'sawtooth', f0: 540, f1: 820, start: 0.24, dur: 0.22, gain: 0.13, attack: 0.01, filterFreq: 2100 });
+          this._tone(ctx, { type: 'triangle', f0: 540, f1: 820, start: 0.24, dur: 0.22, gain: 0.15, attack: 0.01 });
+          break;
+
+        case 'clearObstacle':
+          // 清理草坪障碍物：木石拆解 + 宝石叮当三连音
+          this._noise(ctx, { start: 0, dur: 0.09, gain: 0.13, filterType: 'bandpass', freq: 1100, freqEnd: 480, q: 1.5 });
+          this._tone(ctx, { type: 'triangle', f0: 240, f1: 130, start: 0, dur: 0.09, gain: 0.16 });
+          this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.07, dur: 0.14, gain: 0.15 });
+          this._tone(ctx, { type: 'sine', f0: 1318.5, start: 0.14, dur: 0.17, gain: 0.16 });
+          this._tone(ctx, { type: 'triangle', f0: 1567.98, start: 0.21, dur: 0.24, gain: 0.15 });
+          break;
+
         default:
           this._tone(ctx, { type: 'sine', f0: 440, dur: 0.06, gain: 0.1 });
       }

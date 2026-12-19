@@ -70,8 +70,8 @@ export function getTroopIconSvg(troopId, size = 48) {
 export function getMonsterPortraitSvg(monsterId = 'guardian', size = 48) {
   const px = Math.max(20, Number(size) || 48);
   const isBoss = monsterId === 'boss_mech' || String(monsterId).includes('boss');
-  const key = isBoss ? 'boss_mech' : 'guardian';
-  const src = MONSTER_URLS[key];
+  const key = isBoss ? 'boss_mech' : monsterId === 'scout' ? 'scout' : 'guardian';
+  const src = MONSTER_URLS[key] || MONSTER_URLS.guardian;
   const rim = isBoss ? '#d97706' : '#e11d48';
   if (src) {
     return `<div class="hd-art-thumb monster-art-thumb ${isBoss ? 'is-boss' : ''}" style="width:${px}px;height:${px}px;--art-rim:${rim}"><img src="${src}" alt="${key}" loading="lazy" decoding="async"/></div>`;
@@ -79,10 +79,15 @@ export function getMonsterPortraitSvg(monsterId = 'guardian', size = 48) {
   return getIconSvg('boss', px);
 }
 
-// ==================== 新手引导官（使用赛博波比高清立体立绘） ====================
+// ==================== 新手引导官（使用赛博波比高清胸像，蓝金柔和底色） ====================
 
 export function getGuidePortraitSvg(size = 76) {
-  return getHeroPortraitSvg('poppy', size);
+  const px = Math.max(24, Number(size) || 76);
+  const src = HERO_URLS.poppy;
+  if (src) {
+    return `<div class="hd-art-thumb guide-poppy-thumb" style="width:${px}px;height:${px}px"><img src="${src}" alt="向导波比" loading="lazy" decoding="async"/></div>`;
+  }
+  return getHeroPortraitSvg('poppy', px);
 }
 
 // ==================== 4 大职业定位徽章（肉盾 / 突袭 / 射手 / 法师） ====================
@@ -174,7 +179,7 @@ export function getIconSvg(name, size = 18) {
     case 'monster':
       return `<svg ${s}><path d="M5 10c0-4 3.1-7 7-7s7 3 7 7v4.5c0 2.5-1.6 4.4-4 5v1.5H9v-1.5c-2.4-.6-4-2.5-4-5V10z" fill="#e11d48" stroke="#9f1239" stroke-width="1.5"/><circle cx="9.3" cy="11.8" r="1.7" fill="#fef08a"/><circle cx="14.7" cy="11.8" r="1.7" fill="#fef08a"/></svg>`;
     case 'builder':
-      return `<svg ${s}><path d="M13.5 3.5l7 6.5-2.8 2.8-7-6.5 2.8-2.8z" fill="#64748b" stroke="#1e293b" stroke-width="1.3" stroke-linejoin="round"/><path d="M13 10.5L5.2 18.3l-2.2-2.2 7.8-7.8 2.2 2.2z" fill="#d97706" stroke="#78350f" stroke-width="1.3"/></svg>`;
+      return `<svg ${s}><path d="M13.5 3.5l7 6.5-2.8 2.8-7-6.5 2.8-2.8z" fill="#f1f5f9" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 10.5L5.2 18.3l-2.2-2.2 7.8-7.8 2.2 2.2z" fill="#fbbf24" stroke="#78350f" stroke-width="1.4"/></svg>`;
     case 'sword':
     case 'swords':
       return `<svg ${s}><path d="M4.2 18.2L16.5 3.8l3.7 3.2L8 21.4 4.2 18.2z" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/><path d="M19.8 18.2L7.5 3.8L3.8 7 16 21.4l3.8-3.2z" fill="#67e8f9" stroke="#0369a1" stroke-width="1.5"/></svg>`;
@@ -192,13 +197,13 @@ export function getIconSvg(name, size = 18) {
     case 'collect':
       return `<svg ${s}><circle cx="9.5" cy="14" r="5.5" fill="#f59e0b" stroke="#fef08a" stroke-width="1.4"/><polygon points="16,4 20,9.5 16,15 12,9.5" fill="#22d3ee" stroke="#0284c7" stroke-width="1.2"/></svg>`;
     case 'audioOn':
-      return `<svg ${s}><path d="M4 9h4l5-4v14l-5-4H4V9z" fill="#0284c7"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/></svg>`;
+      return `<svg ${s}><path d="M4 9h4l5-4v14l-5-4H4V9z" fill="#fef3c7" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/></svg>`;
     case 'audioOff':
-      return `<svg ${s}><path d="M4 9h4l5-4v14l-5-4H4V9z" fill="#94a3b8"/><path d="M16 9l5 6M21 9l-5 6" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+      return `<svg ${s}><path d="M4 9h4l5-4v14l-5-4H4V9z" fill="#cbd5e1"/><path d="M16 9l5 6M21 9l-5 6" stroke="#fca5a5" stroke-width="2.4" stroke-linecap="round"/></svg>`;
     case 'settings':
-      return `<svg ${s}><circle cx="12" cy="12" r="3.5" fill="none" stroke="#334155" stroke-width="2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+      return `<svg ${s}><circle cx="12" cy="12" r="3.6" fill="#fde047" stroke="#fef3c7" stroke-width="2"/><path d="M12 2v3.2M12 18.8V22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M2 12h3.2M18.8 12H22M4.9 19.1l2.3-2.3M16.8 7.2l2.3-2.3" stroke="#fef3c7" stroke-width="2.4" stroke-linecap="round"/></svg>`;
     case 'recenter':
-      return `<svg ${s}><circle cx="12" cy="12" r="6.5" fill="none" stroke="#0284c7" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="#d97706"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+      return `<svg ${s}><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fef3c7" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#fde047"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="#fde047" stroke-width="2" stroke-linecap="round"/></svg>`;
     case 'trophy':
       return `<svg ${s}><path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/><path d="M12 15v4M8 20h8" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/></svg>`;
     case 'reroll':
