@@ -1,7 +1,7 @@
 {
-  "name": "烽火部落 · 赛博绿洲",
+  "name": "烽火部落 · 赛博之城",
   "short_name": "烽火部落",
-  "description": "从零拓荒建造 1~5 级赛博生态城堡 × 立体全身英雄打怪闯关与 6×4 角斗场策略手游",
+  "description": "从 1 级阳光绿野空地白手起家建城进化到 5 级赛博王城，招募金铲铲赛博风 3D 英雄与部落士兵攻城打怪闯关的策略手游",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "landscape",

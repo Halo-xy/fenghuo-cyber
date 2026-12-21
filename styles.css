@@ -6237,34 +6237,17 @@ body.is-modal-open #village-hud {
 .splash-cover.hidden {
   display: none !important;
 }
-.splash-keyart-bg-blur {
-  position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
-  object-fit: cover;
-  filter: blur(18px) saturate(1.12) brightness(0.92);
-  user-select: none;
-  pointer-events: none;
-}
 .splash-keyart-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 48%;
+  object-position: center 43%;
   transform-origin: center 50%;
   animation: splashKeyartBreath 16s ease-in-out infinite alternate;
   user-select: none;
   pointer-events: none;
-}
-@media (max-aspect-ratio: 158/100) {
-  .splash-keyart-img {
-    object-fit: contain;
-    object-position: center 50%;
-    animation: none;
-  }
 }
 @keyframes splashKeyartBreath {
   0% { transform: scale(1.0); }
@@ -6293,7 +6276,7 @@ body.is-modal-open #village-hud {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: max(6px, var(--sat) + 4px) 16px max(20px, var(--sab) + 16px);
+  padding: max(4px, var(--sat) + 2px) 16px max(20px, var(--sab) + 16px);
   box-sizing: border-box;
 }
 .splash-audio-btn {
@@ -6307,7 +6290,7 @@ body.is-modal-open #village-hud {
 }
 .splash-title-group {
   text-align: center;
-  margin-top: -2px;
+  margin-top: -4px;
   animation: splashTitleDrop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes splashTitleDrop {
@@ -6318,16 +6301,16 @@ body.is-modal-open #village-hud {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 .splash-logo {
   position: relative;
   margin: 0;
-  font-size: clamp(38px, 5.4vw, 62px);
+  font-size: clamp(32px, 4.1vw, 48px);
   font-weight: 900;
-  letter-spacing: 7px;
+  letter-spacing: 6px;
   line-height: 1.02;
-  padding-left: 7px;
+  padding-left: 6px;
   background: linear-gradient(180deg, #fffef5 0%, #fef08a 34%, #f59e0b 68%, #b45309 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -6343,16 +6326,16 @@ body.is-modal-open #village-hud {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 3px 18px;
-  border-radius: 8px;
+  padding: 2px 15px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #6b401e 0%, #42240d 100%);
-  border: 2px solid #f59e0b;
+  border: 1.8px solid #f59e0b;
   box-shadow:
     0 3px 0 #2b1506,
-    0 7px 16px rgba(0, 0, 0, 0.44),
+    0 6px 14px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(254, 243, 199, 0.45);
   color: #fef3c7;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 2px;
   text-shadow: 0 1.5px 0 #2b1506;

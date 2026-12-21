@@ -172,8 +172,8 @@ const ROLE_TAG_COLORS = {
   mage: '#7c3aed',
 };
 
-// 异步图片缓存池（按需立刻拉起全部 30 份高清 PNG）
-function createAssetBank() {
+// 分阶段按需图片缓存池：Stage 1 仅拉取首屏进城必需核心资源，Stage 2 进城后静默后台预加载
+function createAssetBank({ deferAll = false } = {}) {
   const bank = {
     map: null,
     enemyMap: null,
@@ -189,82 +189,215 @@ function createAssetBank() {
     obstacles: {},
     loadedCount: 0,
     totalCount: 0,
+    stage1Keys: [],
+    stage2Started: false,
+    _started: new Set(),
+    _settled: new Map(), // key -> 'ok' | 'err'
   };
 
-  const loadOne = (src, assign) => {
+  const loadOnce = (key, src, assign) => {
+    if (!src || bank._started.has(key)) return;
+    bank._started.add(key);
     bank.totalCount++;
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       bank.loadedCount++;
+      bank._settled.set(key, 'ok');
       assign({ ok: true, img, w: img.naturalWidth || 1, h: img.naturalHeight || 1 });
     };
     img.onerror = () => {
+      bank._settled.set(key, 'err');
       assign({ ok: false, img: null, w: 1, h: 1 });
     };
     img.src = src;
   };
 
-  loadOne(MAP_CFG.src, (res) => { bank.map = res; });
-  if (MAP_ASSETS.enemy_base?.src) {
-    loadOne(MAP_ASSETS.enemy_base.src, (res) => { bank.enemyMap = res; });
-  }
-  for (const [lv, src] of Object.entries(TOWNHALL_TIER_URLS)) {
-    loadOne(src, (res) => { bank.townhalls[Number(lv)] = res; });
-  }
-  for (const [key, src] of Object.entries(BUILDING_URLS)) {
-    if (key === 'townhall') continue;
-    loadOne(src, (res) => { bank.buildings[key] = res; });
-  }
-  for (const [key, cfg] of Object.entries(TURRET_PART_ASSETS || {})) {
-    const part = { base: null, dirs: null, cfg };
-    bank.turretParts[key] = part;
-    loadOne(cfg.base, (res) => { part.base = res; });
-    loadOne(cfg.turretDirs, (res) => { part.dirs = res; });
-  }
-  for (const [key, src] of Object.entries(HERO_URLS)) {
-    loadOne(src, (res) => { bank.heroes[key] = res; });
-  }
-  const allSheets = UNIT_SPRITESHEETS || HERO_SPRITESHEETS || {};
-  for (const [key, cfg] of Object.entries(allSheets)) {
-    const entry = { ok: false, img: null, meta: null };
-    bank.unitSheets[key] = entry;
-    if (HERO_SPRITESHEETS && HERO_SPRITESHEETS[key]) {
-      bank.heroSheets[key] = entry;
+  const loadSheetOnce = (unitId) => {
+    const allSheets = UNIT_SPRITESHEETS || HERO_SPRITESHEETS || {};
+    const cfg = allSheets[unitId];
+    if (!cfg) return;
+    const key = `sheet:${unitId}`;
+    if (bank._started.has(key)) return;
+    bank._started.add(key);
+
+    let entry = bank.unitSheets[unitId];
+    if (!entry) {
+      entry = { ok: false, img: null, meta: null };
+      bank.unitSheets[unitId] = entry;
+      if (HERO_SPRITESHEETS && HERO_SPRITESHEETS[unitId]) {
+        bank.heroSheets[unitId] = entry;
+      }
     }
+
     bank.totalCount++;
+    let imgDone = false;
+    let metaDone = typeof fetch !== 'function';
+    const checkSettle = () => {
+      if (!imgDone || !metaDone) return;
+      const ok = Boolean(entry.img && entry.meta);
+      entry.ok = ok;
+      bank._settled.set(key, ok ? 'ok' : 'err');
+    };
+
     const sheetImg = new Image();
     sheetImg.decoding = 'async';
     sheetImg.onload = () => {
       bank.loadedCount++;
       entry.img = sheetImg;
-      if (entry.meta) entry.ok = true;
+      imgDone = true;
+      checkSettle();
     };
-    sheetImg.onerror = () => { entry.ok = false; };
+    sheetImg.onerror = () => {
+      entry.img = null;
+      imgDone = true;
+      checkSettle();
+    };
     sheetImg.src = cfg.image;
+
     if (typeof fetch === 'function') {
       fetch(cfg.meta)
         .then((r) => (r.ok ? r.json() : null))
         .then((meta) => {
-          if (meta && meta.clips) {
-            entry.meta = meta;
-            if (entry.img) entry.ok = true;
-          }
+          if (meta && meta.clips) entry.meta = meta;
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          metaDone = true;
+          checkSettle();
+        });
     }
-  }
-  for (const [key, src] of Object.entries(TROOP_URLS)) {
-    loadOne(src, (res) => { bank.troops[key] = res; });
-  }
-  for (const [key, src] of Object.entries(MONSTER_URLS)) {
-    loadOne(src, (res) => { bank.monsters[key] = res; });
-  }
-  for (const [key, src] of Object.entries(UNIT_URLS || {})) {
-    loadOne(src, (res) => { bank.units[key] = res; });
-  }
-  for (const [key, src] of Object.entries(OBSTACLE_URLS || {})) {
-    loadOne(src, (res) => { bank.obstacles[key] = res; });
+  };
+
+  bank.ensureMap = () => loadOnce('map:village', MAP_CFG.src, (res) => { bank.map = res; });
+  bank.ensureEnemyMap = () => {
+    if (MAP_ASSETS.enemy_base?.src) {
+      loadOnce('map:enemy', MAP_ASSETS.enemy_base.src, (res) => { bank.enemyMap = res; });
+    }
+  };
+  bank.ensureTownhall = (lv) => {
+    const n = clamp(Math.floor(Number(lv) || 1), 1, 5);
+    const src = TOWNHALL_TIER_URLS[n];
+    if (src) loadOnce(`th:${n}`, src, (res) => { bank.townhalls[n] = res; });
+  };
+  bank.ensureBuilding = (type) => {
+    if (!type || type === 'townhall') return;
+    const src = BUILDING_URLS[type];
+    if (src) loadOnce(`bld:${type}`, src, (res) => { bank.buildings[type] = res; });
+  };
+  bank.ensureTurret = (type) => {
+    const cfg = TURRET_PART_ASSETS?.[type];
+    if (!cfg) return;
+    if (!bank.turretParts[type]) bank.turretParts[type] = { base: null, dirs: null, cfg };
+    const part = bank.turretParts[type];
+    loadOnce(`turret:${type}:base`, cfg.base, (res) => { part.base = res; });
+    loadOnce(`turret:${type}:dirs`, cfg.turretDirs, (res) => { part.dirs = res; });
+  };
+  bank.ensureHero = (heroId) => {
+    const src = HERO_URLS[heroId];
+    if (src) loadOnce(`hero:${heroId}`, src, (res) => { bank.heroes[heroId] = res; });
+  };
+  bank.ensureUnitSheet = (unitId) => loadSheetOnce(unitId);
+  bank.ensureTroop = (troopId) => {
+    const src = TROOP_URLS[troopId];
+    if (src) loadOnce(`troop:${troopId}`, src, (res) => { bank.troops[troopId] = res; });
+  };
+  bank.ensureMonster = (monsterId) => {
+    const src = MONSTER_URLS[monsterId];
+    if (src) loadOnce(`monster:${monsterId}`, src, (res) => { bank.monsters[monsterId] = res; });
+  };
+  bank.ensureUnit = (unitId) => {
+    const src = UNIT_URLS?.[unitId];
+    if (src) loadOnce(`unit:${unitId}`, src, (res) => { bank.units[unitId] = res; });
+  };
+  bank.ensureObstacle = (kind) => {
+    const src = OBSTACLE_URLS?.[kind];
+    if (src) loadOnce(`obs:${kind}`, src, (res) => { bank.obstacles[kind] = res; });
+  };
+
+  // Stage 1：严格覆盖首屏主城必备素材（主城底图、当前大本营、工人小屋、建筑工人四向动作表、3种障碍物及当前已摆设施/在场英雄）
+  bank.preloadStage1 = (state = null) => {
+    const req = new Set();
+    bank.ensureMap();
+    req.add('map:village');
+
+    const blds = Array.isArray(state?.buildings) ? state.buildings : [];
+    const thBld = blds.find((b) => b.type === 'townhall');
+    const curThLv = clamp(Math.floor(Number(thBld?.level) || 1), 1, 5);
+    bank.ensureTownhall(curThLv);
+    req.add(`th:${curThLv}`);
+
+    bank.ensureBuilding('builderhut');
+    req.add('bld:builderhut');
+    for (const b of blds) {
+      if (!b || !b.type || b.type === 'townhall') continue;
+      bank.ensureBuilding(b.type);
+      if (BUILDING_URLS[b.type]) req.add(`bld:${b.type}`);
+      if (TURRET_PART_ASSETS?.[b.type]) {
+        bank.ensureTurret(b.type);
+        req.add(`turret:${b.type}:base`);
+        req.add(`turret:${b.type}:dirs`);
+      }
+    }
+
+    bank.ensureUnit('builder');
+    req.add('unit:builder');
+    bank.ensureUnitSheet('builder');
+    req.add('sheet:builder');
+
+    for (const kind of Object.keys(OBSTACLE_URLS || {})) {
+      bank.ensureObstacle(kind);
+      req.add(`obs:${kind}`);
+    }
+
+    // 向导波比立绘（第 1 幕气泡即刻显示）
+    bank.ensureHero('poppy');
+    req.add('hero:poppy');
+
+    // 老存档已有上阵英雄或兵营驻兵时，一并纳入首屏就绪队列，进城零空阴影
+    const bench = Array.isArray(state?.heroBench) ? state.heroBench : [];
+    for (const uid of Array.isArray(state?.heroSquad) ? state.heroSquad.slice(0, 3) : []) {
+      const h = bench.find((x) => x.uid === uid);
+      if (h?.heroId && HERO_URLS[h.heroId]) {
+        bank.ensureHero(h.heroId);
+        req.add(`hero:${h.heroId}`);
+        bank.ensureUnitSheet(h.heroId);
+        req.add(`sheet:${h.heroId}`);
+      }
+    }
+    if (state?.army && blds.some((b) => b.type === 'barracks' && b.status !== 'building')) {
+      for (const tid of ['barbarian', 'archer', 'wallbreaker']) {
+        if ((state.army[tid] || 0) > 0) {
+          bank.ensureUnitSheet(tid);
+          req.add(`sheet:${tid}`);
+        }
+      }
+    }
+
+    bank.stage1Keys = Array.from(req);
+  };
+
+  // Stage 2：进城后再静默后台预加载（敌方地图、高阶大本营、其余建筑炮台与全部英雄/小兵/怪物四向动作表）
+  bank.preloadStage2 = () => {
+    if (bank.stage2Started) return;
+    bank.stage2Started = true;
+    bank.ensureMap();
+    bank.ensureEnemyMap();
+    for (const lv of Object.keys(TOWNHALL_TIER_URLS)) bank.ensureTownhall(Number(lv));
+    for (const key of Object.keys(BUILDING_URLS)) if (key !== 'townhall') bank.ensureBuilding(key);
+    for (const key of Object.keys(TURRET_PART_ASSETS || {})) bank.ensureTurret(key);
+    for (const key of Object.keys(HERO_URLS)) bank.ensureHero(key);
+    const allSheets = UNIT_SPRITESHEETS || HERO_SPRITESHEETS || {};
+    for (const key of Object.keys(allSheets)) bank.ensureUnitSheet(key);
+    for (const key of Object.keys(TROOP_URLS)) bank.ensureTroop(key);
+    for (const key of Object.keys(MONSTER_URLS)) bank.ensureMonster(key);
+    for (const key of Object.keys(UNIT_URLS || {})) bank.ensureUnit(key);
+    for (const key of Object.keys(OBSTACLE_URLS || {})) bank.ensureObstacle(key);
+  };
+
+  if (!deferAll) {
+    bank.preloadStage1(null);
+    bank.preloadStage2();
   }
   return bank;
 }
@@ -272,10 +405,10 @@ function createAssetBank() {
 // ==================== GameRenderer 主类 ====================
 
 export class GameRenderer {
-  constructor(canvas) {
+  constructor(canvas, opts = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.assets = createAssetBank();
+    this.assets = createAssetBank({ deferAll: Boolean(opts?.deferPreload) });
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.viewW = canvas.clientWidth || window.innerWidth || 1280;
@@ -541,10 +674,37 @@ export class GameRenderer {
     return worldToGrid(wx, wy);
   }
 
-  getAssetLoadProgress() {
-    const total = Math.max(1, this.assets?.totalCount || 1);
-    const loaded = Math.min(total, this.assets?.loadedCount || 0);
-    const coreReady = Boolean(this.assets?.map?.ok && this.assets?.townhalls?.[1]?.ok);
+  preloadStage1(state = null) {
+    this.assets?.preloadStage1?.(state);
+  }
+
+  preloadStage2() {
+    this.assets?.preloadStage2?.();
+  }
+
+  getAssetLoadProgress(state = null) {
+    if (state && (!this.assets?.stage1Keys || this.assets.stage1Keys.length === 0)) {
+      this.assets?.preloadStage1?.(state);
+    }
+    const keys = this.assets?.stage1Keys?.length ? this.assets.stage1Keys : [];
+    const total = Math.max(1, keys.length || this.assets?.totalCount || 1);
+    let settled = 0;
+    for (const k of keys) {
+      if (this.assets._settled.has(k)) settled++;
+    }
+    const loaded = keys.length > 0 ? settled : Math.min(total, this.assets?.loadedCount || 0);
+    const coreReady =
+      keys.length > 0
+        ? settled >= keys.length
+        : Boolean(
+            this.assets?.map?.ok &&
+              this.assets?.townhalls?.[1]?.ok &&
+              this.assets?.buildings?.builderhut?.ok &&
+              this.assets?.unitSheets?.builder?.ok &&
+              this.assets?.obstacles?.bush?.ok &&
+              this.assets?.obstacles?.rock?.ok &&
+              this.assets?.obstacles?.ruin?.ok
+          );
     return { loaded, total, ratio: loaded / total, coreReady };
   }
 
@@ -934,6 +1094,8 @@ export class GameRenderer {
   }
 
   _drawBaseMap(ctx, isEnemyBattle = false) {
+    if (isEnemyBattle) this.assets?.ensureEnemyMap?.();
+    else this.assets?.ensureMap?.();
     const res = isEnemyBattle && this.assets.enemyMap?.ok ? this.assets.enemyMap : this.assets.map;
     if (res?.ok && res.img) {
       ctx.drawImage(
@@ -1074,11 +1236,14 @@ export class GameRenderer {
   _getBuildingAssetAndMeta(type, level = 1) {
     const lv = clamp(Math.floor(Number(level) || 1), 1, 5);
     if (type === 'townhall') {
+      this.assets?.ensureTownhall?.(lv);
       return {
         res: this.assets.townhalls[lv] || this.assets.townhalls[1],
         meta: BUILDING_VISUAL_META[`townhall_${lv}`] || BUILDING_VISUAL_META.townhall_1,
       };
     }
+    this.assets?.ensureBuilding?.(type);
+    if (TURRET_PART_ASSETS?.[type]) this.assets?.ensureTurret?.(type);
     return {
       res: this.assets.buildings[type] || null,
       meta: BUILDING_VISUAL_META[type] || { drawW: 112, anchorY: 0.79 },
@@ -2172,21 +2337,26 @@ export class GameRenderer {
     let roleColor = '#38bdf8';
 
     if (u.isBuilder) {
+      this.assets?.ensureUnit?.('builder');
       res = this.assets.units?.builder;
       anchorY = 0.92;
       roleColor = '#f59e0b';
     } else if (u.isHero) {
+      this.assets?.ensureHero?.(u.heroId);
       res = this.assets.heroes[u.heroId];
       anchorY = 0.92;
       const rc = HEROES[u.heroId]?.roleClass || 'assassin';
       roleColor = ROLE_TAG_COLORS[rc] || '#38bdf8';
     } else if (u.isMonster) {
       const mKey = u.monsterId || u.troopId;
+      this.assets?.ensureMonster?.(mKey);
       res = this.assets.monsters[mKey] || this.assets.monsters.guardian;
       anchorY = 0.91;
       roleColor = u.isBoss ? '#dc2626' : '#f97316';
     } else {
-      res = this.assets.troops[u.troopId] || this.assets.troops.barbarian;
+      const tKey = u.troopId || 'barbarian';
+      this.assets?.ensureTroop?.(tKey);
+      res = this.assets.troops[tKey] || this.assets.troops.barbarian;
       anchorY = 0.91;
       roleColor = u.team === 'enemy' ? '#ef4444' : '#0284c7';
     }
@@ -2198,6 +2368,7 @@ export class GameRenderer {
         : u.isMonster
           ? (u.monsterId || u.troopId || 'guardian')
           : (u.troopId || 'barbarian');
+    this.assets?.ensureUnitSheet?.(unitSheetKey);
     const sheet = this.assets.unitSheets?.[unitSheetKey] || this.assets.heroSheets?.[unitSheetKey] || null;
     const hasSheet = Boolean(sheet?.ok && sheet.img && sheet.meta?.clips);
 

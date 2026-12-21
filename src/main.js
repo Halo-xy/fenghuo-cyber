@@ -246,6 +246,7 @@ function spawnIntroRaidScouts() {
 function triggerIntroAlarmAct1() {
   if (!app.state || app.state.tutorialStep !== 0 || app.scene !== 'village') return;
   clearIntroTimers();
+  app.renderer?.preloadStage2?.();
   app.introPhase = 'alarm';
   spawnIntroRaidScouts();
   audio.play('alarm');
@@ -610,6 +611,8 @@ function enterGameFromSplash() {
       playHorn: false,
       onRevealed: () => {
         syncVillageUiNow();
+        // 进城后再静默后台预加载敌方地图、高阶大本营与酒馆英雄/怪物动作表，绝不拖慢首屏
+        setTimeout(() => app.renderer?.preloadStage2?.(), 320);
         if (app.state && app.state.tutorialStep < 99) {
           app.introTimer = setTimeout(() => {
             beginIntroAct1Sequence();
@@ -631,14 +634,28 @@ function startSplashSequence({ forceManualEnter = false, isDemo = false, instant
     cancelAnimationFrame(app.splashProgressRaf);
     app.splashProgressRaf = null;
   }
-  const isReturningPlayer =
-    !forceManualEnter &&
-    !isDemo &&
-    app.state &&
-    !app.state.__isDemoSandbox &&
-    (app.state.tutorialStep >= 99 || (app.state.buildings || []).length >= 2);
 
+  // Stage 1：只先拉取当前主城首屏必备资源（主城底图、当前大本营、工人小屋、建筑工人四向动作表与3种草坪障碍物）
+  app.renderer?.preloadStage1?.(app.state);
+
+  // 严格区分老玩家与全新空白号：新号开局默认就有 1座大本营 + 1座工人小屋（共2座），绝不能用 >=2 误判成老玩家！
   const thLv = getTHLevel(app.state);
+  const hasProgressedSave =
+    Boolean(app.state) &&
+    !app.state.__isDemoSandbox &&
+    (
+      app.state.tutorialStep >= 99 ||
+      app.state.tutorialStep > 0 ||
+      (app.state.buildings || []).length >= 3 ||
+      thLv >= 2 ||
+      (app.state.heroBench || []).length > 0 ||
+      (app.state.trophies || 0) > 0 ||
+      Object.keys(app.state.campaignStars || {}).length > 0 ||
+      (app.state.stats?.attacksPlayed || 0) > 0 ||
+      (app.state.stats?.buildingsBuilt || 0) > 0
+    );
+  const isReturningPlayer = !forceManualEnter && !isDemo && hasProgressedSave;
+
   const thTier = TOWNHALL_TIERS[thLv] || TOWNHALL_TIERS[1];
   const villageName = app.state?.villageName || '烽火部落';
   const saveBadgeText = isReturningPlayer ? `欢迎回来 · ${villageName} · ${thLv}级${thTier.name}` : '';
@@ -646,24 +663,28 @@ function startSplashSequence({ forceManualEnter = false, isDemo = false, instant
   app.ui.showSplashCover({ isDemo, showReplayBtn: isReturningPlayer });
 
   const startedAt = performance.now();
-  const minMs = instantReady ? 420 : 880;
-  const maxMs = 2400;
+  const minMs = instantReady ? 360 : 720;
+  const maxMs = 10000;
 
   const stepLoad = (now) => {
     if (!app.splashOpen) return;
     const elapsed = now - startedAt;
     const timePct = Math.min(1, elapsed / minMs);
-    const assetProg = app.renderer.getAssetLoadProgress();
-    const realRatio = assetProg.coreReady ? Math.max(assetProg.ratio, 0.92) : assetProg.ratio * 0.85;
-    const combined = elapsed >= maxMs ? 1 : Math.min(1, timePct * 0.55 + realRatio * 0.45);
+    const assetProg = app.renderer.getAssetLoadProgress(app.state);
+    const realRatio = assetProg.coreReady ? 1 : Math.min(0.96, assetProg.ratio);
+    const combined = assetProg.coreReady
+      ? Math.min(1, timePct * 0.4 + 0.6)
+      : elapsed >= maxMs
+        ? 1
+        : Math.min(0.95, timePct * 0.25 + realRatio * 0.75);
     const pct = Math.round(12 + combined * 88);
 
     const status =
       pct < 42
         ? '正在唤醒阳光绿野与赛博前哨…'
         : pct < 78
-          ? '正在集结 3D 赛博英雄小队…'
-          : '正在校准城防大炮与号角…';
+          ? '正在集结建筑工人与草坪地貌…'
+          : '正在校准城防与开场画面…';
     app.ui.updateSplashProgress(pct, status);
 
     if (elapsed >= minMs && (assetProg.coreReady || elapsed >= maxMs)) {
@@ -996,6 +1017,7 @@ function startBattleSession(engineOptions, tipText, tipDurationMs = 3800, transi
 }
 
 function startIntroRevengeBattle() {
+  app.renderer?.preloadStage2?.();
   const outpost = INTRO_REVENGE_OUTPOST;
   const buildings = outpost.buildings.map((b, idx) => ({
     id: b.id || `ir_${idx}`,
@@ -1040,6 +1062,7 @@ function hasAnyAttackForces() {
 }
 
 function startCampaignBattle(levelId) {
+  app.renderer?.preloadStage2?.();
   const level = CAMPAIGN_LEVELS.find((l) => l.id === levelId);
   if (!level) return;
   if (!hasAnyAttackForces()) {
@@ -1083,6 +1106,7 @@ function startCampaignBattle(levelId) {
 }
 
 function startRaidBattle(customTarget = null) {
+  app.renderer?.preloadStage2?.();
   if (!hasAnyAttackForces()) {
     showErrorThrottled('暂无可用英雄或部队，请先整备！');
     app.ui.openModal('army', 'train');
@@ -1129,6 +1153,7 @@ function startRaidBattle(customTarget = null) {
 }
 
 function startDefenseBattle() {
+  app.renderer?.preloadStage2?.();
   const preview = getFreshDefensePreview();
   const myBuildings = (app.state.buildings || [])
     .filter((b) => b && b.status !== 'building')
@@ -2517,7 +2542,7 @@ async function boot() {
       saveState(app.state, { flushIdb: true });
     }
   }
-  app.renderer = new GameRenderer(canvas);
+  app.renderer = new GameRenderer(canvas, { deferPreload: true });
   app.ui = new UIController(actions);
 
   const initTick = tickState(app.state, Date.now());

@@ -592,7 +592,15 @@ function normalizeState(raw) {
     }
   }
   const hutCount = state.buildings.filter((b) => b.type === 'builderhut' && b.status !== 'building').length;
-  if (hutCount > state.builders) {
+  const isFreshUnusedSave =
+    state.tutorialStep === 0 &&
+    state.buildings.length <= 2 &&
+    (state.trophies || 0) === 0 &&
+    state.heroBench.length === 0 &&
+    getTHLevel(state) === 1;
+  if (isFreshUnusedSave) {
+    state.builders = Math.max(1, Math.min(5, hutCount));
+  } else if (hutCount > state.builders) {
     state.builders = Math.min(5, hutCount);
   }
   // 老存档若已过新手期且原本拥有英雄但草坪缺英雄酒馆，同样在空地平滑补 1 座 1 级英雄酒馆方便英雄巡逻与管理
@@ -1104,7 +1112,7 @@ export function getNextBuildCost(type, state) {
   const count = getBuildingCount(state, type);
   const maxCount = getBuildingMaxCount(state, type);
   const needBuilder = lv1.buildTimeSec > 0;
-  const freeBuilders = (state?.builders || 2) - getBusyBuilders(state);
+  const freeBuilders = (state?.builders || 1) - getBusyBuilders(state);
 
   let canBuild = true;
   let reason = '';

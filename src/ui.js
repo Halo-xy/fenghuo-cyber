@@ -697,7 +697,7 @@ export class UIController {
     const armyCap = getArmyCapacity(state);
     const armyUsed = getArmyUsed(state);
     const busyBuilders = getBusyBuilders(state);
-    const totalBuilders = state.builders || 2;
+    const totalBuilders = state.builders || 1;
     const freeBuilders = Math.max(0, totalBuilders - busyBuilders);
     const league = getLeague(state.trophies || 0);
     const squadCount = getSquadHeroes(state).length;
@@ -829,7 +829,7 @@ export class UIController {
     this.el.bcardStats.textContent = `清理腾出草坪并随机掉落 ${cfg.minGems}~${cfg.maxGems} 颗宝石 · 经验 +${cfg.xpReward || 10}`;
     if (this._lastCardSig === sig) return;
     this._lastCardSig = sig;
-    const obsImgSrc = `./assets/obstacles/${obs.kind}.png`;
+    const obsImgSrc = `./assets/obstacles/${obs.kind}.webp`;
     this.el.bcardIcon.innerHTML = `<div class="hd-art-thumb bld-art-thumb" style="width:40px;height:40px"><img src="${obsImgSrc}" alt="${escapeHtml(cfg.name)}" decoding="async"/></div>`;
     this.el.bcardActions.innerHTML = `
       <button class="game-btn btn-green ${canAfford ? '' : 'is-disabled'}" data-baction="clearObstacle" data-bid="${obs.id}" type="button">
@@ -892,7 +892,7 @@ export class UIController {
     const stored = getBuildingStored(b);
     const thLevel = getTHLevel(state);
     const maxAllowedLv = getMaxBuildingLevelForTH(b.type, thLevel);
-    const freeBuilders = Math.max(0, (state.builders || 2) - getBusyBuilders(state));
+    const freeBuilders = Math.max(0, (state.builders || 1) - getBusyBuilders(state));
 
     this.el.bcardProgressWrap.classList.toggle('hidden', !busy);
     if (busy) {
@@ -2184,7 +2184,7 @@ export class UIController {
     );
 
     const thLevel = getTHLevel(state);
-    const freeBuilders = Math.max(0, (state.builders || 2) - getBusyBuilders(state));
+    const freeBuilders = Math.max(0, (state.builders || 1) - getBusyBuilders(state));
 
     const items = Object.values(BUILDINGS).filter((cfg) => {
       if (cfg.id === 'townhall') return false;
@@ -2196,7 +2196,7 @@ export class UIController {
     const summaryHtml = `
       <div class="section-summary-bar">
         <div class="summary-strong-txt">
-          ${thLevel}级大本营 · 空闲工人 <b>${freeBuilders}/${state.builders || 2}</b>
+          ${thLevel}级大本营 · 空闲工人 <b>${freeBuilders}/${state.builders || 1}</b>
         </div>
         <div class="summary-hint-txt">点建造预览落位</div>
       </div>
