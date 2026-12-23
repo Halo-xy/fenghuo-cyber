@@ -5,9 +5,9 @@
   "cellHeight": 224,
   "cols": 8,
   "rows": 12,
-  "anchorY": 0.853,
+  "anchorY": 0.893,
   "fillRatio": 0.737,
-  "source": "hunyuan3d_rig",
+  "source": "hunyuan3d_rig_v10",
   "directions": [
     "SE",
     "SW",
@@ -17,25 +17,25 @@
   "clips": {
     "idle_SE": {
       "row": 0,
-      "frames": 6,
+      "frames": 8,
       "action": "idle",
       "dir": "SE"
     },
     "idle_SW": {
       "row": 1,
-      "frames": 6,
+      "frames": 8,
       "action": "idle",
       "dir": "SW"
     },
     "idle_NE": {
       "row": 2,
-      "frames": 6,
+      "frames": 8,
       "action": "idle",
       "dir": "NE"
     },
     "idle_NW": {
       "row": 3,
-      "frames": 6,
+      "frames": 8,
       "action": "idle",
       "dir": "NW"
     },

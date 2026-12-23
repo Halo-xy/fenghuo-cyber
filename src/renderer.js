@@ -468,8 +468,9 @@ export class GameRenderer {
       phase: i * 0.73,
     }));
 
-    // 战斗建筑受击闪白与开火后坐力状态缓存
+    // 战斗建筑受击闪白与开火后坐力状态缓存 + 非大本营建筑等级阶梯外观缓存（1~2白钛蓝 / 3~4银紫加固 / 5白金鎏金）
     this._buildingFxState = new Map(); // id -> { lastHp, flash, recoil, lastShot }
+    this._tieredSpriteCache = new Map();
 
     this.resize();
   }
@@ -1559,7 +1560,7 @@ export class GameRenderer {
     const lvScale = b.type === 'townhall' ? 1 : 1 + (lv - 1) * 0.014;
     const drawW = meta.drawW * pScale * lvScale;
     const aspect = bodyRes?.ok ? bodyRes.h / Math.max(1, bodyRes.w) : (res?.ok ? res.h / Math.max(1, res.w) : 1);
-    const drawH = drawW * aspect;
+    const drawH = drawW * aspect * (meta.heightScale || 1);
 
     // 选中建筑高亮底菱形 + 防御塔射程圈（主城选中）
     if (opts.selected) {
@@ -1588,6 +1589,11 @@ export class GameRenderer {
       drawW * (b.type === 'wall' ? 0.22 : 0.21),
       b.type === 'wall' ? 0.30 : 0.38
     );
+
+    // 3~5 级非大本营建筑：地面加固装甲底座护角（3~4级银紫加固、5级白金鎏金满阶）
+    if (b.type !== 'townhall' && b.type !== 'builderhut' && b.type !== 'tavern' && lv >= 3 && !opts.isGhost && busyKind !== 'building') {
+      this._drawBuildingTierPlinth(ctx, b, lv, sz, pScale);
+    }
 
     // 高阶赛博能量光韵（3~5级大本营与 4~5 级重塔微弱科技气场）
     const accentCol = LEVEL_ACCENT_COLORS[lv];
@@ -1696,11 +1702,15 @@ export class GameRenderer {
       ctx.globalAlpha = 0.72;
     }
 
+    const bodyImg = bodyRes?.ok && bodyRes.img
+      ? this._getTieredBuildingImage(`${b.type}_${useSplitTurret ? 'base' : 'full'}`, bodyRes.img, lv, b.type)
+      : null;
+
     const drawTurretHeadOnTop = (alphaMult = 1) => {
       if (!useSplitTurret || !turretPart?.dirs?.img) return;
-      const dImg = turretPart.dirs.img;
-      const cw = Math.floor(dImg.naturalWidth / 4) || 256;
-      const ch = dImg.naturalHeight || 256;
+      const dImg = this._getTieredBuildingImage(`${b.type}_dirs`, turretPart.dirs.img, lv, b.type);
+      const cw = Math.floor((dImg.naturalWidth || dImg.width) / 4) || 256;
+      const ch = dImg.naturalHeight || dImg.height || 256;
       const pCfg = turretPart.cfg || {};
       const headSize = drawW * (pCfg.headScale || 0.80);
       const pivotX = center.wx + offsetX + headRecoilX;
@@ -1736,7 +1746,7 @@ export class GameRenderer {
       ctx.restore();
     };
 
-    if (bodyRes?.ok && bodyRes.img) {
+    if (bodyImg) {
       if (busyKind === 'building' && !opts.isGhost && opts.busyInfo) {
         const pct = clamp(opts.busyInfo.pct || 0.05, 0.05, 1);
         const splitY = drawY + drawH * (1 - pct);
@@ -1749,7 +1759,7 @@ export class GameRenderer {
           ctx.beginPath();
           ctx.rect(drawX - 4, splitY, drawW + 8, botH + 4);
           ctx.clip();
-          ctx.drawImage(bodyRes.img, drawX, drawY, drawW, drawH);
+          ctx.drawImage(bodyImg, drawX, drawY, drawW, drawH);
           drawTurretHeadOnTop(1);
           ctx.restore();
         }
@@ -1761,22 +1771,22 @@ export class GameRenderer {
           ctx.rect(drawX - 4, drawY - 4, drawW + 8, topH + 4);
           ctx.clip();
           ctx.globalAlpha = 0.24;
-          ctx.drawImage(bodyRes.img, drawX, drawY, drawW, drawH);
+          ctx.drawImage(bodyImg, drawX, drawY, drawW, drawH);
           drawTurretHeadOnTop(1);
           ctx.restore();
         }
       } else {
-        ctx.drawImage(bodyRes.img, drawX, drawY, drawW, drawH);
+        ctx.drawImage(bodyImg, drawX, drawY, drawW, drawH);
         if (hitFlash > 0.05) {
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = hitFlash * 0.36;
-          ctx.drawImage(bodyRes.img, drawX, drawY, drawW, drawH);
+          ctx.drawImage(bodyImg, drawX, drawY, drawW, drawH);
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = opts.isGhost ? 0.72 : 1;
         }
         drawTurretHeadOnTop(1);
         if (busyKind === 'upgrading' && !opts.isGhost) {
-          this._drawUpgradeScaffold(ctx, b, sz, drawX, drawY, drawW, drawH, bodyRes.img);
+          this._drawUpgradeScaffold(ctx, b, sz, drawX, drawY, drawW, drawH, bodyImg);
         } else if (!opts.isGhost && b.type !== 'wall') {
           this._drawBuildingAmbientFx(ctx, b, lv, center, drawX, drawY, drawW, drawH, pScale);
         }
@@ -1868,6 +1878,128 @@ export class GameRenderer {
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  // 离屏缓存非大本营建筑等级阶梯涂装：1~2级原版白钛蓝光 / 3~4级银紫加固 / 5级白金鎏金满阶
+  _getTieredBuildingImage(cacheKey, img, lv, buildingType) {
+    if (!img || typeof document === 'undefined' || lv < 3) return img;
+    if (buildingType === 'townhall' || buildingType === 'builderhut' || buildingType === 'tavern') return img;
+    const tier = lv >= 5 ? 5 : 3;
+    const key = `${cacheKey}_t${tier}`;
+    if (this._tieredSpriteCache.has(key)) return this._tieredSpriteCache.get(key);
+
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (!w || !h) return img;
+    try {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, w, h);
+      const idata = g.getImageData(0, 0, w, h);
+      const d = idata.data;
+      const isElixir = buildingType === 'collector' || buildingType === 'elixirstorage';
+      const isWizard = buildingType === 'wizardtower';
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 16) continue;
+        let r = d[i], gr = d[i + 1], b = d[i + 2];
+        const maxC = Math.max(r, gr, b);
+        const minC = Math.min(r, gr, b);
+        const sat = maxC - minC;
+        const lum = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+        // 保护圣水粉紫液体与法师塔紫晶主面，严禁糊成黄色！
+        const isElixirFluid = isElixir && r > 110 && b > 100 && (r - gr) > 22;
+        const isWizardCrystal = isWizard && b > 100 && r > 75 && (b - gr) > 16;
+        if (isElixirFluid) continue;
+        const isCyanEnergy = !isWizardCrystal && b > 118 && gr > 105 && (b - r) > 32;
+
+        if (tier === 3) {
+          // 3~4 级银紫加固：青色能量管精准升阶为亮紫电光，白钛主甲更通透冷银（绝不发灰脏暗）
+          if (isCyanEnergy) {
+            const delta = b - r;
+            r = Math.min(255, Math.round(r + delta * 0.85));
+            gr = Math.min(255, Math.round(gr * 0.76 + 18));
+            b = Math.min(255, Math.round(b * 1.10));
+          } else if (isWizardCrystal) {
+            // 法师塔紫晶增锐亮彩，保留全部晶面层次
+            r = Math.min(255, Math.round(r * 1.08));
+            b = Math.min(255, Math.round(b * 1.08));
+          } else if (sat < 26 && lum >= 155) {
+            // 白钛装甲提亮冷银光泽
+            r = Math.min(255, Math.round(r * 1.02));
+            gr = Math.min(255, Math.round(gr * 1.02));
+            b = Math.min(255, Math.round(b * 1.06));
+          }
+        } else {
+          // 5 级白金鎏金满阶：白钛主甲保持洁白冷亮，仅暗枪灰骨架镀尊贵拉丝鎏金 + 青光升华耀金核（法师塔保留晶莹紫晶配鎏金托！）
+          if (isWizardCrystal) {
+            // 保留紫晶高光立体晶面，仅微提透亮星芒
+            r = Math.min(255, Math.round(r * 1.10));
+            gr = Math.min(255, Math.round(gr * 1.04));
+            b = Math.min(255, Math.round(b * 1.06));
+          } else if (isCyanEnergy) {
+            const peak = Math.max(r, gr, b);
+            r = Math.min(255, Math.round(peak * 1.06));
+            gr = Math.min(255, Math.round(peak * 0.84));
+            b = Math.round(peak * 0.28);
+          } else if (sat < 30 && lum >= 48 && lum <= 132) {
+            // 仅把深枪灰结构骨架/包边局部镀为拉丝香槟鎏金，留出鲜明“白钛+鎏金”高档层次！
+            r = Math.min(255, Math.round(r * 1.38 + 18));
+            gr = Math.min(255, Math.round(gr * 1.18 + 8));
+            b = Math.round(b * 0.68);
+          } else if (sat < 24 && lum > 175) {
+            // 白钛主装甲绝不泛黄滤镜，保持洁净纯白高光！
+            r = Math.min(255, Math.round(r * 1.02));
+            gr = Math.min(255, Math.round(gr * 1.02));
+            b = Math.min(255, Math.round(b * 1.01));
+          }
+        }
+        d[i] = r; d[i + 1] = gr; d[i + 2] = b;
+      }
+      g.putImageData(idata, 0, 0);
+      this._tieredSpriteCache.set(key, c);
+      return c;
+    } catch {
+      return img;
+    }
+  }
+
+  // 3~5 级非大本营建筑加固装甲基座护角（绝不遮挡建筑原貌，一眼区分 1~2 / 3~4 / 5 级阶梯）
+  _drawBuildingTierPlinth(ctx, b, lv, sz, pScale) {
+    const pad = sz >= 2 ? 0.08 : 0.06;
+    const pTop = gridToWorld(b.x + pad, b.y + pad);
+    const pRight = gridToWorld(b.x + sz - pad, b.y + pad);
+    const pBot = gridToWorld(b.x + sz - pad, b.y + sz - pad);
+    const pLeft = gridToWorld(b.x + pad, b.y + sz - pad);
+    const isMax = lv >= 5;
+    const strokeCol = isMax ? 'rgba(245, 158, 11, 0.88)' : 'rgba(168, 85, 247, 0.78)';
+    const fillCol = isMax ? 'rgba(254, 243, 199, 0.16)' : 'rgba(192, 132, 252, 0.13)';
+    const studCol = isMax ? '#fbbf24' : '#c084fc';
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pTop.wx, pTop.wy);
+    ctx.lineTo(pRight.wx, pRight.wy);
+    ctx.lineTo(pBot.wx, pBot.wy);
+    ctx.lineTo(pLeft.wx, pLeft.wy);
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = (isMax ? 2.0 : 1.5) * pScale;
+    ctx.stroke();
+
+    // 四角迷你装甲铆钉光点
+    if (sz >= 2) {
+      for (const pt of [pTop, pRight, pBot, pLeft]) {
+        ctx.fillStyle = studCol;
+        ctx.beginPath();
+        ctx.arc(pt.wx, pt.wy, (isMax ? 2.4 : 1.9) * pScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   _drawBuildingAmbientFx(ctx, b, lv, center, drawX, drawY, drawW, drawH, pScale) {
@@ -3232,8 +3364,8 @@ export class GameRenderer {
     const center = gridToWorld(cxGrid, cyGrid);
     const pScale = getPerspectiveScale(cxGrid, cyGrid);
     const res = this.assets?.obstacles?.[obs.kind];
-    // 36×36 边缘障碍物精确比例：灌木 32px、花岗岩 46px、赛博残骸 48px
-    const baseW = obs.kind === 'bush' ? 32 : obs.kind === 'rock' ? 46 : 48;
+    // 36×36 边缘障碍物精确比例：1×1灌木 32px，2×2花岗岩 60px、2×2赛博残骸 63px（饱满贴合 2×2 大格）
+    const baseW = obs.kind === 'bush' ? 32 : obs.kind === 'rock' ? 60 : 63;
     const drawW = baseW * pScale;
     const aspect = res?.ok ? res.h / Math.max(1, res.w) : 1;
     const drawH = drawW * aspect;
