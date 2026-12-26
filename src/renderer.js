@@ -17,6 +17,7 @@ import {
   UNIT_VISUAL_SCALE,
   HERO_INTERACT_LINES,
 } from './config.js';
+import { mapViewportRectToStage } from './viewport.js';
 import {
   MAP_ASSETS,
   TOWNHALL_TIER_URLS,
@@ -3935,18 +3936,19 @@ export class GameRenderer {
       let elixirTx = 228;
       let elixirTy = 48;
       if (typeof document !== 'undefined') {
+        const cRect = this.canvas ? this.canvas.getBoundingClientRect() : null;
         const gEl = document.getElementById('battle-loot-gold');
         const eEl = document.getElementById('battle-loot-elixir');
-        if (gEl) {
-          const r = gEl.getBoundingClientRect();
-          if (r.width > 0) {
+        if (gEl && cRect) {
+          const r = mapViewportRectToStage(gEl.getBoundingClientRect(), cRect);
+          if (r && r.width > 0) {
             goldTx = Math.max(150, r.right + 14);
             goldTy = r.top + r.height * 0.5;
           }
         }
-        if (eEl) {
-          const r = eEl.getBoundingClientRect();
-          if (r.width > 0) {
+        if (eEl && cRect) {
+          const r = mapViewportRectToStage(eEl.getBoundingClientRect(), cRect);
+          if (r && r.width > 0) {
             elixirTx = Math.max(196, r.right + 14);
             elixirTy = r.top + r.height * 0.5;
           }

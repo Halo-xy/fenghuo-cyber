@@ -21,6 +21,12 @@ import {
   getLeague,
 } from './config.js';
 import {
+  isForceLandscape,
+  getStageElement,
+  getStageSize,
+  mapViewportRectToStage,
+} from './viewport.js';
+import {
   BENCH_MAX_SIZE,
   getTHLevel,
   getCommanderXpProgress,
@@ -596,8 +602,11 @@ export class UIController {
     this.el.toastContainer.classList.toggle('is-below-placement', !isModal && isPlacement);
     this.el.toastContainer.classList.toggle('is-below-tutorial', !isModal && !isPlacement && isTopTut);
     if (!isModal && isTopTut && this.el.tutorialBanner && !this.el.tutorialBanner.classList.contains('hidden')) {
-      const bRect = this.el.tutorialBanner.getBoundingClientRect();
-      if (bRect.height > 0 && bRect.bottom > 0 && bRect.bottom < window.innerHeight * 0.5) {
+      const stageEl = getStageElement();
+      const stage = getStageSize();
+      const rawRect = this.el.tutorialBanner.getBoundingClientRect();
+      const bRect = stageEl ? mapViewportRectToStage(rawRect, stageEl.getBoundingClientRect()) : rawRect;
+      if (bRect && bRect.height > 0 && bRect.bottom > 0 && bRect.bottom < stage.height * 0.5) {
         document.documentElement.style.setProperty('--tut-toast-top', `${Math.max(96, Math.round(bRect.bottom + 8))}px`);
       }
     }
@@ -1176,7 +1185,11 @@ export class UIController {
   syncRotateHint() {
     if (!this.el.rotateHintBar) return;
     const scene = this.actions.getCurrentScene ? this.actions.getCurrentScene() : 'village';
-    // 仅在真正窄竖屏手机的主城空白态温和提示横屏，弹窗/战斗/桌面大屏绝不弹出遮挡
+    // 手机竖握已直接强制横屏渲染，无需再弹“请横屏”遮挡提示
+    if (isForceLandscape()) {
+      this.el.rotateHintBar.classList.add('hidden');
+      return;
+    }
     const isNarrowPhonePortrait = window.innerWidth <= 560 && window.innerHeight > window.innerWidth * 1.15;
     const blocked = scene !== 'village' || this.isModalOpen();
     this.el.rotateHintBar.classList.toggle('hidden', this._rotateHintDismissed || blocked || !isNarrowPhonePortrait);
@@ -1186,16 +1199,19 @@ export class UIController {
     const hole = this.el.tutorialHole;
     const ptr = this.el.tutorialPointer;
     if (!hole || !ptr) return;
-    if (!rect || rect.width <= 0 || rect.height <= 0) {
+    const stageEl = getStageElement();
+    const mappedRect = rect && stageEl ? mapViewportRectToStage(rect, stageEl.getBoundingClientRect()) : rect;
+    if (!mappedRect || mappedRect.width <= 0 || mappedRect.height <= 0) {
       hole.classList.add('hidden');
       ptr.classList.add('hidden');
       return;
     }
+    const stage = getStageSize();
     const pad = 6;
-    const left = Math.max(4, rect.left - pad);
-    const top = Math.max(4, rect.top - pad);
-    const w = Math.min(window.innerWidth - 8, rect.width + pad * 2);
-    const h = Math.min(window.innerHeight - 8, rect.height + pad * 2);
+    const left = Math.max(4, mappedRect.left - pad);
+    const top = Math.max(4, mappedRect.top - pad);
+    const w = Math.min(stage.width - 8, mappedRect.width + pad * 2);
+    const h = Math.min(stage.height - 8, mappedRect.height + pad * 2);
     hole.classList.remove('hidden');
     hole.style.left = `${Math.round(left)}px`;
     hole.style.top = `${Math.round(top)}px`;
@@ -1209,13 +1225,13 @@ export class UIController {
       ptr.style.top = `${Math.round(top + h * 0.5 - 17)}px`;
       return;
     }
-    if (preferRight && left + w + 44 < window.innerWidth) {
+    if (preferRight && left + w + 44 < stage.width) {
       ptr.classList.add('is-pointing-left');
       ptr.style.left = `${Math.round(left + w + 6)}px`;
       ptr.style.top = `${Math.round(top + h * 0.5 - 17)}px`;
       return;
     }
-    const pointUp = !preferAbove && top + h + 46 < window.innerHeight;
+    const pointUp = !preferAbove && top + h + 46 < stage.height;
     ptr.classList.toggle('is-pointing-down', !pointUp);
     ptr.style.left = `${Math.round(left + w * 0.5 - 17)}px`;
     ptr.style.top = `${Math.round(pointUp ? top + h + 6 : Math.max(6, top - 40))}px`;

@@ -3316,21 +3316,21 @@ button {
 /* ==================== 极窄屏 (<= 374px) 零溢出保障 ==================== */
 
 @media (max-width: 374px) {
-  .top-hud { gap: 4px; padding-left: 6px; padding-right: 6px; }
-  .player-badge { min-width: 82px; padding: 4px 5px; }
-  .league-shield { width: 22px; height: 24px; }
-  .trophy-num { font-size: 12px; }
-  .res-value { font-size: 9.5px; }
-  .icon-btn { width: 30px; height: 30px; }
-  .attack-cta-btn { width: 76px; height: 62px; }
-  .attack-cta-label { font-size: 12.5px; }
-  .dock-btn { height: 50px; }
-  .battle-loot-box { min-width: 96px; padding: 4px 6px; }
-  .battle-timer { font-size: 15px; }
-  .bstar { font-size: 14px; }
-  .deploy-cards { gap: 5px; }
-  .deploy-card { flex: 0 0 60px; }
-  .bench-grid { grid-template-columns: repeat(2, 1fr); }
+  html:not(.force-landscape) .top-hud { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  html:not(.force-landscape) .player-badge { min-width: 82px; padding: 4px 5px; }
+  html:not(.force-landscape) .league-shield { width: 22px; height: 24px; }
+  html:not(.force-landscape) .trophy-num { font-size: 12px; }
+  html:not(.force-landscape) .res-value { font-size: 9.5px; }
+  html:not(.force-landscape) .icon-btn { width: 30px; height: 30px; }
+  html:not(.force-landscape) .attack-cta-btn { width: 76px; height: 62px; }
+  html:not(.force-landscape) .attack-cta-label { font-size: 12.5px; }
+  html:not(.force-landscape) .dock-btn { height: 50px; }
+  html:not(.force-landscape) .battle-loot-box { min-width: 96px; padding: 4px 6px; }
+  html:not(.force-landscape) .battle-timer { font-size: 15px; }
+  html:not(.force-landscape) .bstar { font-size: 14px; }
+  html:not(.force-landscape) .deploy-cards { gap: 5px; }
+  html:not(.force-landscape) .deploy-card { flex: 0 0 60px; }
+  html:not(.force-landscape) .bench-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 
@@ -3992,29 +3992,29 @@ body.theme-clan-3 .tutorial-skip {
 
 /* 竖屏窄屏（如 390px）精致防挤压 */
 @media (max-width: 560px) and (orientation: portrait) {
-  body.theme-clan-3 .top-hud {
+  html:not(.force-landscape) body.theme-clan-3 .top-hud {
     flex-direction: column;
     gap: 5px;
     padding: calc(var(--sat) + 6px) 8px 4px;
   }
-  body.theme-clan-3 .top-left-group,
-  body.theme-clan-3 .top-right-group {
+  html:not(.force-landscape) body.theme-clan-3 .top-left-group,
+  html:not(.force-landscape) body.theme-clan-3 .top-right-group {
     width: 100%;
     justify-content: space-between;
   }
-  body.theme-clan-3 .res-bar {
+  html:not(.force-landscape) body.theme-clan-3 .res-bar {
     min-width: 86px;
   }
-  body.theme-clan-3 .attack-cta-btn {
+  html:not(.force-landscape) body.theme-clan-3 .attack-cta-btn {
     min-width: 96px;
     height: 52px;
     padding: 6px 12px;
   }
-  body.theme-clan-3 .dock-btn {
+  html:not(.force-landscape) body.theme-clan-3 .dock-btn {
     width: 64px;
     height: 48px;
   }
-  .left-quick-stack {
+  html:not(.force-landscape) .left-quick-stack {
     top: calc(var(--sat) + 106px);
     transform: none;
   }
@@ -4842,38 +4842,38 @@ body.theme-clan-3 .battle-traits-bar .trait-chip-mini {
 
 /* C. 修复图 11 竖屏顶部 390px 严重叠压：一键收取独立下移至第二行下方，资源条图标不压数字 */
 @media (max-width: 560px) and (orientation: portrait) {
-  body.theme-clan-3 .side-quick-stack {
+  html:not(.force-landscape) body.theme-clan-3 .side-quick-stack {
     top: calc(var(--sat) + 102px) !important;
     right: 8px !important;
   }
-  body.theme-clan-3 .top-right-group {
+  html:not(.force-landscape) body.theme-clan-3 .top-right-group {
     gap: 5px !important;
   }
-  body.theme-clan-3 .resources-cluster {
+  html:not(.force-landscape) body.theme-clan-3 .resources-cluster {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     gap: 4px !important;
   }
-  body.theme-clan-3 .resource-bars-row {
+  html:not(.force-landscape) body.theme-clan-3 .resource-bars-row {
     flex: 1 1 auto !important;
     gap: 4px !important;
   }
-  body.theme-clan-3 .res-bar {
+  html:not(.force-landscape) body.theme-clan-3 .res-bar {
     flex: 1 1 0 !important;
     min-width: 0 !important;
     padding: 2px 5px 2px 2px !important;
     gap: 3px !important;
   }
-  body.theme-clan-3 .res-icon {
+  html:not(.force-landscape) body.theme-clan-3 .res-icon {
     width: 17px !important;
     height: 17px !important;
     flex-shrink: 0 !important;
   }
-  body.theme-clan-3 .res-value {
+  html:not(.force-landscape) body.theme-clan-3 .res-value {
     font-size: 9.5px !important;
     padding-left: 2px !important;
   }
-  body.theme-clan-3 .mini-pill {
+  html:not(.force-landscape) body.theme-clan-3 .mini-pill {
     padding: 3px 6px !important;
     font-size: 10.5px !important;
   }
@@ -5371,22 +5371,22 @@ body.theme-clan-3 .tutorial-banner {
 
 /* 7. 竖屏 390×844 精细防溢出与防叠压 */
 @media (max-width: 560px) and (orientation: portrait) {
-  body.theme-clan-3 .player-badge {
+  html:not(.force-landscape) body.theme-clan-3 .player-badge {
     padding: 3px 7px 3px 5px !important;
     min-width: 0 !important;
   }
-  body.theme-clan-3 .cmd-lv-pill {
+  html:not(.force-landscape) body.theme-clan-3 .cmd-lv-pill {
     font-size: 9px;
     padding: 1px 4px;
   }
-  body.theme-clan-3 .th-pill {
+  html:not(.force-landscape) body.theme-clan-3 .th-pill {
     font-size: 9px;
     padding: 1px 4px;
   }
-  body.theme-clan-3 .cmd-xp-mini {
+  html:not(.force-landscape) body.theme-clan-3 .cmd-xp-mini {
     width: 32px;
   }
-  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe {
+  html:not(.force-landscape) body.theme-clan-3 .tutorial-banner.is-bottom-center-safe {
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) !important;
@@ -5394,10 +5394,10 @@ body.theme-clan-3 .tutorial-banner {
     top: auto !important;
     width: min(362px, calc(100vw - 20px)) !important;
   }
-  body.theme-clan-3 .tutorial-banner.is-bottom-center-safe.shifted-up {
+  html:not(.force-landscape) body.theme-clan-3 .tutorial-banner.is-bottom-center-safe.shifted-up {
     bottom: calc(var(--sab) + 216px) !important;
   }
-  body.theme-clan-3 .th-evo-steps {
+  html:not(.force-landscape) body.theme-clan-3 .th-evo-steps {
     flex-wrap: wrap;
   }
 }
@@ -5523,12 +5523,12 @@ body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-skip {
 
 /* 竖屏 390×844 下顶置教程横幅避让双行顶栏资源条，放底栏与横屏提示条上方安全区 */
 @media (max-width: 560px) and (orientation: portrait) {
-  body.theme-clan-3 .tutorial-banner.is-top-compact {
+  html:not(.force-landscape) body.theme-clan-3 .tutorial-banner.is-top-compact {
     top: calc(var(--sat) + 102px) !important;
     width: min(366px, calc(100vw - 20px)) !important;
     padding: 5px 9px !important;
   }
-  body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-desc {
+  html:not(.force-landscape) body.theme-clan-3 .tutorial-banner.is-top-compact .tutorial-desc {
     white-space: normal !important;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -6059,27 +6059,27 @@ body.theme-clan-3 .battle-timer.is-urgent {
 }
 
 @media (max-width: 440px) {
-  .battle-top {
+  html:not(.force-landscape) .battle-top {
     gap: 4px;
     padding-left: calc(var(--sal) + 6px);
     padding-right: calc(var(--sar) + 6px);
   }
-  .battle-loot-box {
+  html:not(.force-landscape) .battle-loot-box {
     min-width: 90px;
     max-width: 126px;
     padding: 4px 6px;
   }
-  .battle-timer-box {
+  html:not(.force-landscape) .battle-timer-box {
     padding: 4px 7px;
   }
-  .battle-right-box {
+  html:not(.force-landscape) .battle-right-box {
     max-width: 148px;
   }
-  .battle-ctrl-btns {
+  html:not(.force-landscape) .battle-ctrl-btns {
     max-width: 148px;
     gap: 3px;
   }
-  .battle-ctrl-btns .game-btn.btn-xs {
+  html:not(.force-landscape) .battle-ctrl-btns .game-btn.btn-xs {
     padding: 4px 6px;
     font-size: 10.5px;
   }
@@ -7650,12 +7650,200 @@ body.theme-clan-3 .save-textarea {
 }
 
 @media (max-width: 720px) {
-  .top-center-group {
+  html:not(.force-landscape) .top-center-group {
     position: static;
     transform: none;
   }
-  .demo-sandbox-bar {
+  html:not(.force-landscape) .demo-sandbox-bar {
     top: calc(var(--sat) + 66px);
     left: 8px;
   }
+}
+
+/* ==========================================================================
+   手机强制横屏舞台（手机点开链接首帧即全屏横屏，旋转物理横屏后自动无缝还原）
+   ========================================================================== */
+html.force-landscape {
+  --sat: env(safe-area-inset-right, 0px);
+  --sar: env(safe-area-inset-bottom, 0px);
+  --sab: env(safe-area-inset-left, 0px);
+  --sal: env(safe-area-inset-top, 0px);
+  background: #234f24;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+html.force-landscape body {
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #234f24;
+}
+html.force-landscape .app-root {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: var(--stage-w, 100dvh) !important;
+  height: var(--stage-h, 100vw) !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  transform-origin: center center !important;
+}
+html.force-landscape .rotate-hint-bar {
+  display: none !important;
+}
+
+/* 封面页按强制横屏宽高全幅铺排，杜绝 390vw 缩窄 */
+html.force-landscape .splash-stage {
+  width: min(1040px, calc(var(--stage-w, 100dvh) * 0.94));
+  padding: max(4px, var(--sat) + 2px) 16px max(12px, var(--sab) + 10px);
+}
+html.force-landscape .splash-logo {
+  font-size: clamp(32px, calc(var(--stage-w, 100dvh) * 0.044), 46px);
+}
+html.force-landscape .splash-bottom-panel {
+  width: min(470px, calc(var(--stage-w, 100dvh) * 0.86));
+  gap: 6px;
+}
+html.force-landscape .splash-enter-btn {
+  padding: 10px 30px !important;
+  font-size: 17px !important;
+}
+
+/* 弹窗、酒馆双栏、战报、出兵栏、教程气泡全部套用标准横屏旗舰排版并改用 --stage-w / --stage-h */
+html.force-landscape body.theme-clan-3 .modal-backdrop {
+  align-items: center;
+  padding: calc(var(--sat) + 10px) calc(var(--sar) + 16px) calc(var(--sab) + 10px) calc(var(--sal) + 16px);
+}
+html.force-landscape body.theme-clan-3 .modal-panel {
+  width: min(calc(var(--stage-w, 100dvh) * 0.94), 840px) !important;
+  max-width: 840px !important;
+  min-height: 0 !important;
+  max-height: min(calc(var(--stage-h, 100vw) * 0.92), 560px) !important;
+  border-radius: 18px;
+  border-bottom: 2px solid rgba(251, 191, 36, 0.55);
+  padding-bottom: 0;
+}
+html.force-landscape body.has-tutorial-modal-bar .modal-panel {
+  max-height: calc(var(--stage-h, 100vw) - 62px) !important;
+}
+html.force-landscape .tavern-dual-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 10px;
+  align-items: start;
+}
+html.force-landscape body.theme-clan-3 .card-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+html.force-landscape body.theme-clan-3 .tavern-compact-head {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  padding: 4px 8px !important;
+  margin-bottom: 5px !important;
+}
+html.force-landscape body.theme-clan-3 .tavern-top-row {
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+}
+html.force-landscape body.theme-clan-3 .tavern-diag-pill {
+  display: none;
+}
+html.force-landscape body.theme-clan-3 .traits-strip {
+  gap: 4px !important;
+  margin-bottom: 4px !important;
+}
+html.force-landscape body.theme-clan-3 .trait-badge-btn {
+  padding: 2px 6px !important;
+  font-size: 10px !important;
+}
+html.force-landscape body.theme-clan-3 .tavern-col-left .hero-unit-card {
+  padding: 3px 5px !important;
+  gap: 2px !important;
+}
+html.force-landscape body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
+  height: 36px !important;
+}
+html.force-landscape body.theme-clan-3 .tavern-col-left .hero-unit-btns button {
+  padding: 2px 4px !important;
+  font-size: 9.5px !important;
+  min-height: 20px !important;
+}
+html.force-landscape body.theme-clan-3 .shop-offer-card {
+  padding: 5px 8px !important;
+}
+html.force-landscape body.theme-clan-3 .offer-portrait-box {
+  width: 46px !important;
+  height: 46px !important;
+}
+html.force-landscape body.theme-clan-3 .offer-skill {
+  -webkit-line-clamp: 1 !important;
+}
+html.force-landscape body.theme-clan-3 .modal-footer {
+  padding: 4px 12px !important;
+}
+html.force-landscape body.theme-clan-3 .btn-tavern-roll {
+  min-height: 30px !important;
+  padding: 4px 14px !important;
+  font-size: 12px !important;
+}
+html.force-landscape body.theme-clan-3 .building-card {
+  width: min(448px, calc(var(--stage-w, 100dvh) - 300px)) !important;
+  max-width: calc(var(--stage-w, 100dvh) * 0.92) !important;
+}
+html.force-landscape body.theme-clan-3 .deploy-bar-wrap {
+  max-width: calc(var(--stage-w, 100dvh) - 24px) !important;
+}
+html.force-landscape body.theme-clan-3 .deploy-cards {
+  justify-content: center;
+}
+html.force-landscape body.theme-clan-3 .battle-bottom {
+  max-width: min(calc(var(--stage-w, 100dvh) * 0.94), 720px) !important;
+}
+html.force-landscape body.theme-clan-3 .battle-tip {
+  max-width: calc(var(--stage-w, 100dvh) * 0.82);
+}
+html.force-landscape body.theme-clan-3 .toast-container {
+  max-width: min(calc(var(--stage-w, 100dvh) * 0.76), 460px);
+}
+html.force-landscape .starup-banner {
+  width: min(calc(var(--stage-w, 100dvh) * 0.92), 356px);
+}
+html.force-landscape .placement-bar {
+  width: min(420px, calc(var(--stage-w, 100dvh) - 28px));
+}
+html.force-landscape body.theme-clan-3 .tutorial-banner.is-top-compact {
+  width: min(468px, calc(var(--stage-w, 100dvh) * 0.56)) !important;
+}
+html.force-landscape body.theme-clan-3 .tutorial-banner.is-story-bubble {
+  width: min(550px, calc(var(--stage-w, 100dvh) * 0.88)) !important;
+  bottom: calc(var(--sab) + 14px) !important;
+}
+html.force-landscape body.theme-clan-3 .tutorial-banner.is-modal-open {
+  width: min(640px, calc(var(--stage-w, 100dvh) * 0.92)) !important;
+}
+html.force-landscape body.theme-clan-3 .tutorial-banner.is-gift-center {
+  width: min(460px, calc(var(--stage-w, 100dvh) * 0.88)) !important;
+  max-width: calc(var(--stage-w, 100dvh) * 0.88) !important;
+}
+html.force-landscape body.theme-clan-3 .overlay-card {
+  width: min(calc(var(--stage-w, 100dvh) * 0.92), 540px) !important;
+  max-height: calc(var(--stage-h, 100vw) * 0.94) !important;
+  padding: 12px 15px 12px !important;
+}
+html.force-landscape body.theme-clan-3 .result-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+html.force-landscape body.theme-clan-3 .rstar {
+  font-size: 36px !important;
+}
+html.force-landscape body.theme-clan-3 .rstar:nth-child(2) {
+  font-size: 42px !important;
+  margin-top: -4px !important;
 }

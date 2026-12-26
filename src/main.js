@@ -19,6 +19,13 @@ import {
   generateDefenseWave,
 } from './config.js';
 import {
+  isForceLandscape,
+  syncForceLandscape,
+  mapViewportPointToStage,
+  mapViewportRectToStage,
+  tryLockNativeLandscape,
+} from './viewport.js';
+import {
   hasAnyLocalSave,
   recoverStateFromIndexedDB,
   createInitialState,
@@ -184,9 +191,11 @@ function launchCollectFlyTokens(fromGx, fromGy, kind, amount) {
   let ty = null;
   if (targetEl) {
     const cRect = app.renderer.canvas.getBoundingClientRect();
-    const tRect = targetEl.getBoundingClientRect();
-    tx = tRect.left + tRect.width * 0.5 - cRect.left;
-    ty = tRect.top + tRect.height * 0.5 - cRect.top;
+    const mapped = mapViewportRectToStage(targetEl.getBoundingClientRect(), cRect);
+    if (mapped) {
+      tx = mapped.left + mapped.width * 0.5;
+      ty = mapped.top + mapped.height * 0.5;
+    }
   }
   const count = amount >= 120 ? 7 : amount >= 40 ? 5 : 4;
   app.renderer.spawnFlyTokens(fromGx, fromGy, kind, tx, ty, count);
@@ -594,6 +603,9 @@ function enterGameFromSplash() {
   }
   audio.unlock();
   audio.play('star');
+  if (isForceLandscape()) {
+    tryLockNativeLandscape();
+  }
   const th = (app.state?.buildings || []).find((b) => b.type === 'townhall');
   const gx = (th?.x ?? 11) + 1.5;
   const gy = (th?.y ?? 11) + 1.5;
@@ -821,8 +833,7 @@ function beginBuildPlacement(type) {
   app.selectedBuildingId = null;
   app.selectedObstacleId = null;
 
-  const rect = app.renderer.canvas.getBoundingClientRect();
-  const centerGrid = app.renderer.screenToGrid(rect.width * 0.5, rect.height * 0.48);
+  const centerGrid = app.renderer.screenToGrid(app.renderer.viewW * 0.5, app.renderer.viewH * 0.48);
   let preferX = centerGrid.gx - cfg.size * 0.5;
   let preferY = centerGrid.gy - cfg.size * 0.5;
   // 第 2 幕遇袭建炮：优先把默认落位摆在大本营与来犯侦察小怪之间的黄金迎敌位！
@@ -1368,7 +1379,7 @@ function setupCanvasInput(canvas) {
 
   function getLocalPos(e) {
     const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return mapViewportPointToStage(e.clientX, e.clientY, rect);
   }
 
   function updatePlacementGhostAt(sx, sy, autoBuildWall = false) {
@@ -2549,13 +2560,16 @@ async function boot() {
   saveState(app.state, { flushIdb: true });
   app.pendingOfflineSummary = initTick && initTick.offlineSummary ? initTick.offlineSummary : null;
 
+  syncForceLandscape();
   app.renderer.resize();
   app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
 
   let resizeTimer = null;
   const handleViewportChange = () => {
+    syncForceLandscape();
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      syncForceLandscape();
       app.renderer.resize();
       if (app.scene === 'village' || app.scene === 'battle') {
         app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, app.scene === 'battle');
@@ -2566,6 +2580,7 @@ async function boot() {
   };
   window.addEventListener('resize', handleViewportChange);
   window.addEventListener('orientationchange', handleViewportChange);
+  window.visualViewport?.addEventListener('resize', handleViewportChange);
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
