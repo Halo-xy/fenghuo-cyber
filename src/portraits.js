@@ -179,7 +179,7 @@ export function getIconSvg(name, size = 18) {
     case 'monster':
       return `<svg ${s}><path d="M5 10c0-4 3.1-7 7-7s7 3 7 7v4.5c0 2.5-1.6 4.4-4 5v1.5H9v-1.5c-2.4-.6-4-2.5-4-5V10z" fill="#e11d48" stroke="#9f1239" stroke-width="1.5"/><circle cx="9.3" cy="11.8" r="1.7" fill="#fef08a"/><circle cx="14.7" cy="11.8" r="1.7" fill="#fef08a"/></svg>`;
     case 'builder':
-      return `<svg ${s}><path d="M13.5 3.5l7 6.5-2.8 2.8-7-6.5 2.8-2.8z" fill="#f1f5f9" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 10.5L5.2 18.3l-2.2-2.2 7.8-7.8 2.2 2.2z" fill="#fbbf24" stroke="#78350f" stroke-width="1.4"/></svg>`;
+      return `<svg ${s} style="overflow:visible"><rect x="3.5" y="13.2" width="12.2" height="4.2" rx="1.6" transform="rotate(-45 9.6 15.3)" fill="#fb923c" stroke="#451a03" stroke-width="1.5"/><path d="M10.2 5.4l4.4-2.8 6.4 6.4-2.8 4.4-8-8z" fill="#f8fafc" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"/><path d="M13.6 5.4l4.8 4.8-1.5 2.2-5.5-5.5 2.2-1.5z" fill="#f97316"/><circle cx="15.2" cy="8.2" r="1.4" fill="#fef08a"/></svg>`;
     case 'sword':
     case 'swords':
       return `<svg ${s}><path d="M4.2 18.2L16.5 3.8l3.7 3.2L8 21.4 4.2 18.2z" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/><path d="M19.8 18.2L7.5 3.8L3.8 7 16 21.4l3.8-3.2z" fill="#67e8f9" stroke="#0369a1" stroke-width="1.5"/></svg>`;

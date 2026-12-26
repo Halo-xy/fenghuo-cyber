@@ -8498,3 +8498,191 @@ html.force-landscape.kb-compact-input body.theme-clan-3 .save-actions-row {
   flex-wrap: wrap !important;
   gap: 5px !important;
 }
+
+/* ==========================================================================
+   v13 终极封版精修：压倒性选卡高亮 + 角标严格浮顶 z-index + 底部渐变托底 + 工人图标与兵营徽标避让
+   ========================================================================== */
+
+/* 1. 未选中 2 费绿框略微收柔，让 .is-selected 亮金电青高亮拥有压倒性视觉权重（ID 特异性稳压所有 .cost-1~5，一眼认出默认选中蓝色肉盾波比！） */
+body.theme-clan-3 #battle-deploy-cards .deploy-card.card-hero.cost-2:not(.is-selected) {
+  border-color: rgba(52, 211, 153, 0.56) !important;
+  border-bottom-color: rgba(6, 95, 70, 0.85) !important;
+  box-shadow: 0 3px 8px rgba(4, 10, 24, 0.42) !important;
+}
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-selected,
+body.theme-clan-3 .deploy-card.card-hero.is-selected,
+body.theme-clan-3 .deploy-card.card-spell.is-selected {
+  background: linear-gradient(168deg, #6b4e16 0%, #244f76 54%, #122d4a 100%) !important;
+  border: 2.8px solid #fef08a !important;
+  border-color: #fef08a !important;
+  border-bottom: 4px solid #f59e0b !important;
+  box-shadow:
+    0 0 0 2.5px #fbbf24,
+    0 0 20px rgba(56, 189, 248, 0.90),
+    0 8px 18px rgba(0, 0, 0, 0.58) !important;
+  transform: translateY(-5px) scale(1.05) !important;
+  z-index: 10 !important;
+}
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-selected::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #38bdf8, #fef08a, #38bdf8);
+  box-shadow: 0 0 8px #fef08a;
+  z-index: 12;
+  pointer-events: none;
+}
+
+/* 2. 卡牌内层级严格封死：所有文字/角标/星级/×数量 z-index >= 8，永远浮在头像最顶层；头像略下移 4% 让出顶角；底部叠深色渐变托底！ */
+body.theme-clan-3 .deploy-card .card-avatar {
+  position: relative !important;
+  z-index: 1 !important;
+}
+body.theme-clan-3 .deploy-card .card-avatar img {
+  object-position: center 12% !important;
+  transform: translateY(4%) !important;
+}
+body.theme-clan-3 .deploy-card .card-role-tag,
+body.theme-clan-3 .deploy-card .card-count,
+body.theme-clan-3 .deploy-card .card-level,
+body.theme-clan-3 .deploy-card .hero-deployed-ribbon {
+  z-index: 9 !important;
+}
+body.theme-clan-3 .deploy-card .card-name {
+  position: relative !important;
+  z-index: 9 !important;
+  width: 100% !important;
+  padding: 2px 2px 1px !important;
+  background: linear-gradient(to top, rgba(6, 13, 26, 0.95) 0%, rgba(6, 13, 26, 0.68) 76%, transparent 100%) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96) !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+}
+
+/* 2.5 酒馆招募列表小方框头像统一 contain 居中，防止像泽丽等宽构图略切侧脸 */
+body.theme-clan-3 .offer-portrait-box img,
+body.theme-clan-3 .tavern-shop-avatar img,
+body.theme-clan-3 .hero-card-avatar img,
+body.theme-clan-3 .tavern-hero-avatar img {
+  object-fit: contain !important;
+  object-position: center bottom !important;
+}
+
+/* 3. 主城顶栏「工人」图标完整高对比零裁切 + 右下「兵营/酒馆」角标悬贴右上外缘不压中图标 + 手机底栏再抬 4px 防蹭手势条 */
+body.theme-clan-3 .builder-center-pill .mini-icon {
+  width: 18px !important;
+  height: 18px !important;
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+body.theme-clan-3 .builder-center-pill .mini-icon svg {
+  width: 18px !important;
+  height: 18px !important;
+  overflow: visible !important;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
+}
+body.theme-clan-3 .dock-btn {
+  overflow: visible !important;
+}
+body.theme-clan-3 .dock-pill {
+  top: -6px !important;
+  right: -5px !important;
+  padding: 0 4.5px !important;
+  font-size: 9px !important;
+  line-height: 1.35 !important;
+  z-index: 6 !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45) !important;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  body.theme-clan-3 .bottom-hud {
+    padding-bottom: max(12px, calc(var(--sab) + 10px)) !important;
+  }
+  body.theme-clan-3 .battle-bottom {
+    padding-bottom: max(10px, calc(var(--sab) + 8px)) !important;
+  }
+  body.theme-clan-3 .deploy-bar-wrap {
+    max-height: 82px !important;
+    padding: 0 6px 3px !important;
+    overflow: visible !important;
+  }
+  body.theme-clan-3 .deploy-cards {
+    padding: 7px 6px 3px !important;
+    margin-top: -2px !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card.is-selected {
+    transform: translateY(-4px) scale(1.04) !important;
+  }
+  /* 手机 66px 紧凑卡底名条改为贴底绝对定位居中，彻底告别拦腰切下半截字与 5 字硬截断！ */
+  body.theme-clan-3 #battle-deploy-cards .deploy-card {
+    padding: 2px 2px 0 !important;
+    justify-content: flex-start !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card .card-avatar {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+    margin: 2px auto 0 !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card .card-name {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: 15px !important;
+    line-height: 15px !important;
+    padding: 0 1px !important;
+    font-size: 9px !important;
+    letter-spacing: -0.35px !important;
+    background: linear-gradient(to top, rgba(5, 11, 24, 0.96) 0%, rgba(5, 11, 24, 0.80) 78%, transparent 100%) !important;
+    border-radius: 0 0 7px 7px !important;
+  }
+}
+html.force-landscape body.theme-clan-3 .bottom-hud {
+  padding-bottom: max(12px, calc(var(--sab) + 10px)) !important;
+}
+html.force-landscape body.theme-clan-3 .battle-bottom {
+  padding-bottom: max(10px, calc(var(--sab) + 8px)) !important;
+}
+html.force-landscape body.theme-clan-3 .deploy-bar-wrap {
+  max-height: 82px !important;
+  padding: 0 6px 3px !important;
+  overflow: visible !important;
+}
+html.force-landscape body.theme-clan-3 .deploy-cards {
+  padding: 7px 6px 3px !important;
+  margin-top: -2px !important;
+}
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card.is-selected {
+  transform: translateY(-4px) scale(1.04) !important;
+}
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card {
+  padding: 2px 2px 0 !important;
+  justify-content: flex-start !important;
+}
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card .card-avatar {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  min-height: 48px !important;
+  margin: 2px auto 0 !important;
+}
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card .card-name {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: 15px !important;
+  line-height: 15px !important;
+  padding: 0 1px !important;
+  font-size: 9px !important;
+  letter-spacing: -0.35px !important;
+  background: linear-gradient(to top, rgba(5, 11, 24, 0.96) 0%, rgba(5, 11, 24, 0.80) 78%, transparent 100%) !important;
+  border-radius: 0 0 7px 7px !important;
+}
