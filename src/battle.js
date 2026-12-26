@@ -2487,9 +2487,7 @@ export class BattleEngine {
 
     this._pushSkillBanner(hero, hero.skillName);
     this._pushSfx('skillCast', 0.08);
-    if (!isArena) {
-      this._addFloatingText(hero.x, hero.y - 0.6, `【${hero.skillName}】`, hero.color, 1.05);
-    }
+    // 英雄大招统一走右上角专属技能播报队列，不在屏幕正中重复刷同一大招名
 
     const applyHitAt = (unitOrBld, dmg, { trueDamage = false, stunSec = 0 } = {}) => {
       if (!unitOrBld) return;
@@ -3333,7 +3331,7 @@ export class BattleEngine {
         this._addFloatingText(
           m.x,
           m.y - 0.55,
-          m.isBoss ? '首领迎战！' : '警戒拦截！',
+          m.isBoss && m.monsterId === 'boss_mech' ? '熔核首领迎战！' : '警戒拦截！',
           m.isBoss ? '#f43f5e' : '#fb923c',
           0.95
         );
@@ -4448,9 +4446,9 @@ export class BattleEngine {
           t.isBoss ? 0.85 : 0.55,
           t.isBoss ? 1.85 : 1.05
         );
-        if (t.isBoss) {
+        if (t.isBoss && t.monsterId === 'boss_mech') {
           this._addEffect('mortarWave', t.x, t.y, '#dc2626', 0.65, 2.2);
-          this._addFloatingText(t.x, t.y - 0.95, '首领击破！', '#f43f5e', 1.45);
+          this._addFloatingText(t.x, t.y - 0.95, '熔核首领已击破！', '#f43f5e', 1.45);
         }
         if (bounty > 0) {
           this._addFloatingText(t.x - 0.16, t.y - 0.35, `+${bounty}金`, '#fbbf24', 1.15);

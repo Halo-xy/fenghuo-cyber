@@ -39,11 +39,33 @@ export function isTextInputFocused() {
   return Boolean(ae.isContentEditable);
 }
 
+/**
+ * 手机竖握强横屏下软键盘弹起紧凑输入态：
+ * 旋转 90° 的舞台仍居中在缩小的视口里，把当前可视高度 visH 写入 --kb-visible-w，
+ * 让设置/改名/导入弹窗自动收拢在可见带正中，确保标题、完整输入框与确认/取消按钮 100% 落在屏内可点！
+ */
+export function syncKeyboardCompactInput() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const root = document.documentElement;
+  const forced = root.classList.contains('force-landscape');
+  const visH = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+  const stageW = parseInt(root.style.getPropertyValue('--stage-w'), 10) || visH;
+  const compact = Boolean(forced && isTextInputFocused() && visH > 120 && visH < Math.min(560, stageW - 80));
+  root.classList.toggle('kb-compact-input', compact);
+  if (compact) {
+    root.style.setProperty('--kb-visible-w', `${visH}px`);
+  } else {
+    root.style.removeProperty('--kb-visible-w');
+  }
+  return compact;
+}
+
 export function syncForceLandscape(opts = {}) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
   const root = document.documentElement;
-  // 软键盘焦点保护：输入部落名或粘贴存档码期间锁定当前 force-landscape 状态与舞台尺寸，不随键盘弹出乱跳
+  // 软键盘焦点保护：输入部落名或粘贴存档码期间锁定当前 force-landscape 状态与舞台尺寸，不随键盘弹出乱跳，并自动触发紧凑输入浮层
   if (!opts.ignoreInputFocus && isTextInputFocused()) {
+    syncKeyboardCompactInput();
     return root.classList.contains('force-landscape');
   }
   const vw = Math.round(window.innerWidth || 0);
@@ -57,6 +79,7 @@ export function syncForceLandscape(opts = {}) {
     root.style.removeProperty('--stage-w');
     root.style.removeProperty('--stage-h');
   }
+  syncKeyboardCompactInput();
   return force;
 }
 

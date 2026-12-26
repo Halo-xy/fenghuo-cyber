@@ -740,7 +740,7 @@ export class GameRenderer {
     };
   }
 
-  centerOnGrid(gx, gy, zoom = undefined, instant = false) {
+  centerOnGrid(gx, gy, zoom = undefined, instant = false, opts = null) {
     this._cameraCinematic = null;
     const { wx, wy } = gridToWorld(gx, gy);
     const safeH = MAP_CFG.worldHeight * 0.5 + MAP_CFG.safeBottomY;
@@ -748,8 +748,10 @@ export class GameRenderer {
     const targetZ = typeof zoom === 'number' ? clamp(zoom, this.camera.minZoom, this.camera.maxZoom) : defaultZoom;
     if (typeof zoom !== 'number') this._hasUserZoom = false;
 
-    // 略微上移相机中心，让大草坪在底部操作栏上方更舒展居中
-    const targetY = wy - 14;
+    // 攻城战时适当下移相机观察点（让敌方城堡整体上移），确保敌方南侧禁放红线下方留出宽敞可点击放兵草坪带！
+    const isBattleView = Boolean(opts?.battleView || this._isEnemyMap);
+    const battleYShift = this.viewH <= 460 ? 56 : 24;
+    const targetY = isBattleView ? wy + battleYShift : wy - 14;
     this.camera.targetX = wx;
     this.camera.targetY = targetY;
     this.camera.targetZoom = targetZ;
@@ -1278,8 +1280,8 @@ export class GameRenderer {
       const p2 = gridToWorld(nb.x + 0.5, nb.y + 0.5);
       const pScale = getPerspectiveScale((w.x + nb.x + 1) * 0.5, (w.y + nb.y + 1) * 0.5);
       const minLv = Math.min(w.level || 1, nb.level || 1);
-      const wallH = (15.4 + minLv * 1.05) * pScale;
-      const halfT = 5.2 * pScale;
+      const wallH = (18.2 + minLv * 1.15) * pScale;
+      const halfT = 6.2 * pScale;
 
       // 垂直于连线的法向量（用于拉出厚实城墙顶面宽度，拉近特写无缝咬合成连续防线）
       const vx = p2.wx - p1.wx;
@@ -1351,18 +1353,25 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // 4. 镶嵌在墙顶中央的发光能量晶条（随等级蓝→紫→金进化）
+      // 4. 镶嵌在墙体中上段的连续高亮能量光轨（与城墙本体水平能量槽严丝合缝，连成一体防线！）
       const beamCol = minLv >= 5 ? '#f59e0b' : minLv >= 4 ? '#a855f7' : '#0ea5e9';
       ctx.lineCap = 'round';
       ctx.strokeStyle = beamCol;
-      ctx.lineWidth = 2.2 * pScale;
+      ctx.lineWidth = 3.2 * pScale;
       ctx.beginPath();
-      ctx.moveTo(ax1, ay1 - wallH);
-      ctx.lineTo(ax2, ay2 - wallH);
+      ctx.moveTo(ax1, ay1 - wallH * 0.58);
+      ctx.lineTo(ax2, ay2 - wallH * 0.58);
       ctx.stroke();
 
       ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 0.9 * pScale;
+      ctx.lineWidth = 1.2 * pScale;
+      ctx.beginPath();
+      ctx.moveTo(ax1, ay1 - wallH * 0.58);
+      ctx.lineTo(ax2, ay2 - wallH * 0.58);
+      ctx.stroke();
+
+      ctx.strokeStyle = beamCol;
+      ctx.lineWidth = 2.0 * pScale;
       ctx.beginPath();
       ctx.moveTo(ax1, ay1 - wallH);
       ctx.lineTo(ax2, ay2 - wallH);
@@ -4177,13 +4186,13 @@ export class GameRenderer {
     }
     if (edges.length === 0) return;
 
-    const pulse = 0.78 + 0.22 * Math.sin(this._elapsedSec * 4.2);
+    const pulse = 0.80 + 0.20 * Math.sin(this._elapsedSec * 3.8);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    // 外层柔和红光晕
-    ctx.strokeStyle = `rgba(239, 68, 68, ${(0.34 * pulse).toFixed(3)})`;
-    ctx.lineWidth = 6.5;
+    // 柔和半透警戒红晕边（告别生硬细粉红折线）
+    ctx.strokeStyle = `rgba(220, 38, 38, ${(0.22 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
     for (const [a, b] of edges) {
       ctx.moveTo(a.wx, a.wy);
@@ -4191,9 +4200,10 @@ export class GameRenderer {
     }
     ctx.stroke();
 
-    // 内层清晰柔和红线边界
-    ctx.strokeStyle = `rgba(254, 154, 154, ${(0.92 * pulse).toFixed(3)})`;
-    ctx.lineWidth = 2.2;
+    // 精致柔和虚线警戒外缘
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = `rgba(252, 165, 165, ${(0.72 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     for (const [a, b] of edges) {
       ctx.moveTo(a.wx, a.wy);
@@ -4423,19 +4433,19 @@ export class GameRenderer {
       const p = clamp((ft.age || 0) / Math.max(0.1, ft.maxAge || 0.85), 0, 1);
       const pos = gridToWorld(ft.x, ft.y);
       let x = pos.wx;
-      let y = pos.wy - 30 - (ft.stackOffsetPx || 0) - p * 34;
+      let y = pos.wy - 38 - (ft.stackOffsetPx || 0) - p * 34;
 
       for (let tries = 0; tries < 8; tries++) {
-        const hit = placed.find((o) => Math.abs(o.x - x) < 76 && Math.abs(o.y - y) < 24);
+        const hit = placed.find((o) => Math.abs(o.x - x) < 76 && Math.abs(o.y - y) < 22);
         if (!hit) break;
-        y = hit.y - 25;
+        y = hit.y - 23;
         x += (tries % 2 === 0 ? 1 : -1) * 18;
       }
       placed.push({ x, y });
 
       ctx.save();
       ctx.globalAlpha = p < 0.72 ? 1 : (1 - p) / 0.28;
-      ctx.font = '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '800 12px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';

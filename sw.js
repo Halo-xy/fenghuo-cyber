@@ -4,7 +4,7 @@
  * - 静态图片（WebP / PNG / JSON）：缓存优先 + 后台更新（二次点开秒进城）
  * - 激活时自动清理旧版本缓存，绝不污染玩家本地存档
  */
-const CACHE_VERSION = 'fenghuo-cyber-v11.0';
+const CACHE_VERSION = 'fenghuo-cyber-v12.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -79,19 +79,26 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return;
 
-  // 静态 WebP / PNG / 动作表元数据：缓存优先（二次秒开），未命中则拉取并写入缓存
+  // 静态 WebP / PNG / 动作表元数据：真正的 Stale-While-Revalidate（命中缓存秒返回 + 后台静默拉取刷新缓存！）
   if (isStaticMedia(url.pathname)) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((resp) => {
-          if (resp && resp.ok && resp.type === 'basic') {
-            const copy = resp.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+      caches.open(CACHE_VERSION).then((cache) =>
+        cache.match(req).then((cached) => {
+          const revalidate = fetch(req)
+            .then((resp) => {
+              if (resp && resp.ok && resp.type === 'basic') {
+                cache.put(req, resp.clone()).catch(() => {});
+              }
+              return resp;
+            })
+            .catch(() => cached);
+          if (cached) {
+            event.waitUntil(revalidate);
+            return cached;
           }
-          return resp;
-        });
-      })
+          return revalidate;
+        })
+      )
     );
     return;
   }

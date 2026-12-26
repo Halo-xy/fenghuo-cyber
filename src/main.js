@@ -22,6 +22,7 @@ import {
   isForceLandscape,
   isTextInputFocused,
   syncForceLandscape,
+  syncKeyboardCompactInput,
   mapViewportPointToStage,
   mapViewportRectToStage,
   tryLockNativeLandscape,
@@ -777,9 +778,10 @@ function pickNextAvailableBattleCard(snapshot, currentCard = null) {
     if (currentCard.kind === 'spell' && (remSpells[currentCard.id] || 0) > 0) return currentCard;
   }
 
-  // 优先选中可部署的赛博英雄弈子！
+  // 优先选中第一张【肉盾】英雄卡（与顶部策略提示严格一致），无肉盾再选首个可用英雄！
   if (remHeroes.length > 0) {
-    return { kind: 'hero', id: remHeroes[0].heroId, uid: remHeroes[0].uid };
+    const tankHero = remHeroes.find((h) => HEROES[h.heroId]?.roleClass === 'tank') || remHeroes[0];
+    return { kind: 'hero', id: tankHero.heroId, uid: tankHero.uid };
   }
   for (const tid of Object.keys(TROOPS)) {
     if ((remArmy[tid] || 0) > 0) return { kind: 'troop', id: tid, uid: '' };
@@ -1012,7 +1014,7 @@ function startBattleSession(engineOptions, tipText, tipDurationMs = 3800, transi
 
       app.ui.clearToasts();
       app.ui.setSceneMode('battle');
-      app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
+      app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true, { battleView: true });
       app.ui.updateBattleHud(snap, app.selectedBattleCard);
       app.ui.updateTutorial(app.state, false, false, snap);
       if (tipText) app.ui.showBattleTip(tipText, tipDurationMs);
@@ -2591,16 +2593,24 @@ async function boot() {
 
   let resizeTimer = null;
   const handleViewportChange = () => {
-    // 软键盘弹出焦点保护：聚焦输入框时完全锁定横竖屏状态与舞台尺寸，不随键盘缩屏乱跳
-    if (isTextInputFocused()) return;
+    // 软键盘弹出焦点保护：聚焦输入框时锁定横竖屏状态，并同步紧凑安全输入浮层尺寸让按钮 100% 留在可视区内
+    if (isTextInputFocused()) {
+      syncKeyboardCompactInput();
+      return;
+    }
     syncForceLandscape();
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (isTextInputFocused()) return;
+      if (isTextInputFocused()) {
+        syncKeyboardCompactInput();
+        return;
+      }
       syncForceLandscape();
       app.renderer.resize();
       if (app.scene === 'village' || app.scene === 'battle') {
-        app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, app.scene === 'battle');
+        app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, app.scene === 'battle', {
+          battleView: app.scene === 'battle',
+        });
       }
       app.ui.syncRotateHint();
       syncVillageUiNow();
@@ -2609,12 +2619,25 @@ async function boot() {
   window.addEventListener('resize', handleViewportChange);
   window.addEventListener('orientationchange', handleViewportChange);
   window.visualViewport?.addEventListener('resize', handleViewportChange);
+  document.addEventListener('focusin', (e) => {
+    const tag = String(e.target?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
+      syncKeyboardCompactInput();
+      setTimeout(() => {
+        syncKeyboardCompactInput();
+        e.target?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+      }, 120);
+    }
+  });
   // 手机收起软键盘失焦后，延迟恢复视口自适应
   document.addEventListener('focusout', (e) => {
     const tag = String(e.target?.tagName || '').toUpperCase();
     if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
       setTimeout(() => {
-        if (!isTextInputFocused()) handleViewportChange();
+        if (!isTextInputFocused()) {
+          syncKeyboardCompactInput();
+          handleViewportChange();
+        }
       }, 220);
     }
   });

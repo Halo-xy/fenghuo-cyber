@@ -93,11 +93,11 @@ export const TURRET_PART_ASSETS = {
   wizardtower: {
     base: './assets/buildings/wizardtower_base.webp',
     turretDirs: './assets/buildings/wizardtower_turret_dirs.webp',
-    pivotYRatio: 0.14,
-    headScale: 0.56,
+    pivotYRatio: 0.13,
+    headScale: 0.62,
     recoilPx: 2.6,
-    muzzleRadius: 0.23,
-    muzzleYOffsetRatio: 0.03,
+    muzzleRadius: 0.24,
+    muzzleYOffsetRatio: 0.02,
   },
 };
 
@@ -193,11 +193,11 @@ export const BUILDING_VISUAL_META = {
   elixirstorage: { drawW: 64, anchorY: 0.79 },
   barracks: { drawW: 70, anchorY: 0.79 },
   lab: { drawW: 70, anchorY: 0.79 },
-  wall: { drawW: 39, anchorY: 0.74 },
-  cannon: { drawW: 66, anchorY: 0.77 },
+  wall: { drawW: 41, anchorY: 0.75 },
+  cannon: { drawW: 74, anchorY: 0.77 },
   archertower: { drawW: 54, anchorY: 0.84 },
-  mortar: { drawW: 66, anchorY: 0.78 },
-  wizardtower: { drawW: 55, anchorY: 0.84 },
+  mortar: { drawW: 68, anchorY: 0.78 },
+  wizardtower: { drawW: 56, anchorY: 0.84 },
 };
 
 // 保持 v5-demo 兼容导出

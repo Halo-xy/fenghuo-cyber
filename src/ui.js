@@ -753,7 +753,7 @@ export class UIController {
     this.el.hudBuilders.textContent = `${freeBuilders}/${totalBuilders}`;
 
     this.el.badgeSquad.textContent = `${squadCount}/${squadLimit}`;
-    this.el.badgeArmy.textContent = `${armyUsed}/${armyCap}`;
+    this.el.badgeArmy.textContent = armyCap > 0 ? `${armyUsed}/${armyCap}` : (armyUsed > 0 ? `${armyUsed}兵` : '未建');
 
     // 酒馆红点：仅在已建英雄酒馆，且可三合一升星或出战未满且有可用英雄/免费刷新时提示
     const tavernBuilt = hasBuiltBuilding(state, 'tavern') || (state.heroBench || []).length > 0;
@@ -1771,8 +1771,9 @@ export class UIController {
             >
               <span class="card-role-tag">${getRoleBadgeHtml(hRole, true)}</span>
               <span class="card-level">${starString(e.star)}</span>
-              <span class="card-count">${e.count > 0 ? '英雄' : '已派'}</span>
+              <span class="card-count">${e.count > 0 ? starString(e.star) : '已派'}</span>
               <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
+              ${e.count <= 0 ? '<span class="hero-deployed-ribbon">已上阵</span>' : ''}
               <span class="card-name">${escapeHtml(e.name)}</span>
             </button>
           `;
@@ -1780,7 +1781,7 @@ export class UIController {
         const isSpell = e.kind === 'spell';
         const tRole = !isSpell ? TROOPS[e.id]?.roleClass || 'assassin' : '';
         const icon = isSpell ? getSpellIconSvg(e.id, 44) : getTroopIconSvg(e.id, 44);
-        const lvHtml = !isSpell ? `<span class="card-level">${e.level}级</span>` : `<span class="card-level">法术</span>`;
+        const lvHtml = !isSpell ? `<span class="card-level card-lv-micro">Lv.${e.level}</span>` : `<span class="card-level card-lv-micro">法术</span>`;
         const roleTagHtml = !isSpell ? `<span class="card-role-tag">${getRoleBadgeHtml(tRole, true)}</span>` : '';
         return `
           <button
@@ -1958,7 +1959,7 @@ export class UIController {
 
   // ---- 0. 英雄酒馆（金铲铲 S14 赛博之城英雄 + 四大职业分类筛选 + 横屏双栏舒展视图！） ----
   _renderTavernModal(state) {
-    this._setModalHeader('英雄酒馆 · 金铲铲英灵', 'tavern');
+    this._setModalHeader('赛博英雄酒馆', 'tavern');
     const squad = getSquadHeroes(state);
     const squadLimit = getHeroSquadLimit(state);
     const squadSet = new Set(state.heroSquad || []);
@@ -2004,8 +2005,8 @@ export class UIController {
             <span class="tavern-diag-pill">${escapeHtml(diagText)}</span>
           </div>
           <div class="tavern-res-nums">
-            <span class="tavern-res-gold">${getIconSvg('gold', 13)} ${formatCompact(state.gold)}</span>
-            <span class="tavern-res-chip">${getIconSvg('chip', 13)} ${formatCompact(state.chips || 0)}</span>
+            <span class="tavern-res-gold">${getIconSvg('gold', 13)} 金币 ${formatCompact(state.gold)}</span>
+            <span class="tavern-res-chip">${getIconSvg('chip', 13)} 芯片 ${formatCompact(state.chips || 0)}</span>
           </div>
         </div>
         <div class="role-filter-strip">${filterBtnsHtml}</div>
@@ -2062,12 +2063,11 @@ export class UIController {
             return `
               <div class="hero-unit-card cost-${cfg.cost} ${inSquad ? 'in-squad' : ''}">
                 <div class="hero-unit-top">
-                  <span class="hero-unit-stars">${starString(h.star)}</span>
+                  <span class="hero-top-left">${getRoleBadgeHtml(cfg.roleClass, true)}<span class="hero-unit-stars">${starString(h.star)}</span></span>
                   ${inSquad ? '<span class="hero-squad-flag">出战</span>' : '<span class="hero-bench-flag">备战</span>'}
                 </div>
                 <div class="hero-unit-portrait">
                   ${getHeroPortraitSvg(h.heroId, 68)}
-                  <span class="hero-portrait-role">${getRoleBadgeHtml(cfg.roleClass, true)}</span>
                 </div>
                 <div class="hero-unit-name">${escapeHtml(cfg.name)}</div>
                 <div class="hero-unit-btns">
@@ -2307,7 +2307,7 @@ export class UIController {
         <div class="cap-progress-col">
           <div class="cap-label-row">
             <span>部队人口</span>
-            <span>${armyUsed}${queuedPop > 0 ? `(+${queuedPop})` : ''} / ${armyCap}</span>
+            <span>${armyCap > 0 ? `${armyUsed}${queuedPop > 0 ? `(+${queuedPop})` : ''} / ${armyCap}` : `${armyUsed}兵（待建兵营）`}</span>
           </div>
           <div class="cap-track"><div class="cap-fill" style="width:${armyPct}%"></div></div>
         </div>
