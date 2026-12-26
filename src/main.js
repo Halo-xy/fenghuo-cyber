@@ -20,6 +20,7 @@ import {
 } from './config.js';
 import {
   isForceLandscape,
+  isTextInputFocused,
   syncForceLandscape,
   mapViewportPointToStage,
   mapViewportRectToStage,
@@ -603,6 +604,7 @@ function enterGameFromSplash() {
   }
   audio.unlock();
   audio.play('star');
+  audio.setBgmScene('village', 0.6);
   if (isForceLandscape()) {
     tryLockNativeLandscape();
   }
@@ -989,6 +991,8 @@ function confirmPlacement() {
 
 function startBattleSession(engineOptions, tipText, tipDurationMs = 3800, transitionOpts = null) {
   app._sceneTransitioning = true;
+  // 与白云转场同步平滑交叉淡入战斗背景音乐（约 0.5 秒）
+  audio.setBgmScene('battle', 0.5);
   const enter = () => {
     try {
       resetCanvasPointers();
@@ -1221,6 +1225,8 @@ function handleBattleFinished(result) {
 
 function returnToVillage() {
   app._sceneTransitioning = true;
+  // 与白云转场同步平滑切回主城晴天背景音乐（约 0.5 秒）
+  audio.setBgmScene('village', 0.5);
   const goHome = () => {
     try {
       resetCanvasPointers();
@@ -1584,8 +1590,8 @@ function setupCanvasInput(canvas) {
               if (tryDeployAtScreen(deployHold.sx, deployHold.sy)) {
                 deployHold.firedCount++;
               }
-            }, 125);
-          }, 135);
+            }, 115);
+          }, e.pointerType === 'touch' ? 155 : 135);
         }
       }
     } else if (pointers.size >= 2) {
@@ -1715,7 +1721,8 @@ function setupCanvasInput(canvas) {
         }
       }
 
-      if (!gesture.moved && totalDist > 9) {
+      const panThreshold = e.pointerType === 'touch' ? 11 : 8;
+      if (!gesture.moved && totalDist > panThreshold) {
         clearLongPressTimer();
         gesture.moved = true;
         gesture.mode = 'pan';
@@ -1837,6 +1844,8 @@ const actions = {
     return null;
   },
   isAudioEnabled: () => audio.enabled,
+  isBgmEnabled: () => audio.isBgmActive(),
+  isSfxEnabled: () => audio.isSfxActive(),
   onUiTap: () => {
     audio.unlock();
     audio.play('tap');
@@ -1878,7 +1887,23 @@ const actions = {
     audio.setEnabled(!audio.enabled);
     app.ui.updateAudioButton(audio.enabled);
     if (audio.enabled) audio.play('tap');
-    app.ui.showToast(audio.enabled ? '音效已开启' : '音效已静音');
+    app.ui.showToast(audio.enabled ? '声音已开启' : '声音已总静音');
+  },
+
+  onToggleBgm: () => {
+    audio.unlock();
+    audio.setBgmEnabled(!audio.bgmEnabled);
+    app.ui.updateAudioButton(audio.enabled);
+    if (audio.isSfxActive()) audio.play('tap');
+    app.ui.showToast(audio.isBgmActive() ? '背景音乐已开启' : '背景音乐已关闭');
+  },
+
+  onToggleSfx: () => {
+    audio.unlock();
+    audio.setSfxEnabled(!audio.sfxEnabled);
+    app.ui.updateAudioButton(audio.enabled);
+    if (audio.isSfxActive()) audio.play('tap');
+    app.ui.showToast(audio.isSfxActive() ? '游戏音效已开启' : '游戏音效已关闭');
   },
 
   onRecenter: () => {
@@ -2566,9 +2591,12 @@ async function boot() {
 
   let resizeTimer = null;
   const handleViewportChange = () => {
+    // 软键盘弹出焦点保护：聚焦输入框时完全锁定横竖屏状态与舞台尺寸，不随键盘缩屏乱跳
+    if (isTextInputFocused()) return;
     syncForceLandscape();
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      if (isTextInputFocused()) return;
       syncForceLandscape();
       app.renderer.resize();
       if (app.scene === 'village' || app.scene === 'battle') {
@@ -2581,6 +2609,24 @@ async function boot() {
   window.addEventListener('resize', handleViewportChange);
   window.addEventListener('orientationchange', handleViewportChange);
   window.visualViewport?.addEventListener('resize', handleViewportChange);
+  // 手机收起软键盘失焦后，延迟恢复视口自适应
+  document.addEventListener('focusout', (e) => {
+    const tag = String(e.target?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) {
+      setTimeout(() => {
+        if (!isTextInputFocused()) handleViewportChange();
+      }, 220);
+    }
+  });
+
+  // 安全注册轻量 PWA Service Worker（仅在 http/https 下生效，弱网秒开且改版必生效）
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+  ) {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

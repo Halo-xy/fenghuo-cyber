@@ -1,37 +1,162 @@
-// 《烽火部落：赛博之城》2.0 纯 Web Audio API 赛博电子合成音效引擎
-// 零音频文件依赖、支持 24 种清脆高级电子合成音色、带限频防爆音与软动态压缩
+// 《烽火部落：赛博之城》纯 Web Audio API 双曲目自适应 BGM + 24 种赛博电子合成音效引擎
+// 零音频文件流量开销、主城晴天建城曲 / 攻城战斗曲 0.5s 平滑交叉淡入、独立音乐/音效开关与手机切后台自动静音礼仪
 
 const AUDIO_PREF_KEY = 'clash_pocket_audio_v1';
+const BGM_PREF_KEY = 'fenghuo_bgm_enabled_v1';
+const SFX_PREF_KEY = 'fenghuo_sfx_enabled_v1';
 
-function readEnabledPref() {
+function readBoolPref(key, fallback = true) {
   try {
     if (typeof localStorage !== 'undefined') {
-      const v = localStorage.getItem(AUDIO_PREF_KEY);
+      const v = localStorage.getItem(key);
       if (v === '0' || v === 'false') return false;
+      if (v === '1' || v === 'true') return true;
     }
   } catch {
     // 忽略无存储权限环境
   }
-  return true;
+  return fallback;
 }
 
-function writeEnabledPref(val) {
+function writeBoolPref(key, val) {
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(AUDIO_PREF_KEY, val ? '1' : '0');
+      localStorage.setItem(key, val ? '1' : '0');
     }
   } catch {
     // 忽略存储不可用环境
   }
 }
 
+// MIDI 音高转频率
+function midiToFreq(m) {
+  return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+// 主城晴天建城曲（104 BPM，32 步 = 2 小节×2 乐句，轻快清脆拨弦 + 温暖赛博垫音 + 轻缓律动）
+// 和弦进行：Fmaj7 -> G6 -> Em7 -> Am7 (阳光治愈循环)
+const VILLAGE_MELODY = [
+  72, 0, 76, 79,  81, 0, 79, 76,   74, 0, 79, 76,  74, 0, 72, 0,
+  71, 0, 76, 79,  83, 0, 79, 76,   72, 74, 76, 0,  74, 0, 72, 0,
+];
+const VILLAGE_ARP = [
+  60, 65, 69, 72,  60, 65, 69, 65,  62, 67, 71, 74,  62, 67, 71, 67,
+  59, 64, 67, 71,  59, 64, 67, 64,  57, 60, 64, 69,  60, 64, 67, 64,
+];
+const VILLAGE_BASS = [
+  41, 0, 0, 0,  41, 0, 48, 0,   43, 0, 0, 0,  43, 0, 50, 0,
+  40, 0, 0, 0,  40, 0, 47, 0,   45, 0, 0, 0,  45, 0, 43, 0,
+];
+const VILLAGE_CHORDS = [
+  [53, 57, 60, 64], // Fmaj7
+  [55, 59, 62, 64], // G6
+  [52, 55, 59, 62], // Em7
+  [57, 60, 64, 67], // Am7
+];
+
+// 攻城 / 守城战斗曲（134 BPM，32 步，激昂赛博鼓点 + 脉冲低音 + 铜管合成器冲锋主旋律，D 小调）
+// 和弦进行：Dm -> Bb -> C -> A7/Dm
+const BATTLE_LEAD = [
+  62, 0, 62, 65,  69, 0, 67, 65,   62, 0, 65, 69,  70, 0, 69, 0,
+  67, 0, 67, 70,  72, 0, 70, 67,   69, 0, 67, 65,  64, 0, 62, 0,
+];
+const BATTLE_BASS = [
+  38, 38, 50, 38,  38, 38, 45, 38,  34, 34, 46, 34,  34, 34, 41, 34,
+  36, 36, 48, 36,  36, 36, 43, 36,  33, 33, 45, 33,  38, 38, 45, 50,
+];
+const BATTLE_CHORDS = [
+  [50, 53, 57], // Dm
+  [46, 50, 53], // Bb
+  [48, 52, 55], // C
+  [45, 49, 52], // A
+];
+
 class SoundEngine {
   constructor() {
-    this.enabled = readEnabledPref();
+    this.enabled = readBoolPref(AUDIO_PREF_KEY, true);
+    this.bgmEnabled = readBoolPref(BGM_PREF_KEY, true);
+    this.sfxEnabled = readBoolPref(SFX_PREF_KEY, true);
+
     this._ctx = null;
     this._master = null;
+    this._sfxBus = null;
+    this._bgmBus = null;
+    this._trackGains = { village: null, battle: null };
     this._noiseBuffer = null;
     this._lastPlayTime = Object.create(null);
+
+    // BGM 调度状态
+    this._targetBgmScene = null; // 'village' | 'battle' | null
+    this._activeBgmScene = null;
+    this._bgmUnlocked = false;
+    this._bgmHidden = false;
+    this._bgmTimer = null;
+    this._bgmStep = { village: 0, battle: 0 };
+    this._bgmNextTime = { village: 0, battle: 0 };
+    this._bgmFadeStopTimers = { village: null, battle: null };
+    this._lifecycleBound = false;
+
+    this._bindMobileLifecycle();
+  }
+
+  _bindMobileLifecycle() {
+    if (this._lifecycleBound || typeof window === 'undefined' || typeof document === 'undefined') return;
+    this._lifecycleBound = true;
+
+    const pauseForBg = () => {
+      this._bgmHidden = true;
+      this._stopBgmScheduler();
+      if (this._ctx && this._bgmBus) {
+        try {
+          const now = this._ctx.currentTime;
+          this._bgmBus.gain.cancelScheduledValues(now);
+          this._bgmBus.gain.setTargetAtTime(0.0001, now, 0.03);
+        } catch {}
+      }
+      if (this._ctx && this._ctx.state === 'running') {
+        try {
+          const p = this._ctx.suspend();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {}
+      }
+    };
+
+    const resumeFromBg = () => {
+      this._bgmHidden = false;
+      if (!this.enabled) return;
+      if (this._ctx && (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted')) {
+        try {
+          const p = this._ctx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(() => this._syncBgmPlayback(0.35)).catch(() => {});
+          }
+        } catch {}
+      } else {
+        this._syncBgmPlayback(0.35);
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseForBg();
+      else resumeFromBg();
+    });
+    window.addEventListener('pagehide', pauseForBg);
+    window.addEventListener('pageshow', () => {
+      if (!document.hidden) resumeFromBg();
+    });
+
+    // 手机 Safari / 微信浏览器：首次触摸/点击任意位置立刻解锁音频上下文并平滑淡入当前 BGM
+    const onFirstGesture = () => {
+      this.unlock();
+      if (this._ctx && this._ctx.state === 'running') {
+        window.removeEventListener('pointerdown', onFirstGesture, true);
+        window.removeEventListener('touchstart', onFirstGesture, true);
+        window.removeEventListener('keydown', onFirstGesture, true);
+      }
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
   }
 
   _ensureContext() {
@@ -42,24 +167,42 @@ class SoundEngine {
     if (!this._ctx) {
       try {
         const ctx = new AudioCtx();
-        const master = ctx.createGain();
-        master.gain.value = 0.54;
 
-        if (typeof ctx.createDynamicsCompressor === 'function') {
-          const comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = -16;
+        // 防爆音总线压缩器：确保炮火、大招与 BGM 叠加时清脆通透、绝不削波炸音
+        const comp = typeof ctx.createDynamicsCompressor === 'function' ? ctx.createDynamicsCompressor() : null;
+        if (comp) {
+          comp.threshold.value = -15;
           comp.knee.value = 18;
-          comp.ratio.value = 6;
+          comp.ratio.value = 5.5;
           comp.attack.value = 0.004;
-          comp.release.value = 0.14;
-          master.connect(comp);
+          comp.release.value = 0.16;
           comp.connect(ctx.destination);
-        } else {
-          master.connect(ctx.destination);
         }
+        const sink = comp || ctx.destination;
+
+        // 音效主线（清晰响亮）
+        const sfxBus = ctx.createGain();
+        sfxBus.gain.value = 0.58;
+        sfxBus.connect(sink);
+
+        // BGM 总线（明显低于战斗音效与大招，让位炮火/建造/号角）
+        const bgmBus = ctx.createGain();
+        bgmBus.gain.value = 0.0001;
+        bgmBus.connect(sink);
+
+        const villageGain = ctx.createGain();
+        villageGain.gain.value = 0.0001;
+        villageGain.connect(bgmBus);
+
+        const battleGain = ctx.createGain();
+        battleGain.gain.value = 0.0001;
+        battleGain.connect(bgmBus);
 
         this._ctx = ctx;
-        this._master = master;
+        this._master = sfxBus;
+        this._sfxBus = sfxBus;
+        this._bgmBus = bgmBus;
+        this._trackGains = { village: villageGain, battle: battleGain };
       } catch {
         return null;
       }
@@ -81,35 +224,449 @@ class SoundEngine {
     return buffer;
   }
 
+  _canPlayBgm() {
+    return Boolean(this.enabled && this.bgmEnabled && !this._bgmHidden && this._targetBgmScene);
+  }
+
   unlock() {
+    this._bgmUnlocked = true;
     if (!this.enabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     try {
       if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
         const p = ctx.resume();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (p && typeof p.then === 'function') {
+          p.then(() => this._syncBgmPlayback(0.5)).catch(() => {});
+        }
+      } else {
+        this._syncBgmPlayback(0.5);
       }
     } catch {
       // 忽略自动播放策略异常
     }
   }
 
+  // 顶部总静音一键开关
   setEnabled(flag) {
     this.enabled = !!flag;
-    writeEnabledPref(this.enabled);
+    writeBoolPref(AUDIO_PREF_KEY, this.enabled);
     if (this._ctx) {
       try {
-        if (this.enabled && (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted')) {
-          const p = this._ctx.resume();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } else if (!this.enabled && this._ctx.state === 'running') {
-          const p = this._ctx.suspend();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (this.enabled) {
+          if (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted') {
+            const p = this._ctx.resume();
+            if (p && typeof p.then === 'function') {
+              p.then(() => this._syncBgmPlayback(0.45)).catch(() => {});
+            }
+          } else {
+            this._syncBgmPlayback(0.45);
+          }
+        } else {
+          this._stopBgmScheduler();
+          if (this._bgmBus) {
+            const now = this._ctx.currentTime;
+            this._bgmBus.gain.cancelScheduledValues(now);
+            this._bgmBus.gain.setTargetAtTime(0.0001, now, 0.05);
+          }
+          if (this._ctx.state === 'running') {
+            const p = this._ctx.suspend();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
         }
       } catch {
         // 忽略上下文切换异常
       }
+    }
+  }
+
+  // 独立背景音乐开关
+  setBgmEnabled(flag) {
+    this.bgmEnabled = !!flag;
+    writeBoolPref(BGM_PREF_KEY, this.bgmEnabled);
+    if (this.bgmEnabled && !this.enabled) {
+      this.setEnabled(true);
+      return;
+    }
+    this._syncBgmPlayback(0.4);
+  }
+
+  // 独立游戏音效开关
+  setSfxEnabled(flag) {
+    this.sfxEnabled = !!flag;
+    writeBoolPref(SFX_PREF_KEY, this.sfxEnabled);
+    if (this.sfxEnabled && !this.enabled) {
+      this.setEnabled(true);
+    }
+  }
+
+  isBgmActive() {
+    return Boolean(this.enabled && this.bgmEnabled);
+  }
+
+  isSfxActive() {
+    return Boolean(this.enabled && this.sfxEnabled);
+  }
+
+  // 场景切换自适应 BGM（0.5s 平滑交叉淡入淡出）
+  setBgmScene(scene, fadeSec = 0.5) {
+    const next = scene === 'battle' ? 'battle' : scene === 'village' ? 'village' : null;
+    this._targetBgmScene = next;
+    if (this._bgmUnlocked) {
+      this._syncBgmPlayback(fadeSec);
+    }
+  }
+
+  getBgmScene() {
+    return this._targetBgmScene;
+  }
+
+  _syncBgmPlayback(fadeSec = 0.5) {
+    const ctx = this._ctx;
+    if (!ctx || !this._bgmBus) return;
+
+    const now = ctx.currentTime;
+    const dur = Math.max(0.08, Number(fadeSec) || 0.5);
+
+    if (!this._canPlayBgm() || ctx.state !== 'running') {
+      try {
+        this._bgmBus.gain.cancelScheduledValues(now);
+        this._bgmBus.gain.setValueAtTime(Math.max(0.0001, this._bgmBus.gain.value), now);
+        this._bgmBus.gain.linearRampToValueAtTime(0.0001, now + Math.min(0.28, dur));
+      } catch {}
+      this._stopBgmScheduler();
+      return;
+    }
+
+    // 拉起 BGM 总线音量（明显低于战斗音效 0.58，保持舒适背景层次）
+    const BGM_LEVEL = 0.24;
+    try {
+      this._bgmBus.gain.cancelScheduledValues(now);
+      this._bgmBus.gain.setValueAtTime(Math.max(0.0001, this._bgmBus.gain.value), now);
+      this._bgmBus.gain.linearRampToValueAtTime(BGM_LEVEL, now + dur);
+    } catch {}
+
+    const target = this._targetBgmScene;
+    const other = target === 'village' ? 'battle' : 'village';
+
+    // 取消对方待执行的停表
+    if (this._bgmFadeStopTimers[target]) {
+      clearTimeout(this._bgmFadeStopTimers[target]);
+      this._bgmFadeStopTimers[target] = null;
+    }
+
+    // 如果新轨道尚未激活，初始化其节拍起点
+    if (this._activeBgmScene !== target) {
+      this._bgmNextTime[target] = now + 0.04;
+      this._bgmStep[target] = 0;
+    }
+
+    // 0.5 秒平滑交叉淡入淡出
+    const tGain = this._trackGains[target];
+    const oGain = this._trackGains[other];
+    if (tGain) {
+      tGain.gain.cancelScheduledValues(now);
+      tGain.gain.setValueAtTime(Math.max(0.0001, tGain.gain.value), now);
+      tGain.gain.linearRampToValueAtTime(1.0, now + dur);
+    }
+    if (oGain) {
+      oGain.gain.cancelScheduledValues(now);
+      oGain.gain.setValueAtTime(Math.max(0.0001, oGain.gain.value), now);
+      oGain.gain.linearRampToValueAtTime(0.0001, now + dur);
+    }
+
+    this._activeBgmScene = target;
+    this._startBgmScheduler();
+  }
+
+  _startBgmScheduler() {
+    if (this._bgmTimer || typeof setInterval === 'undefined') return;
+    this._bgmTimer = setInterval(() => this._pumpBgmNotes(), 65);
+    this._pumpBgmNotes();
+  }
+
+  _stopBgmScheduler() {
+    if (this._bgmTimer) {
+      clearInterval(this._bgmTimer);
+      this._bgmTimer = null;
+    }
+  }
+
+  _pumpBgmNotes() {
+    const ctx = this._ctx;
+    if (!ctx || ctx.state !== 'running' || !this._canPlayBgm()) {
+      this._stopBgmScheduler();
+      return;
+    }
+    const lookAhead = 0.22;
+    const now = ctx.currentTime;
+    const active = this._activeBgmScene;
+    if (!active) return;
+
+    if (active === 'village') {
+      const stepDur = 60 / 104 / 2; // 八分音符 ≈ 0.288s，轻快舒缓
+      if (this._bgmNextTime.village < now - 0.1) this._bgmNextTime.village = now + 0.03;
+      while (this._bgmNextTime.village < now + lookAhead) {
+        this._scheduleVillageStep(ctx, this._bgmStep.village, this._bgmNextTime.village, stepDur);
+        this._bgmStep.village = (this._bgmStep.village + 1) % 32;
+        this._bgmNextTime.village += stepDur;
+      }
+    } else if (active === 'battle') {
+      const stepDur = 60 / 134 / 2; // 紧凑八分音符 ≈ 0.224s，热血冲锋
+      if (this._bgmNextTime.battle < now - 0.1) this._bgmNextTime.battle = now + 0.03;
+      while (this._bgmNextTime.battle < now + lookAhead) {
+        this._scheduleBattleStep(ctx, this._bgmStep.battle, this._bgmNextTime.battle, stepDur);
+        this._bgmStep.battle = (this._bgmStep.battle + 1) % 32;
+        this._bgmNextTime.battle += stepDur;
+      }
+    }
+  }
+
+  _bgmNote(ctx, dest, { type = 'triangle', freq = 440, t = 0, dur = 0.2, gain = 0.12, attack = 0.01, filterFreq = 2200, filterEnd = null, detune = 0 }) {
+    if (!dest || !Number.isFinite(freq) || freq <= 20) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (detune) osc.detune.setValueAtTime(detune, t);
+
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + Math.min(attack, dur * 0.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    if (filterFreq) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(filterFreq, t);
+      if (filterEnd) f.frequency.exponentialRampToValueAtTime(Math.max(120, filterEnd), t + dur);
+      osc.connect(f);
+      f.connect(g);
+    } else {
+      osc.connect(g);
+    }
+
+    g.connect(dest);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  }
+
+  _bgmPerc(ctx, dest, kind, t) {
+    if (!dest) return;
+    if (kind === 'kick') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(132, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    } else if (kind === 'snare') {
+      const src = ctx.createBufferSource();
+      src.buffer = this._getNoiseBuffer(ctx);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(1850, t);
+      f.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      src.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      src.start(t);
+      src.stop(t + 0.13);
+    } else if (kind === 'hat') {
+      const src = ctx.createBufferSource();
+      src.buffer = this._getNoiseBuffer(ctx);
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.setValueAtTime(6200, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.055, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+      src.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      src.start(t);
+      src.stop(t + 0.06);
+    } else if (kind === 'softTick') {
+      const src = ctx.createBufferSource();
+      src.buffer = this._getNoiseBuffer(ctx);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(3400, t);
+      f.Q.value = 2.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.032, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.038);
+      src.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      src.start(t);
+      src.stop(t + 0.05);
+    }
+  }
+
+  // 主城晴天建城曲节拍调度：轻快阳光拨弦 + 温暖赛博合成垫音 + 轻缓律动
+  _scheduleVillageStep(ctx, step, t, stepDur) {
+    const dest = this._trackGains.village;
+    if (!dest) return;
+
+    // 1) 每 8 步铺一层温暖柔和赛博合成垫音（双音微失谐，不吵耐听）
+    if (step % 8 === 0) {
+      const chord = VILLAGE_CHORDS[(step / 8) | 0];
+      const padDur = stepDur * 7.8;
+      for (const note of chord) {
+        this._bgmNote(ctx, dest, {
+          type: 'sine',
+          freq: midiToFreq(note),
+          t,
+          dur: padDur,
+          gain: 0.045,
+          attack: 0.18,
+          filterFreq: 1350,
+        });
+      }
+    }
+
+    // 2) 清脆阳光拨弦分解（木吉他 / 电子马林巴感）
+    const arpMidi = VILLAGE_ARP[step];
+    if (arpMidi) {
+      this._bgmNote(ctx, dest, {
+        type: 'triangle',
+        freq: midiToFreq(arpMidi),
+        t,
+        dur: stepDur * 1.15,
+        gain: 0.072,
+        attack: 0.006,
+        filterFreq: 2600,
+        filterEnd: 950,
+      });
+    }
+
+    // 3) 晴天主旋律拨弦（温暖带轻微铃音泛音）
+    const melMidi = VILLAGE_MELODY[step];
+    if (melMidi) {
+      this._bgmNote(ctx, dest, {
+        type: 'triangle',
+        freq: midiToFreq(melMidi),
+        t,
+        dur: stepDur * 1.75,
+        gain: 0.135,
+        attack: 0.008,
+        filterFreq: 3100,
+        filterEnd: 1100,
+      });
+      this._bgmNote(ctx, dest, {
+        type: 'sine',
+        freq: midiToFreq(melMidi + 12),
+        t,
+        dur: stepDur * 0.9,
+        gain: 0.032,
+        attack: 0.005,
+        filterFreq: 3600,
+      });
+    }
+
+    // 4) 轻柔弹性低音 + 极轻节拍律动
+    const bassMidi = VILLAGE_BASS[step];
+    if (bassMidi) {
+      this._bgmNote(ctx, dest, {
+        type: 'sine',
+        freq: midiToFreq(bassMidi),
+        t,
+        dur: stepDur * 1.9,
+        gain: 0.145,
+        attack: 0.012,
+        filterFreq: 420,
+      });
+    }
+    if (step % 4 === 2) {
+      this._bgmPerc(ctx, dest, 'softTick', t);
+    }
+  }
+
+  // 攻城 / 守城战斗曲节拍调度：紧凑赛博鼓点 + 驱动贝斯 + 铜管合成器冲锋主旋律
+  _scheduleBattleStep(ctx, step, t, stepDur) {
+    const dest = this._trackGains.battle;
+    if (!dest) return;
+
+    // 1) 赛博战鼓律动（Kick + Snare + 紧凑闭镲）
+    if (step % 4 === 0 || step % 8 === 6) {
+      this._bgmPerc(ctx, dest, 'kick', t);
+    }
+    if (step % 4 === 2) {
+      this._bgmPerc(ctx, dest, 'snare', t);
+    }
+    if (step % 2 === 1) {
+      this._bgmPerc(ctx, dest, 'hat', t);
+    }
+
+    // 2) 紧凑驱动脉冲合成贝斯
+    const bassMidi = BATTLE_BASS[step];
+    if (bassMidi) {
+      this._bgmNote(ctx, dest, {
+        type: 'sawtooth',
+        freq: midiToFreq(bassMidi),
+        t,
+        dur: stepDur * 0.86,
+        gain: 0.115,
+        attack: 0.006,
+        filterFreq: 680,
+        filterEnd: 240,
+      });
+    }
+
+    // 3) 铜管合成器垫和弦（每小节强拍推进）
+    if (step % 8 === 0) {
+      const chord = BATTLE_CHORDS[(step / 8) | 0];
+      for (const note of chord) {
+        this._bgmNote(ctx, dest, {
+          type: 'sawtooth',
+          freq: midiToFreq(note),
+          t,
+          dur: stepDur * 6.5,
+          gain: 0.042,
+          attack: 0.05,
+          filterFreq: 1450,
+          filterEnd: 820,
+        });
+      }
+    }
+
+    // 4) 激昂赛博铜管主旋律（双层失谐锯齿+三角，冲锋感十足但不刺耳）
+    const leadMidi = BATTLE_LEAD[step];
+    if (leadMidi) {
+      const f = midiToFreq(leadMidi);
+      this._bgmNote(ctx, dest, {
+        type: 'sawtooth',
+        freq: f,
+        t,
+        dur: stepDur * 1.45,
+        gain: 0.085,
+        attack: 0.015,
+        filterFreq: 2100,
+        filterEnd: 1150,
+        detune: -5,
+      });
+      this._bgmNote(ctx, dest, {
+        type: 'triangle',
+        freq: f,
+        t,
+        dur: stepDur * 1.55,
+        gain: 0.105,
+        attack: 0.012,
+        filterFreq: 2400,
+        detune: 5,
+      });
     }
   }
 
@@ -167,7 +724,7 @@ class SoundEngine {
   }
 
   play(sfxName) {
-    if (!this.enabled || !sfxName) return;
+    if (!this.enabled || !this.sfxEnabled || !sfxName) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
 
@@ -282,21 +839,18 @@ class SoundEngine {
 
         // ---- 2.0 新增赛博之城专属音效 ----
         case 'shopRoll':
-          // 全息刷牌流光声
           this._noise(ctx, { start: 0, dur: 0.1, gain: 0.11, filterType: 'bandpass', freq: 1800, freqEnd: 3600, q: 2.0 });
           this._tone(ctx, { type: 'sine', f0: 640, f1: 980, start: 0.02, dur: 0.06, gain: 0.12 });
           this._tone(ctx, { type: 'sine', f0: 880, f1: 1320, start: 0.07, dur: 0.07, gain: 0.11 });
           break;
 
         case 'heroBuy':
-          // 弈子入队清脆霓虹锁定和弦
           this._tone(ctx, { type: 'triangle', f0: 587.33, start: 0, dur: 0.11, gain: 0.16 });
           this._tone(ctx, { type: 'sine', f0: 880, start: 0.045, dur: 0.15, gain: 0.17 });
           this._tone(ctx, { type: 'sine', f0: 1174.66, start: 0.09, dur: 0.22, gain: 0.15 });
           break;
 
         case 'starUp':
-          // 华丽三连升星和弦（金铲铲三合一高燃爽感）
           this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0, dur: 0.16, gain: 0.18 });
           this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.075, dur: 0.18, gain: 0.19 });
           this._tone(ctx, { type: 'triangle', f0: 783.99, start: 0.15, dur: 0.22, gain: 0.2 });
@@ -306,7 +860,6 @@ class SoundEngine {
           break;
 
         case 'hackGlitch':
-          // 黑客入侵电子故障音（可控响度，炫酷不刺耳）
           this._tone(ctx, { type: 'square', f0: 1240, f1: 310, start: 0, dur: 0.045, gain: 0.09, filterFreq: 2400 });
           this._noise(ctx, { start: 0.03, dur: 0.08, gain: 0.13, filterType: 'bandpass', freq: 2600, freqEnd: 900, q: 3.0 });
           this._tone(ctx, { type: 'sawtooth', f0: 480, f1: 1520, start: 0.06, dur: 0.06, gain: 0.09, filterFreq: 2800 });
@@ -314,7 +867,6 @@ class SoundEngine {
           break;
 
         case 'skillCast':
-          // 高能大招释放音（蓄能跃升 + 重击落音）
           this._tone(ctx, { type: 'sine', f0: 280, f1: 1120, start: 0, dur: 0.15, gain: 0.17 });
           this._tone(ctx, { type: 'triangle', f0: 560, f1: 1480, start: 0.02, dur: 0.14, gain: 0.13 });
           this._tone(ctx, { type: 'sine', f0: 170, f1: 52, start: 0.12, dur: 0.24, gain: 0.25 });
@@ -322,20 +874,17 @@ class SoundEngine {
           break;
 
         case 'laser':
-          // 锐利圣银/轨道激光扫频
           this._tone(ctx, { type: 'sawtooth', f0: 1950, f1: 420, start: 0, dur: 0.12, gain: 0.11, filterFreq: 3200 });
           this._tone(ctx, { type: 'sine', f0: 1320, f1: 360, start: 0, dur: 0.13, gain: 0.13 });
           break;
 
         case 'lightning':
-          // 高压电弧连锁噼啪声
           this._noise(ctx, { start: 0, dur: 0.11, gain: 0.16, filterType: 'highpass', freq: 2400 });
           this._tone(ctx, { type: 'sawtooth', f0: 1480, f1: 620, start: 0, dur: 0.07, gain: 0.09, filterFreq: 3400 });
           this._tone(ctx, { type: 'triangle', f0: 980, f1: 1860, start: 0.045, dur: 0.08, gain: 0.09 });
           break;
 
         case 'arenaWin':
-          // 赛博弈战竞技场合成波胜利号角
           this._tone(ctx, { type: 'sine', f0: 130.81, f1: 98, start: 0, dur: 0.28, gain: 0.22 });
           this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0.02, dur: 0.14, gain: 0.18 });
           this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.12, dur: 0.14, gain: 0.19 });
@@ -346,7 +895,6 @@ class SoundEngine {
           break;
 
         case 'horn':
-          // 经典部落出征号角（云雾散开露出敌方城堡时吹响：清脆铜管五度上行）
           this._tone(ctx, { type: 'sawtooth', f0: 293.66, f1: 293.66, start: 0, dur: 0.17, gain: 0.12, attack: 0.015, filterFreq: 1650 });
           this._tone(ctx, { type: 'triangle', f0: 293.66, start: 0, dur: 0.18, gain: 0.16, attack: 0.012 });
           this._tone(ctx, { type: 'sawtooth', f0: 440, f1: 440, start: 0.14, dur: 0.18, gain: 0.13, attack: 0.015, filterFreq: 2100 });
@@ -357,13 +905,11 @@ class SoundEngine {
           break;
 
         case 'cloudWhoosh':
-          // 柔和白云合拢/散开微风声
           this._noise(ctx, { start: 0, dur: 0.34, gain: 0.11, filterType: 'bandpass', freq: 520, freqEnd: 1180, q: 0.9 });
           this._tone(ctx, { type: 'sine', f0: 220, f1: 340, start: 0, dur: 0.26, gain: 0.05, attack: 0.06 });
           break;
 
         case 'alarm':
-          // 第 1 幕敌军侦察小怪来袭战术警报双响（醒目不刺耳）
           this._tone(ctx, { type: 'sawtooth', f0: 540, f1: 760, start: 0, dur: 0.18, gain: 0.12, attack: 0.01, filterFreq: 1900 });
           this._tone(ctx, { type: 'triangle', f0: 540, f1: 760, start: 0, dur: 0.18, gain: 0.14, attack: 0.01 });
           this._tone(ctx, { type: 'sawtooth', f0: 540, f1: 820, start: 0.24, dur: 0.22, gain: 0.13, attack: 0.01, filterFreq: 2100 });
@@ -371,7 +917,6 @@ class SoundEngine {
           break;
 
         case 'clearObstacle':
-          // 清理草坪障碍物：木石拆解 + 宝石叮当三连音
           this._noise(ctx, { start: 0, dur: 0.09, gain: 0.13, filterType: 'bandpass', freq: 1100, freqEnd: 480, q: 1.5 });
           this._tone(ctx, { type: 'triangle', f0: 240, f1: 130, start: 0, dur: 0.09, gain: 0.16 });
           this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.07, dur: 0.14, gain: 0.15 });

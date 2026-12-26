@@ -5,9 +5,9 @@
   "cellHeight": 224,
   "cols": 8,
   "rows": 12,
-  "anchorY": 0.871,
-  "fillRatio": 0.652,
-  "source": "hunyuan3d_rig_v10",
+  "anchorY": 0.837,
+  "fillRatio": 0.536,
+  "source": "hunyuan3d_rig_v11",
   "directions": [
     "SE",
     "SW",

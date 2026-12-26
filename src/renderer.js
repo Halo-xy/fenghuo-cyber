@@ -4107,7 +4107,7 @@ export class GameRenderer {
       this._drawSmallPill(ctx, center.wx, tagY, tagText, '#ef4444');
     }
 
-    // 单位落地/奔跑微尘 + 战斗弹道 + 英雄大招光效 + 伤害飘字 + 日光微尘
+    // 单位落地/奔跑微尘 + 战斗弹道 + 英雄大招光效 + 世界坐标小跳字 + 日光微尘
     this._drawUnitParticles(ctx);
     this._drawBattleProjectiles(ctx, snapshot.projectiles || []);
     this._drawBattleEffects(ctx, snapshot.effects || []);
@@ -4115,7 +4115,8 @@ export class GameRenderer {
     this._drawSunMotes(ctx);
 
     ctx.restore();
-    // 屏幕层战利品飞币粒子
+    // 屏幕层：重大战报防重叠专属队列（屏幕中上方，同时最多 2 条）+ 战利品飞币粒子
+    this._drawBattleMajorFloatingQueue(ctx, snapshot.floatingTexts || []);
     this._updateAndDrawFlyTokens(ctx, dt);
   }
 
@@ -4415,36 +4416,87 @@ export class GameRenderer {
   }
 
   _drawBattleFloatingTexts(ctx, texts) {
-    // 屏幕级碰撞排重：保证任意两行飘字上下左右彻底错开，绝不糊在一起！
+    // 轨道 1（世界空间）：普通资源/伤害/经验小跳字，扩大错位半径避免压边重叠
     const placed = [];
-    const visible = texts.slice(-6);
-    for (const ft of visible) {
+    const minors = texts.filter((ft) => !ft.isMajor).slice(-5);
+    for (const ft of minors) {
       const p = clamp((ft.age || 0) / Math.max(0.1, ft.maxAge || 0.85), 0, 1);
       const pos = gridToWorld(ft.x, ft.y);
       let x = pos.wx;
-      let y = pos.wy - 30 - (ft.stackOffsetPx || 0) - p * 32;
+      let y = pos.wy - 30 - (ft.stackOffsetPx || 0) - p * 34;
 
-      for (let tries = 0; tries < 6; tries++) {
-        const hit = placed.find((o) => Math.abs(o.x - x) < 58 && Math.abs(o.y - y) < 20);
+      for (let tries = 0; tries < 8; tries++) {
+        const hit = placed.find((o) => Math.abs(o.x - x) < 76 && Math.abs(o.y - y) < 24);
         if (!hit) break;
-        y = hit.y - 21;
-        x += (tries % 2 === 0 ? 1 : -1) * 14;
+        y = hit.y - 25;
+        x += (tries % 2 === 0 ? 1 : -1) * 18;
       }
       placed.push({ x, y });
 
       ctx.save();
-      ctx.globalAlpha = p < 0.70 ? 1 : (1 - p) / 0.30;
-      ctx.font = ft.isMajor
-        ? '800 14.5px "PingFang SC", "Microsoft YaHei", sans-serif'
-        : '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.globalAlpha = p < 0.72 ? 1 : (1 - p) / 0.28;
+      ctx.font = '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.0;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeText(ft.text || '', x, y);
       ctx.fillStyle = ft.color || '#fef08a';
       ctx.fillText(ft.text || '', x, y);
       ctx.restore();
     }
+  }
+
+  _drawBattleMajorFloatingQueue(ctx, texts) {
+    // 轨道 2（屏幕空间中上方专属队列）：重大战报（首星/摧毁大本营/英雄大招/击破首领）
+    // 同时最多显示 2 条，垂直严格拉开 36px 间距，彻底告别与地图小数字互相压边！
+    const majors = texts.filter((ft) => ft.isMajor).slice(-2);
+    if (majors.length === 0) return;
+
+    const baseX = this.viewW * 0.5;
+    const baseY = this.viewH < 430 ? 74 : 96;
+    const rowGap = 36;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+
+    for (let idx = 0; idx < majors.length; idx++) {
+      const ft = majors[idx];
+      const p = clamp((ft.age || 0) / Math.max(0.1, ft.maxAge || 1.25), 0, 1);
+      const enterScale = p < 0.14 ? 0.86 + (p / 0.14) * 0.14 : 1;
+      const alpha = p < 0.76 ? 1 : (1 - p) / 0.24;
+      const slideUp = p * 10;
+      const cy = baseY + idx * rowGap - slideUp;
+      const label = ft.text || '';
+      const textW = Math.min(this.viewW * 0.76, ctx.measureText(label).width);
+      const pillW = textW + 28;
+      const pillH = 27;
+      const accent = ft.color || '#fbbf24';
+
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.translate(baseX, cy);
+      ctx.scale(enterScale, enterScale);
+
+      // 精致半透深底胶囊 + 霓虹亮边
+      const r = pillH * 0.5;
+      ctx.beginPath();
+      ctx.roundRect(-pillW * 0.5, -pillH * 0.5, pillW, pillH, r);
+      ctx.fillStyle = 'rgba(22, 16, 12, 0.84)';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.strokeText(label, 0, 0.5);
+      ctx.fillStyle = accent;
+      ctx.fillText(label, 0, 0.5);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   _drawSunMotes(ctx) {

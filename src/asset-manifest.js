@@ -188,16 +188,16 @@ export const BUILDING_VISUAL_META = {
   builderhut: { drawW: 64, anchorY: 0.78 },
   tavern: { drawW: 68, anchorY: 0.79 },
   goldmine: { drawW: 66, anchorY: 0.78 },
-  collector: { drawW: 60, heightScale: 0.90, anchorY: 0.79 },
+  collector: { drawW: 60, anchorY: 0.79 },
   goldstorage: { drawW: 64, anchorY: 0.78 },
   elixirstorage: { drawW: 64, anchorY: 0.79 },
   barracks: { drawW: 70, anchorY: 0.79 },
   lab: { drawW: 70, anchorY: 0.79 },
   wall: { drawW: 39, anchorY: 0.74 },
   cannon: { drawW: 66, anchorY: 0.77 },
-  archertower: { drawW: 60, heightScale: 0.86, anchorY: 0.84 },
+  archertower: { drawW: 54, anchorY: 0.84 },
   mortar: { drawW: 66, anchorY: 0.78 },
-  wizardtower: { drawW: 60, heightScale: 0.88, anchorY: 0.84 },
+  wizardtower: { drawW: 55, anchorY: 0.84 },
 };
 
 // 保持 v5-demo 兼容导出

@@ -23,12 +23,32 @@ export function isForceLandscape() {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('force-landscape');
 }
 
-export function syncForceLandscape() {
+/**
+ * 判断当前是否聚焦在文本输入框（防止手机弹出软键盘导致 innerHeight 骤缩误触发横竖屏翻转）
+ */
+export function isTextInputFocused() {
+  if (typeof document === 'undefined') return false;
+  const ae = document.activeElement;
+  if (!ae) return false;
+  const tag = String(ae.tagName || '').toUpperCase();
+  if (tag === 'TEXTAREA') return true;
+  if (tag === 'INPUT') {
+    const type = String(ae.type || 'text').toLowerCase();
+    return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file'].includes(type);
+  }
+  return Boolean(ae.isContentEditable);
+}
+
+export function syncForceLandscape(opts = {}) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const root = document.documentElement;
+  // 软键盘焦点保护：输入部落名或粘贴存档码期间锁定当前 force-landscape 状态与舞台尺寸，不随键盘弹出乱跳
+  if (!opts.ignoreInputFocus && isTextInputFocused()) {
+    return root.classList.contains('force-landscape');
+  }
   const vw = Math.round(window.innerWidth || 0);
   const vh = Math.round(window.innerHeight || 0);
   const force = shouldForceLandscape(vw, vh);
-  const root = document.documentElement;
   root.classList.toggle('force-landscape', force);
   if (force) {
     root.style.setProperty('--stage-w', `${vh}px`);

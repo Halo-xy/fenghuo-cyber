@@ -11,18 +11,28 @@
   <meta name="format-detection" content="telephone=no" />
   <title>烽火部落 · 赛博之城</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233d822a' stroke='%23fbbf24' stroke-width='4'/%3E%3Cpath d='M32 10L52 22v18L32 54 12 40V22z' fill='%23b45309' stroke='%23fef08a' stroke-width='3'/%3E%3Cpolygon points='32,18 44,32 32,46 20,32' fill='%2322d3ee' stroke='%23fef9c3' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/ui/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/ui/icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script>
     (function () {
+      function isInputFocusedBoot() {
+        var ae = document.activeElement;
+        if (!ae) return false;
+        var tag = (ae.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(ae.isContentEditable);
+      }
       function syncForceLandscapeBoot() {
+        var root = document.documentElement;
+        if (isInputFocusedBoot()) {
+          return root.classList.contains('force-landscape');
+        }
         var vw = Math.round(window.innerWidth || 0);
         var vh = Math.round(window.innerHeight || 0);
         var coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
         var touch = Number(navigator.maxTouchPoints || 0) > 0;
         var mobileUa = /Android|iPhone|iPad|iPod|Mobile|MicroMessenger|QQ/i.test(navigator.userAgent || '');
         var force = (coarse || touch || mobileUa) && vw > 0 && vh > vw * 1.02;
-        var root = document.documentElement;
         root.classList.toggle('force-landscape', force);
         if (force) {
           root.style.setProperty('--stage-w', vh + 'px');
@@ -31,6 +41,7 @@
           root.style.removeProperty('--stage-w');
           root.style.removeProperty('--stage-h');
         }
+        return force;
       }
       window.__syncForceLandscape = syncForceLandscapeBoot;
       syncForceLandscapeBoot();

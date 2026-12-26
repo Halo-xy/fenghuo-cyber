@@ -2848,8 +2848,8 @@ export class UIController {
   // ---- 6. 系统设置与存档 ----
   _renderSettingsModal(state) {
     this._setModalHeader('系统设置与存档', 'settings');
-    const audioOn = this.actions.isAudioEnabled();
-    const saveCode = exportSaveCode(state);
+    const bgmOn = this.actions.isBgmEnabled ? this.actions.isBgmEnabled() : this.actions.isAudioEnabled();
+    const sfxOn = this.actions.isSfxEnabled ? this.actions.isSfxEnabled() : this.actions.isAudioEnabled();
     const saveMeta = typeof getSaveMeta === 'function' ? getSaveMeta() : null;
     const dualReady = Boolean(saveMeta?.hasPrimary && saveMeta?.hasBackup);
     const savedTimeText = saveMeta?.lastSavedAt
@@ -2895,29 +2895,42 @@ export class UIController {
         </div>
 
         <div class="p-card">
-          <div class="item-actions-row">
-            <div>
-              <div class="item-title">部落赛博音效</div>
-              <div class="item-desc">合成英雄大招、升星进化、炮火与打怪音效</div>
+          <div class="item-title">声音与配乐</div>
+          <div class="settings-audio-grid">
+            <div class="item-actions-row settings-audio-row">
+              <div>
+                <div class="settings-sub-title">背景音乐</div>
+                <div class="item-desc">主城晴天建城曲与攻城激昂战曲自动切换</div>
+              </div>
+              <button type="button" class="game-btn ${bgmOn ? 'btn-green' : 'btn-red'} btn-sm" data-action="toggleBgmInModal">
+                ${bgmOn ? '已开启' : '已关闭'}
+              </button>
             </div>
-            <button type="button" class="game-btn ${audioOn ? 'btn-green' : 'btn-red'} btn-sm" data-action="toggleAudioInModal">
-              ${audioOn ? '已开启' : '已静音'}
-            </button>
+            <div class="item-actions-row settings-audio-row">
+              <div>
+                <div class="settings-sub-title">游戏音效</div>
+                <div class="item-desc">英雄大招、升星、炮火与建造交互音效</div>
+              </div>
+              <button type="button" class="game-btn ${sfxOn ? 'btn-green' : 'btn-red'} btn-sm" data-action="toggleSfxInModal">
+                ${sfxOn ? '已开启' : '已静音'}
+              </button>
+            </div>
           </div>
         </div>
 
         <div class="p-card">
           <div class="save-card-head">
-            <div class="item-title">存档备份与迁移</div>
+            <div class="item-title">存档备份与跨端同步</div>
             <span class="save-status-badge ${dualReady ? 'is-ready' : ''}">
               <span class="save-status-dot"></span>
               本地双重实时存档 · 已开启
             </span>
           </div>
-          <div class="save-meta-sub">${escapeHtml(saveMetaHint)}；更换手机或电脑时可一键复制进度码迁移。</div>
+          <div class="save-meta-sub">${escapeHtml(saveMetaHint)}；手机与电脑换机随时一键同步部落。</div>
           <div class="save-actions-row">
             <button type="button" class="game-btn btn-blue btn-sm" data-action="copySave">复制进度码</button>
-            <button type="button" class="game-btn btn-green btn-sm" data-action="toggleImportSave">${this._saveImportOpen ? '收起输入框' : '导入进度码'}</button>
+            <button type="button" class="game-btn btn-green btn-sm" data-action="pasteImportSave">粘贴恢复进度</button>
+            <button type="button" class="game-btn btn-amber btn-sm" data-action="toggleImportSave">${this._saveImportOpen ? '收起输入框' : '手动粘贴'}</button>
           </div>
           <div id="save-import-wrap" class="save-import-wrap ${this._saveImportOpen ? '' : 'hidden'}">
             <textarea id="save-code-box" class="save-textarea" spellcheck="false" placeholder="在此粘贴另一台设备复制的进度码，再点击下方确认导入"></textarea>
@@ -2925,6 +2938,7 @@ export class UIController {
               <button type="button" class="game-btn btn-amber btn-sm" data-action="importSave">确认导入进度</button>
             </div>
           </div>
+          <div class="pwa-install-tip">💡 手机浏览器点「添加到主屏幕」，即可全屏无地址栏秒开畅玩。</div>
         </div>
 
         <div class="info-box">
@@ -3054,6 +3068,39 @@ export class UIController {
         this.actions.onToggleAudio();
         this.renderActiveModal(true);
         break;
+      case 'toggleBgmInModal':
+        this.actions.onToggleBgm?.();
+        this.renderActiveModal(true);
+        break;
+      case 'toggleSfxInModal':
+        this.actions.onToggleSfx?.();
+        this.renderActiveModal(true);
+        break;
+      case 'pasteImportSave': {
+        this.actions.onUiTap();
+        const openManualBox = (hintMsg) => {
+          this._saveImportOpen = true;
+          this.renderActiveModal(true);
+          setTimeout(() => document.getElementById('save-code-box')?.focus(), 50);
+          if (hintMsg) this.showToast(hintMsg, 'info');
+        };
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(
+            (txt) => {
+              const cleaned = String(txt || '').trim();
+              if (!cleaned) {
+                openManualBox('剪贴板为空，请在下方长按粘贴进度码');
+                return;
+              }
+              this.actions.onImportSave(cleaned);
+            },
+            () => openManualBox('请长按下方输入框粘贴进度码，再点确认导入')
+          );
+        } else {
+          openManualBox('请长按下方输入框粘贴进度码，再点确认导入');
+        }
+        break;
+      }
       case 'renameVillage': {
         const inp = document.getElementById('settings-village-name');
         if (inp) this.actions.onRenameVillage?.(inp.value);

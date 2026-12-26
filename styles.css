@@ -7847,3 +7847,191 @@ html.force-landscape body.theme-clan-3 .rstar:nth-child(2) {
   font-size: 42px !important;
   margin-top: -4px !important;
 }
+
+/* ==========================================================================
+   v11 精品收口：战场出兵卡槽精致阳光赛博规范 + 手机双横屏安全区 & 触控热区优化
+   ========================================================================== */
+
+/* 1. 彻底告别未派小兵刺眼纯白块：统一阳光赛博柔和渐变压边卡底 */
+body.theme-clan-3 .deploy-bar-wrap {
+  background: linear-gradient(180deg, rgba(28, 37, 56, 0.90) 0%, rgba(16, 23, 38, 0.95) 100%) !important;
+  border: 1.8px solid rgba(56, 189, 248, 0.58) !important;
+  box-shadow: 0 10px 28px rgba(4, 10, 24, 0.56), inset 0 1px 0 rgba(254, 243, 199, 0.22) !important;
+}
+
+/* 小兵卡：温暖浅天青 + 柔和琥珀渐变底板（绝不使用纯白底） */
+body.theme-clan-3 .deploy-card {
+  background: linear-gradient(168deg, #d7f1ff 0%, #bae0f7 52%, #e8d5ae 100%) !important;
+  border: 2px solid #38bdf8 !important;
+  border-bottom: 4px solid #0369a1 !important;
+  box-shadow: 0 4px 10px rgba(8, 22, 42, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  color: #16273c !important;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
+  min-width: 82px;
+  touch-action: manipulation;
+}
+
+/* 法术卡：奥术青紫柔光底板 */
+body.theme-clan-3 .deploy-card.card-spell {
+  background: linear-gradient(168deg, #e7dcff 0%, #c9b5fb 54%, #a8c7f7 100%) !important;
+  border-color: #a855f7 !important;
+  border-bottom-color: #6b21a8 !important;
+}
+
+/* 英雄卡：按 1~5 费品质配柔和流光色边 + 暖金赛博底板 */
+body.theme-clan-3 .deploy-card.card-hero {
+  background: linear-gradient(168deg, #f8eccb 0%, #e7d2a4 56%, #cfe5f5 100%) !important;
+}
+body.theme-clan-3 .deploy-card.card-hero.cost-1 {
+  border-color: #94a3b8 !important;
+  border-bottom-color: #475569 !important;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.36), inset 0 0 8px rgba(148, 163, 184, 0.28) !important;
+}
+body.theme-clan-3 .deploy-card.card-hero.cost-2 {
+  border-color: #34d399 !important;
+  border-bottom-color: #047857 !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.32), inset 0 0 10px rgba(52, 211, 153, 0.25) !important;
+}
+body.theme-clan-3 .deploy-card.card-hero.cost-3 {
+  border-color: #38bdf8 !important;
+  border-bottom-color: #0369a1 !important;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.36), inset 0 0 10px rgba(56, 189, 248, 0.26) !important;
+}
+body.theme-clan-3 .deploy-card.card-hero.cost-4 {
+  border-color: #c084fc !important;
+  border-bottom-color: #7e22ce !important;
+  box-shadow: 0 4px 14px rgba(192, 132, 252, 0.40), inset 0 0 10px rgba(192, 132, 252, 0.28) !important;
+}
+body.theme-clan-3 .deploy-card.card-hero.cost-5 {
+  background: linear-gradient(168deg, #fef0c2 0%, #f7d584 55%, #d6e9f8 100%) !important;
+  border-color: #fbbf24 !important;
+  border-bottom-color: #b45309 !important;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.55), inset 0 0 12px rgba(254, 240, 138, 0.45) !important;
+}
+
+body.theme-clan-3 .deploy-card .card-avatar {
+  background: radial-gradient(circle at 50% 44%, rgba(254, 249, 195, 0.46) 0%, rgba(56, 189, 248, 0.26) 58%, rgba(23, 42, 69, 0.36) 100%) !important;
+  border: 1.2px solid rgba(56, 189, 248, 0.42) !important;
+}
+
+/* 选中态：清晰上浮 + 鎏金电光双层外发光 */
+body.theme-clan-3 .deploy-card.is-selected {
+  background: linear-gradient(170deg, #fef3b7 0%, #fcd34d 54%, #bae6fd 100%) !important;
+  border-color: #fffbeb !important;
+  border-bottom-color: #d97706 !important;
+  box-shadow: 0 0 0 2.5px #f59e0b, 0 0 16px rgba(56, 189, 248, 0.58), 0 8px 18px rgba(180, 83, 9, 0.42) !important;
+  transform: translateY(-5px) scale(1.03) !important;
+}
+
+/* 已派完态：柔灰半透不刺眼 */
+body.theme-clan-3 .deploy-card.is-empty {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.52) 0%, rgba(100, 116, 139, 0.58) 100%) !important;
+  border-color: rgba(148, 163, 184, 0.55) !important;
+  border-bottom-color: rgba(71, 85, 105, 0.65) !important;
+  opacity: 0.50 !important;
+  filter: saturate(0.28) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+body.theme-clan-3 .deploy-card .card-name {
+  color: #16273c !important;
+  font-weight: 900 !important;
+}
+
+/* 2. 设置面板双独立声音开关与 PWA 主屏幕极简贴士 */
+.settings-audio-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.settings-audio-row {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(146, 102, 52, 0.25);
+}
+.settings-audio-row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.settings-sub-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #3b2410;
+}
+.pwa-install-tip {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.10);
+  border: 1px solid rgba(14, 165, 233, 0.30);
+  color: #0c4a6e;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 3. 手机灵动岛/刘海屏与底部手势条安全区全面校准（竖握强横屏 + 物理横屏双态零裁切） */
+html.force-landscape body.theme-clan-3 .top-hud,
+html.force-landscape body.theme-clan-3 .battle-top {
+  padding-top: max(6px, calc(var(--sat) + 4px)) !important;
+  padding-left: max(12px, calc(var(--sal) + 8px)) !important;
+  padding-right: max(12px, calc(var(--sar) + 8px)) !important;
+}
+html.force-landscape body.theme-clan-3 .bottom-hud {
+  padding-left: max(12px, calc(var(--sal) + 8px)) !important;
+  padding-right: max(12px, calc(var(--sar) + 8px)) !important;
+  padding-bottom: max(8px, calc(var(--sab) + 6px)) !important;
+}
+html.force-landscape body.theme-clan-3 .battle-bottom {
+  padding-left: max(10px, calc(var(--sal) + 6px)) !important;
+  padding-right: max(10px, calc(var(--sar) + 6px)) !important;
+  padding-bottom: max(6px, calc(var(--sab) + 4px)) !important;
+}
+html.force-landscape body.theme-clan-3 .side-quick-stack {
+  right: max(12px, calc(var(--sar) + 8px)) !important;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  body.theme-clan-3 .top-hud,
+  body.theme-clan-3 .battle-top {
+    padding-top: max(6px, calc(var(--sat) + 4px)) !important;
+    padding-left: max(14px, calc(var(--sal) + 10px)) !important;
+    padding-right: max(14px, calc(var(--sar) + 10px)) !important;
+  }
+  body.theme-clan-3 .bottom-hud {
+    padding-left: max(14px, calc(var(--sal) + 10px)) !important;
+    padding-right: max(14px, calc(var(--sar) + 10px)) !important;
+    padding-bottom: max(8px, calc(var(--sab) + 6px)) !important;
+  }
+  body.theme-clan-3 .battle-bottom {
+    padding-left: max(12px, calc(var(--sal) + 8px)) !important;
+    padding-right: max(12px, calc(var(--sar) + 8px)) !important;
+    padding-bottom: max(6px, calc(var(--sab) + 4px)) !important;
+  }
+  body.theme-clan-3 .side-quick-stack {
+    right: max(14px, calc(var(--sar) + 10px)) !important;
+  }
+  /* 手机矮横屏触控热区优化：单手大拇指轻松点到建筑操作钮与底部导航 */
+  body.theme-clan-3 .bcard-actions .game-btn {
+    min-height: 34px !important;
+    padding: 6px 12px !important;
+  }
+  body.theme-clan-3 .dock-btn {
+    min-width: 70px !important;
+    min-height: 52px !important;
+  }
+  body.theme-clan-3 .attack-cta-btn {
+    min-width: 96px !important;
+    min-height: 62px !important;
+  }
+}
+
+/* 4. 封面副标题胶囊与提示文字清晰度微调 */
+.splash-ribbon {
+  margin-top: 8px !important;
+}
+.splash-status {
+  color: #f8fafc !important;
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.85) !important;
+}

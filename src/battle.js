@@ -1277,45 +1277,75 @@ export class BattleEngine {
   _addFloatingText(x, y, text, color, maxAge = 0.90) {
     const str = String(text || '').trim();
     if (!str) return;
-    const isMajor = /【|！|★|经验|击破|首领/.test(str);
-    // 节流高频小额掠夺/伤害小字，防止大本营头顶同时堆五六行字
+    // 重大战报（首星/二星/三星/摧毁大本营/首领击破/英雄大招/护盾/轨道技能）与普通资源伤害小字彻底分轨
+    const isMajor = /【|★|摧毁|大本营|首领|首星|二星|三星|护盾|轨道|分身|狂暴|EMP/.test(str);
+
+    if (isMajor) {
+      // 重大战报走屏幕中上方专属队列：去重同文并严格限制最多同时显示 2 条
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const prev = this.floatingTexts[i];
+        if (prev.isMajor && prev.text === str && prev.age < 0.65) {
+          prev.age = 0;
+          return;
+        }
+      }
+      const majors = this.floatingTexts.filter((f) => f.isMajor);
+      if (majors.length >= 2) {
+        const oldestMajorIdx = this.floatingTexts.findIndex((f) => f.isMajor);
+        if (oldestMajorIdx >= 0) this.floatingTexts.splice(oldestMajorIdx, 1);
+      }
+      this.floatingTexts.push({
+        id: this._uid('ft'),
+        x,
+        y,
+        stackOffsetPx: 0,
+        text: str,
+        color,
+        isMajor: true,
+        age: 0,
+        maxAge: Math.max(1.15, Math.min(1.55, maxAge)),
+      });
+      return;
+    }
+
+    // 普通资源/经验/伤害小跳字：合并同位置短时间连续小额数字，并扩大错位偏移
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const prev = this.floatingTexts[i];
-      if (!isMajor && prev.age < 0.38 && Math.hypot(prev.x - x, prev.y - y) < 2.2 && !prev.isMajor) {
-        // 合并同位置短时间连续小额资源数字
+      if (!prev.isMajor && prev.age < 0.42 && Math.hypot(prev.x - x, prev.y - y) < 2.6) {
         const mPrev = prev.text.match(/^\+(\d+)(.*)$/);
         const mCur = str.match(/^\+(\d+)(.*)$/);
         if (mPrev && mCur && mPrev[2] === mCur[2]) {
           prev.text = `+${Number(mPrev[1]) + Number(mCur[1])}${mCur[2]}`;
-          prev.age = Math.min(prev.age, 0.12);
+          prev.age = Math.min(prev.age, 0.10);
           return;
         }
         return;
       }
     }
-    // 严格控制同屏飘字上限（最多 6 条），优先淘汰旧的小字
-    if (this.floatingTexts.length >= 6) {
-      const minorIdx = this.floatingTexts.findIndex((f) => !f.isMajor);
-      this.floatingTexts.splice(minorIdx >= 0 ? minorIdx : 0, 1);
+    const minors = this.floatingTexts.filter((f) => !f.isMajor);
+    if (minors.length >= 5) {
+      const oldestMinorIdx = this.floatingTexts.findIndex((f) => !f.isMajor);
+      if (oldestMinorIdx >= 0) this.floatingTexts.splice(oldestMinorIdx, 1);
     }
     let stackCount = 0;
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const prev = this.floatingTexts[i];
-      if (prev.age < 0.70 && Math.hypot(prev.x - x, prev.y - y) < 2.8) {
+      if (!prev.isMajor && prev.age < 0.72 && Math.hypot(prev.x - x, prev.y - y) < 3.4) {
         stackCount += 1;
       }
     }
-    const spreadX = stackCount > 0 ? (stackCount % 2 === 0 ? 1 : -1) * Math.min(1.15, 0.42 * stackCount) : 0;
+    const spreadDir = stackCount % 2 === 0 ? 1 : -1;
+    const spreadX = stackCount > 0 ? spreadDir * Math.min(1.85, 0.72 * stackCount) : 0;
     this.floatingTexts.push({
       id: this._uid('ft'),
       x: x + spreadX,
-      y: y - (isMajor ? 0.35 : 0),
-      stackOffsetPx: Math.min(68, stackCount * 22 + (isMajor ? 14 : 0)),
+      y,
+      stackOffsetPx: Math.min(84, stackCount * 28),
       text: str,
       color,
-      isMajor,
+      isMajor: false,
       age: 0,
-      maxAge: isMajor ? Math.min(1.1, maxAge) : Math.min(0.78, maxAge),
+      maxAge: Math.min(0.84, maxAge),
     });
   }
 
