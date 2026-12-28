@@ -59,6 +59,7 @@ import {
   upgradeTroop,
   getSquadHeroes,
   rollHeroShop,
+  toggleHeroShopLock,
   buyHeroOffer,
   sellHero,
   toggleHeroInSquad,
@@ -627,7 +628,7 @@ function enterGameFromSplash() {
       onRevealed: () => {
         syncVillageUiNow();
         // 进城后再静默后台预加载敌方地图、高阶大本营与酒馆英雄/怪物动作表，绝不拖慢首屏
-        setTimeout(() => app.renderer?.preloadStage2?.(), 320);
+        setTimeout(() => app.renderer?.preloadStage2?.(app.state), 320);
         if (app.state && app.state.tutorialStep < 99) {
           app.introTimer = setTimeout(() => {
             beginIntroAct1Sequence();
@@ -2025,7 +2026,22 @@ const actions = {
     syncVillageUiNow();
   },
 
-  // ---- 弈子酒馆 ----
+  // ---- 弈子酒馆（刷牌 / 锁店 / 按需加载胸像与动作表） ----
+  onToggleShopLock: () => {
+    const res = readResult(toggleHeroShopLock(app.state));
+    if (!res.ok) return;
+    audio.play('tap');
+    app.ui.showToast(res.data?.locked ? '已锁定当前商店卡池（防误刷）' : '已解锁商店卡池，可自由刷新', 'info');
+    app.ui.renderActiveModal(true);
+  },
+
+  onEnsureHeroPortraits: (heroIds = []) => {
+    if (!Array.isArray(heroIds)) return;
+    for (const hid of heroIds) {
+      app.renderer?.ensureHeroAssets?.(hid, { includeSheet: false });
+    }
+  },
+
   onRollHeroShop: (useChip) => {
     const res = readResult(rollHeroShop(app.state, useChip));
     if (!res.ok) {
@@ -2042,6 +2058,11 @@ const actions = {
     if (!res.ok) {
       showErrorThrottled(res.reason || '无法招募该弈子');
       return;
+    }
+    const boughtHid = res.data?.hero?.heroId;
+    if (boughtHid) {
+      // 按需异步加载刚招募英雄的 8×12 真 3D 动作表，主城巡逻与攻城即刻流畅播放！
+      app.renderer?.ensureHeroAssets?.(boughtHid, { includeSheet: true });
     }
     const merged = res.data?.merged || [];
     if (merged.length > 0) {
@@ -2091,6 +2112,34 @@ const actions = {
   onStartMoveBuilding: (bid) => beginMoveBuilding(bid),
   onCancelPlacement: () => cancelPlacement(),
   onConfirmPlacement: () => confirmPlacement(),
+
+  onQuickWallRow: (buildingId) => {
+    const b = app.state.buildings.find((x) => x.id === buildingId);
+    app.selectedBuildingId = null;
+    beginBuildPlacement('wall');
+    if (b && app.placement) {
+      // 优先沿着已有城墙延伸方向继续连铺（如横排续横、竖排续竖），再兜底相邻空位
+      const baseDirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      const hasWallAt = (x, y) => app.state.buildings.some((w) => w.type === 'wall' && w.x === x && w.y === y);
+      const dirs = [
+        ...baseDirs.filter(([dx, dy]) => hasWallAt(b.x - dx, b.y - dy)),
+        ...baseDirs.filter(([dx, dy]) => !hasWallAt(b.x - dx, b.y - dy)),
+      ];
+      for (const [dx, dy] of dirs) {
+        const nx = b.x + dx;
+        const ny = b.y + dy;
+        if (canPlaceBuilding(app.state.buildings, nx, ny, 1, null, app.state.obstacles)) {
+          app.placement.gx = nx;
+          app.placement.gy = ny;
+          app.placement.valid = true;
+          app.placement.lastWallPos = { gx: b.x, gy: b.y };
+          break;
+        }
+      }
+      app.ui.showToast('已进入城墙连铺：直接点按或滑动草坪连续摆放！', 'info');
+      syncVillageUiNow();
+    }
+  },
 
   onRemoveWall: (buildingId) => {
     const b = app.state.buildings.find((x) => x.id === buildingId);

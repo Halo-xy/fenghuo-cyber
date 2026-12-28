@@ -1,0 +1,91 @@
+{
+  "unitId": "veigar",
+  "source": "hunyuan3d_rig_v14",
+  "cols": 8,
+  "rows": 12,
+  "cellWidth": 224,
+  "cellHeight": 224,
+  "frameW": 224,
+  "frameH": 224,
+  "anchorY": 0.85,
+  "directions": [
+    "SE",
+    "SW",
+    "NE",
+    "NW"
+  ],
+  "clips": {
+    "idle_SE": {
+      "row": 0,
+      "frames": 8,
+      "fps": 8,
+      "loop": true
+    },
+    "idle_SW": {
+      "row": 1,
+      "frames": 8,
+      "fps": 8,
+      "loop": true
+    },
+    "idle_NE": {
+      "row": 2,
+      "frames": 8,
+      "fps": 8,
+      "loop": true
+    },
+    "idle_NW": {
+      "row": 3,
+      "frames": 8,
+      "fps": 8,
+      "loop": true
+    },
+    "walk_SE": {
+      "row": 4,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "walk_SW": {
+      "row": 5,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "walk_NE": {
+      "row": 6,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "walk_NW": {
+      "row": 7,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "attack_SE": {
+      "row": 8,
+      "frames": 8,
+      "fps": 14,
+      "loop": false
+    },
+    "attack_SW": {
+      "row": 9,
+      "frames": 8,
+      "fps": 14,
+      "loop": false
+    },
+    "attack_NE": {
+      "row": 10,
+      "frames": 8,
+      "fps": 14,
+      "loop": false
+    },
+    "attack_NW": {
+      "row": 11,
+      "frames": 8,
+      "fps": 14,
+      "loop": false
+    }
+  }
+}

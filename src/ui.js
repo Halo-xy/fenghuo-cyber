@@ -11,7 +11,10 @@ import {
   TROOPS,
   SPELLS,
   HEROES,
+  HERO_ORDER,
+  HERO_INTERACT_LINES,
   TRAITS,
+  TRAIT_ORDER,
   ROLES,
   ROLE_ORDER,
   LEAGUES,
@@ -217,6 +220,8 @@ export class UIController {
     this.activeModal = null; // { kind, tab }
     this.selectedTraitDetailId = null;
     this.tavernRoleFilter = 'all';
+    this.codexCostFilter = 'all';
+    this.codexTraitFilter = 'all';
     this._rotateHintDismissed = false;
     this._sceneTransitionTimer = null;
     this.lastBattleCardSig = '';
@@ -341,6 +346,8 @@ export class UIController {
       battleTip: document.getElementById('battle-tip'),
       battleDeployWrap: document.getElementById('battle-deploy-wrap'),
       battleDeployCards: document.getElementById('battle-deploy-cards'),
+      btnDeployScrollL: document.getElementById('btn-deploy-scroll-l'),
+      btnDeployScrollR: document.getElementById('btn-deploy-scroll-r'),
       battleDefenseBar: document.getElementById('battle-defense-bar'),
       defenseStatusText: document.getElementById('defense-status-text'),
       defenseBaseFill: document.getElementById('defense-base-fill'),
@@ -499,6 +506,7 @@ export class UIController {
       else if (act === 'finish') this.actions.onInstantFinish(bid);
       else if (act === 'collect') this.actions.onCollectOne(bid);
       else if (act === 'removeWall') this.actions.onRemoveWall(bid);
+      else if (act === 'quickWallRow') this.actions.onQuickWallRow?.(bid);
       else if (act === 'clearObstacle') this.actions.onClearObstacle?.(bid);
       else if (act === 'openArmy') this.openModal('army', 'train');
       else if (act === 'openLab') this.openModal('army', 'research');
@@ -512,6 +520,14 @@ export class UIController {
       const id = card.getAttribute('data-card-id');
       const uid = card.getAttribute('data-card-uid') || '';
       this.actions.onSelectBattleCard({ kind, id, uid });
+    });
+
+    on(this.el.battleDeployCards, 'scroll', () => this._syncDeployScrollHints());
+    on(this.el.btnDeployScrollL, 'click', () => {
+      this.el.battleDeployCards?.scrollBy({ left: -170, behavior: 'smooth' });
+    });
+    on(this.el.btnDeployScrollR, 'click', () => {
+      this.el.battleDeployCards?.scrollBy({ left: 170, behavior: 'smooth' });
     });
   }
 
@@ -1022,6 +1038,7 @@ export class UIController {
     buttons.push(`<button class="game-btn btn-slate" data-baction="move" data-bid="${b.id}" type="button">移动</button>`);
 
     if (b.type === 'wall' && !busy) {
+      buttons.push(`<button class="game-btn btn-green" data-baction="quickWallRow" data-bid="${b.id}" type="button">连铺城墙</button>`);
       buttons.push(`<button class="game-btn btn-red" data-baction="removeWall" data-bid="${b.id}" type="button">拆除</button>`);
     }
 
@@ -1585,12 +1602,17 @@ export class UIController {
 
     this.el.battleLootNums.classList.remove('hidden');
     if (this.el.battleLootTagG) this.el.battleLootTagG.classList.toggle('hidden', !isDefense);
-    this.el.battleLootGold.textContent = formatNum(
-      isDefense ? snapshot.totalLootGold || 0 : snapshot.lootedGold || 0
-    );
-    this.el.battleLootElixir.textContent = formatNum(
-      isDefense ? snapshot.totalLootElixir || 0 : snapshot.lootedElixir || 0
-    );
+    if (isDefense) {
+      this.el.battleLootGold.textContent = formatNum(snapshot.totalLootGold || 0);
+      this.el.battleLootElixir.textContent = formatNum(snapshot.totalLootElixir || 0);
+    } else {
+      const totG = Math.max(0, Math.floor(snapshot.totalLootGold || 0));
+      const totE = Math.max(0, Math.floor(snapshot.totalLootElixir || 0));
+      const gotG = Math.max(0, Math.floor(snapshot.lootedGold || 0));
+      const gotE = Math.max(0, Math.floor(snapshot.lootedElixir || 0));
+      this.el.battleLootGold.textContent = totG > 0 ? `${formatCompact(gotG)}/${formatCompact(totG)}` : formatNum(gotG);
+      this.el.battleLootElixir.textContent = totE > 0 ? `${formatCompact(gotE)}/${formatCompact(totE)}` : formatNum(gotE);
+    }
 
     const isScout = snapshot.mode === 'attack' && !snapshot.battleStarted;
     if (isScout) {
@@ -1755,10 +1777,27 @@ export class UIController {
       return;
     }
 
+    const shortDeployName = (e) => {
+      if (e.kind === 'hero') {
+        const parts = String(e.name || '').split('·');
+        return parts.length > 1 ? parts[parts.length - 1] : e.name;
+      }
+      if (e.kind === 'troop') {
+        const map = { barbarian: '能源兵', archer: '光箭兵', wallbreaker: '拆墙兵' };
+        return map[e.id] || e.name;
+      }
+      if (e.kind === 'spell') {
+        const map = { rage: '狂暴', heal: '治疗' };
+        return map[e.id] || e.name;
+      }
+      return e.name;
+    };
+
     this.el.battleDeployCards.innerHTML = entries
       .map((e) => {
         const myKey = e.kind === 'hero' ? `hero:${e.uid || e.id}` : `${e.kind}:${e.id}`;
         const isSel = selKey === myKey && e.count > 0;
+        const label = shortDeployName(e);
         if (e.kind === 'hero') {
           const hRole = HEROES[e.id]?.roleClass || 'assassin';
           return `
@@ -1768,13 +1807,13 @@ export class UIController {
               data-card-kind="hero"
               data-card-id="${e.id}"
               data-card-uid="${e.uid}"
+              title="${escapeHtml(e.name)}"
             >
               <span class="card-role-tag">${getRoleBadgeHtml(hRole, true)}</span>
-              <span class="card-level">${starString(e.star)}</span>
               <span class="card-count">${e.count > 0 ? starString(e.star) : '已派'}</span>
               <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
               ${e.count <= 0 ? '<span class="hero-deployed-ribbon">已上阵</span>' : ''}
-              <span class="card-name">${escapeHtml(e.name)}</span>
+              <span class="card-name">${escapeHtml(label)}</span>
             </button>
           `;
         }
@@ -1789,16 +1828,33 @@ export class UIController {
             class="deploy-card ${isSpell ? 'card-spell' : `role-card-${tRole}`} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
             data-card-kind="${e.kind}"
             data-card-id="${e.id}"
+            title="${escapeHtml(e.name)}"
           >
             ${roleTagHtml}
             ${lvHtml}
             <span class="card-count">×${e.count}</span>
             <span class="card-avatar">${icon}</span>
-            <span class="card-name">${escapeHtml(e.name)}</span>
+            <span class="card-name">${escapeHtml(label)}</span>
           </button>
         `;
       })
       .join('');
+    requestAnimationFrame(() => this._syncDeployScrollHints());
+  }
+
+  _syncDeployScrollHints() {
+    const sc = this.el.battleDeployCards;
+    const btnL = this.el.btnDeployScrollL;
+    const btnR = this.el.btnDeployScrollR;
+    if (!sc || !btnL || !btnR) return;
+    const overflow = sc.scrollWidth - sc.clientWidth;
+    if (overflow <= 8) {
+      btnL.classList.add('hidden');
+      btnR.classList.add('hidden');
+      return;
+    }
+    btnL.classList.toggle('hidden', sc.scrollLeft <= 6);
+    btnR.classList.toggle('hidden', sc.scrollLeft >= overflow - 6);
   }
 
   _renderBattleTraitsBar(traits) {
@@ -1855,6 +1911,7 @@ export class UIController {
 
   openModal(kind, tab = null) {
     const defaultTabs = {
+      tavern: 'shop',
       shop: 'resource',
       army: 'train',
       attack: 'campaign',
@@ -1924,7 +1981,7 @@ export class UIController {
     this.el.modalFooter.classList.add('hidden');
     this.el.modalFooter.innerHTML = '';
 
-    if (kind === 'tavern') this._renderTavernModal(state);
+    if (kind === 'tavern') this._renderTavernModal(state, tab);
     else if (kind === 'shop') this._renderShopModal(state, tab);
     else if (kind === 'army') this._renderArmyModal(state, tab);
     else if (kind === 'attack') this._renderAttackModal(state, tab);
@@ -1957,17 +2014,39 @@ export class UIController {
     }
   }
 
-  // ---- 0. 英雄酒馆（金铲铲 S14 赛博之城英雄 + 四大职业分类筛选 + 横屏双栏舒展视图！） ----
-  _renderTavernModal(state) {
-    this._setModalHeader('赛博英雄酒馆', 'tavern');
+  // ---- 0. 英雄酒馆（20位金铲铲 S14 赛博之城英雄 · 5卡刷牌+锁店 + 20英雄图鉴） ----
+  _renderTavernModal(state, tab = 'shop') {
+    const activeTab = tab || 'shop';
+    this._setModalHeader(
+      '赛博英雄酒馆',
+      'tavern',
+      [
+        { id: 'shop', label: '招募与编队' },
+        { id: 'codex', label: '20英雄图鉴' },
+      ],
+      activeTab
+    );
+    if (activeTab === 'codex') {
+      this._renderHeroCodexTab(state);
+      return;
+    }
+
     const squad = getSquadHeroes(state);
     const squadLimit = getHeroSquadLimit(state);
     const squadSet = new Set(state.heroSquad || []);
     const bench = state.heroBench || [];
     const traits = getActiveSquadTraits(state);
-    const shop = state.shop || { offers: [], freeRerolls: 0 };
+    const shop = state.shop || { offers: [], freeRerolls: 0, locked: false };
+    const isLocked = Boolean(shop.locked);
     const rollCost = getShopRollCost(state);
     const curFilter = this.tavernRoleFilter || 'all';
+
+    // 仅按需预加载当前酒馆中实际展示的英雄胸像（~45KB/张，绝不拉取未拥有动作表）
+    const visibleHeroIds = new Set([
+      ...bench.map((h) => h.heroId),
+      ...(shop.offers || []).map((o) => o.heroId),
+    ]);
+    this.actions.onEnsureHeroPortraits?.(Array.from(visibleHeroIds));
 
     // 统计出战阵容四大职业分布，给出清晰直白的阵容诊断
     const roleCounts = { tank: 0, assassin: 0, marksman: 0, mage: 0 };
@@ -2149,11 +2228,11 @@ export class UIController {
           </div>
           <div class="bench-grid">${benchCardsHtml}</div>
         </div>
-        <div class="tavern-col-right shop-offers-section">
+        <div class="tavern-col-right shop-offers-section ${isLocked ? 'is-shop-locked' : ''}">
           ${hackedBanner}
-          <div class="tavern-section-title" style="margin-bottom:5px;">
-            <span>招募大厅</span>
-            <span class="tavern-sec-sub">三张同星自动升星</span>
+          <div class="tavern-section-title" style="margin-bottom:4px;">
+            <span>招募大厅 · 5选1${isLocked ? ' <b class="shop-locked-pill">已锁定</b>' : ''}</span>
+            <span class="tavern-sec-sub">3张同英雄自动升星</span>
           </div>
           <div class="shop-offers-list">${offersHtml}</div>
         </div>
@@ -2161,19 +2240,22 @@ export class UIController {
     `;
 
     this.el.modalFooter.classList.remove('hidden');
+    const lockFooterBtn = `<button type="button" class="game-btn ${isLocked ? 'btn-amber' : 'btn-slate'} btn-sm btn-tavern-lock" data-action="toggleShopLock" title="${isLocked ? '点击解锁商店刷新' : '锁定商店防止误刷心仪高费卡'}">${isLocked ? '🔒 解锁商店' : '🔓 锁定商店'}</button>`;
     if (rollCost.freeRerolls > 0) {
       this.el.modalFooter.innerHTML = `
         <div class="tavern-roll-meta">
           <span class="tavern-roll-free">免费刷新剩余 <b>${rollCost.freeRerolls}</b> 次</span>
         </div>
-        <button type="button" class="game-btn btn-amber btn-sm btn-tavern-roll" data-action="rollShop" data-chip="0">
-          ${getIconSvg('reroll', 14)} 免费刷新卡池
+        ${lockFooterBtn}
+        <button type="button" class="game-btn btn-amber btn-sm btn-tavern-roll ${isLocked ? 'is-disabled' : ''}" data-action="rollShop" data-chip="0">
+          ${getIconSvg('reroll', 14)} ${isLocked ? '商店已锁定' : '免费刷新卡池'}
         </button>
       `;
     } else {
-      const canGold = (state.gold || 0) >= rollCost.costGold;
-      const canChip = (state.chips || 0) >= rollCost.costChips;
+      const canGold = !isLocked && (state.gold || 0) >= rollCost.costGold;
+      const canChip = !isLocked && (state.chips || 0) >= rollCost.costChips;
       this.el.modalFooter.innerHTML = `
+        ${lockFooterBtn}
         <button type="button" class="game-btn btn-amber btn-sm ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
           ${getIconSvg('reroll', 14)} 金币刷牌 (${rollCost.costGold})
         </button>
@@ -2182,6 +2264,165 @@ export class UIController {
         </button>
       `;
     }
+  }
+
+  _renderHeroCodexTab(state) {
+    const codex = state.heroCodex || {};
+    const ownedMap = { ...codex };
+    for (const h of state.heroBench || []) {
+      if (HEROES[h.heroId]) ownedMap[h.heroId] = Math.max(ownedMap[h.heroId] || 0, h.star || 1);
+    }
+    const unlockedCount = HERO_ORDER.filter((hid) => (ownedMap[hid] || 0) > 0).length;
+    const costFilter = this.codexCostFilter || 'all';
+    const traitFilter = this.codexTraitFilter || 'all';
+
+    const filteredIds = HERO_ORDER.filter((hid) => {
+      const cfg = HEROES[hid];
+      if (!cfg) return false;
+      if (costFilter !== 'all' && String(cfg.cost) !== String(costFilter)) return false;
+      if (traitFilter !== 'all' && !(cfg.traits || []).includes(traitFilter)) return false;
+      return true;
+    });
+
+    // 仅按需拉取当前筛出的 512x512 胸像 WebP
+    this.actions.onEnsureHeroPortraits?.(filteredIds);
+
+    const costBtns = [
+      { id: 'all', label: '全部费用' },
+      { id: '1', label: '1费' },
+      { id: '2', label: '2费' },
+      { id: '3', label: '3费' },
+      { id: '4', label: '4费' },
+      { id: '5', label: '5费' },
+    ]
+      .map(
+        (c) =>
+          `<button type="button" class="codex-filter-chip ${String(costFilter) === c.id ? 'is-active' : ''} ${c.id !== 'all' ? `cost-chip-${c.id}` : ''}" data-action="filterCodexCost" data-cost="${c.id}">${c.label}</button>`
+      )
+      .join('');
+
+    const traitBtns = [
+      { id: 'all', label: '全部羁绊' },
+      ...TRAIT_ORDER.map((tid) => ({ id: tid, label: TRAITS[tid]?.name || tid })),
+    ]
+      .map(
+        (t) =>
+          `<button type="button" class="codex-trait-chip ${traitFilter === t.id ? 'is-active' : ''}" data-action="filterCodexTrait" data-trait="${t.id}">
+            ${t.id !== 'all' ? getTraitIconSvg(t.id, 12) : ''}<span>${escapeHtml(t.label)}</span>
+          </button>`
+      )
+      .join('');
+
+    const cardsHtml = filteredIds.length
+      ? filteredIds
+          .map((hid) => {
+            const cfg = HEROES[hid];
+            const bestStar = ownedMap[hid] || 0;
+            const isUnlocked = bestStar > 0;
+            const traitTags = (cfg.traits || [])
+              .map((tid) => `<span class="codex-mini-trait">${getTraitIconSvg(tid, 10)}${escapeHtml(TRAITS[tid]?.name || tid)}</span>`)
+              .join('');
+            return `
+              <button type="button" class="codex-hero-card cost-${cfg.cost} ${isUnlocked ? 'is-unlocked' : 'is-locked'}" data-action="inspectCodexHero" data-hero="${hid}">
+                <div class="codex-card-top">
+                  <span class="codex-cost-tag">${cfg.cost}费</span>
+                  ${getRoleBadgeHtml(cfg.roleClass, true)}
+                  ${isUnlocked ? `<span class="codex-star-tag">${starString(bestStar)}</span>` : `<span class="codex-unowned-tag">未招募</span>`}
+                </div>
+                <div class="codex-portrait-box">${getHeroPortraitSvg(hid, 74)}</div>
+                <div class="codex-hero-name">${escapeHtml(cfg.name)}</div>
+                <div class="codex-traits-row">${traitTags}</div>
+              </button>
+            `;
+          })
+          .join('')
+      : `<div style="grid-column:1/-1;text-align:center;padding:18px;color:#64748b;font-size:12px;">该筛选条件下暂无英雄，可切回「全部」查看全部 20 位赛博英雄</div>`;
+
+    this.el.modalBody.innerHTML = `
+      <div class="codex-header-bar">
+        <div class="codex-progress-title">赛博之城全英雄图鉴 · 已点亮 <b>${unlockedCount} / ${HERO_ORDER.length}</b> 位</div>
+        <div class="codex-progress-sub">点击任一英雄卡片可查看专属大招、3 档星级属性与羁绊详情</div>
+      </div>
+      <div class="codex-filter-row">${costBtns}</div>
+      <div class="codex-trait-row">${traitBtns}</div>
+      <div class="codex-hero-grid">${cardsHtml}</div>
+    `;
+  }
+
+  showHeroDetailOverlay(heroId, bestStar = 0) {
+    const cfg = HEROES[heroId];
+    if (!cfg) return;
+    this.actions.onEnsureHeroPortraits?.([heroId]);
+    const meta = COST_META[cfg.cost] || COST_META[1];
+    const quotes = HERO_INTERACT_LINES[heroId] || [];
+    const traitsHtml = (cfg.traits || [])
+      .map((tid) => {
+        const td = TRAITS[tid];
+        if (!td) return '';
+        return `
+          <div class="codex-detail-trait">
+            <div class="codex-detail-trait-head">${getTraitIconSvg(tid, 15)} <b>${escapeHtml(td.name)}</b> <span>(${td.thresholds.join('/')})</span></div>
+            <div class="codex-detail-trait-desc">${escapeHtml(td.desc)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const starsRows = (cfg.stars || [])
+      .map(
+        (s) => `
+        <tr class="${bestStar === s.star ? 'is-best-star' : ''}">
+          <td><b>${starString(s.star)}</b></td>
+          <td>${s.hp}</td>
+          <td>${s.dps}</td>
+          <td>${s.skillPower}</td>
+          <td>${s.shield > 0 ? s.shield : '-'}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    this.el.overlayCard.classList.remove('is-naming-stele');
+    this.el.overlayCard.innerHTML = `
+      <div class="codex-detail-card cost-${cfg.cost}">
+        <div class="codex-detail-head">
+          <div class="codex-detail-avatar">${getHeroPortraitSvg(heroId, 96)}</div>
+          <div class="codex-detail-meta">
+            <div class="codex-detail-name-row">
+              <h3>${escapeHtml(cfg.name)}</h3>
+              <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}66;">${cfg.cost}费</span>
+              ${getRoleBadgeHtml(cfg.roleClass, false)}
+            </div>
+            <div class="codex-detail-sub">${escapeHtml(cfg.role || cfg.title || '')} · 射程 ${cfg.range} · 蓝条 ${cfg.startMana}/${cfg.maxMana} · ${bestStar > 0 ? `最高 ${starString(bestStar)}` : '尚未招募'}</div>
+            ${quotes[0] ? `<div class="codex-detail-quote">“${escapeHtml(quotes[0])}”</div>` : ''}
+          </div>
+        </div>
+        <div class="codex-detail-skill">
+          <div class="codex-detail-skill-title">专属大招 · ${escapeHtml(cfg.skillName)}</div>
+          <div class="codex-detail-skill-desc">${escapeHtml(cfg.skillDesc)}</div>
+        </div>
+        <table class="codex-star-table">
+          <thead><tr><th>星级</th><th>生命值</th><th>秒伤</th><th>大招威力</th><th>护盾</th></tr></thead>
+          <tbody>${starsRows}</tbody>
+        </table>
+        <div class="codex-detail-traits">${traitsHtml}</div>
+        <div class="result-actions" style="margin-top:10px;">
+          <button type="button" class="game-btn btn-amber" id="btn-codex-detail-close" style="min-width:140px;">返回图鉴</button>
+        </div>
+      </div>
+    `;
+    this.el.overlayBackdrop.classList.remove('hidden');
+    document.body.classList.add('is-modal-open');
+    this.el.overlayBackdrop.onclick = (e) => {
+      if (e.target === this.el.overlayBackdrop) {
+        this.actions.onUiTap?.();
+        this.hideOverlay();
+      }
+    };
+    document.getElementById('btn-codex-detail-close')?.addEventListener('click', () => {
+      this.actions.onUiTap?.();
+      this.hideOverlay();
+    });
   }
 
   // ---- 1. 建造商店 ----
@@ -2868,7 +3109,7 @@ export class UIController {
         <div class="p-card" style="border-color:rgba(14,165,233,0.55);background:linear-gradient(135deg,rgba(240,249,255,0.95),rgba(255,251,235,0.95));">
           <div class="item-actions-row">
             <div>
-              <div class="item-title">${state.__isDemoSandbox ? '当前正处于「新开场剧情试玩」' : '体验新开场剧情（不覆盖原存档）'}</div>
+              <div class="item-title">${state.__isDemoSandbox ? '当前正处于「新开场剧情试玩」' : '体验新开场剧情（保原档）'}</div>
               <div class="item-desc">
                 ${
                   state.__isDemoSandbox
@@ -2981,6 +3222,33 @@ export class UIController {
         this.tavernRoleFilter = btn.getAttribute('data-role') || 'all';
         this.actions.onUiTap();
         this.renderActiveModal(false);
+        break;
+      }
+      case 'toggleShopLock': {
+        this.actions.onToggleShopLock?.();
+        break;
+      }
+      case 'filterCodexCost': {
+        this.codexCostFilter = btn.getAttribute('data-cost') || 'all';
+        this.actions.onUiTap();
+        this.renderActiveModal(false);
+        break;
+      }
+      case 'filterCodexTrait': {
+        this.codexTraitFilter = btn.getAttribute('data-trait') || 'all';
+        this.actions.onUiTap();
+        this.renderActiveModal(false);
+        break;
+      }
+      case 'inspectCodexHero': {
+        const hid = btn.getAttribute('data-hero');
+        const st = this.actions.getState();
+        let best = st?.heroCodex?.[hid] || 0;
+        for (const h of st?.heroBench || []) {
+          if (h.heroId === hid) best = Math.max(best, h.star || 1);
+        }
+        this.actions.onUiTap();
+        this.showHeroDetailOverlay(hid, best);
         break;
       }
       case 'restartTutorial':
@@ -3504,6 +3772,7 @@ export class UIController {
 
   hideOverlay() {
     this.el.overlayBackdrop.classList.add('hidden');
+    this.el.overlayBackdrop.onclick = null;
     this.el.overlayCard?.classList.remove('is-naming-stele');
     document.body.classList.toggle('is-modal-open', this.isModalOpen());
   }

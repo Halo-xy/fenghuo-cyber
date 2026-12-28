@@ -299,6 +299,11 @@ function createAssetBank({ deferAll = false } = {}) {
     if (src) loadOnce(`hero:${heroId}`, src, (res) => { bank.heroes[heroId] = res; });
   };
   bank.ensureUnitSheet = (unitId) => loadSheetOnce(unitId);
+  bank.ensureHeroAssets = (heroId, { includeSheet = true } = {}) => {
+    if (!heroId || !HERO_URLS[heroId]) return;
+    bank.ensureHero(heroId);
+    if (includeSheet) bank.ensureUnitSheet(heroId);
+  };
   bank.ensureTroop = (troopId) => {
     const src = TROOP_URLS[troopId];
     if (src) loadOnce(`troop:${troopId}`, src, (res) => { bank.troops[troopId] = res; });
@@ -355,9 +360,10 @@ function createAssetBank({ deferAll = false } = {}) {
     bank.ensureHero('poppy');
     req.add('hero:poppy');
 
-    // 老存档已有上阵英雄或兵营驻兵时，一并纳入首屏就绪队列，进城零空阴影
+    // 老存档已有上阵英雄或兵营驻兵时，一并纳入首屏就绪队列，进城零空阴影（严禁预拉未拥有英雄！）
     const bench = Array.isArray(state?.heroBench) ? state.heroBench : [];
-    for (const uid of Array.isArray(state?.heroSquad) ? state.heroSquad.slice(0, 3) : []) {
+    const squadIds = Array.isArray(state?.heroSquad) ? state.heroSquad.slice(0, 6) : [];
+    for (const uid of squadIds) {
       const h = bench.find((x) => x.uid === uid);
       if (h?.heroId && HERO_URLS[h.heroId]) {
         bank.ensureHero(h.heroId);
@@ -378,22 +384,45 @@ function createAssetBank({ deferAll = false } = {}) {
     bank.stage1Keys = Array.from(req);
   };
 
-  // Stage 2：进城后再静默后台预加载（敌方地图、高阶大本营、其余建筑炮台与全部英雄/小兵/怪物四向动作表）
-  bank.preloadStage2 = () => {
-    if (bank.stage2Started) return;
+  // Stage 2：进城后静默后台按需预加载（敌方地图、高阶大本营、常规建筑炮台、小兵/怪物动作表 + 仅玩家已拥有的英雄，绝不盲目全量预下载未拥有英雄的 8×12 动作表！）
+  bank.preloadStage2 = (state = null) => {
+    if (bank.stage2Started) {
+      // 若后续招募了新英雄，顺手补齐已拥有英雄的动作表
+      const bench = Array.isArray(state?.heroBench) ? state.heroBench : [];
+      for (const h of bench) {
+        if (h?.heroId && HERO_URLS[h.heroId]) {
+          bank.ensureHero(h.heroId);
+          bank.ensureUnitSheet(h.heroId);
+        }
+      }
+      return;
+    }
     bank.stage2Started = true;
     bank.ensureMap();
     bank.ensureEnemyMap();
     for (const lv of Object.keys(TOWNHALL_TIER_URLS)) bank.ensureTownhall(Number(lv));
     for (const key of Object.keys(BUILDING_URLS)) if (key !== 'townhall') bank.ensureBuilding(key);
     for (const key of Object.keys(TURRET_PART_ASSETS || {})) bank.ensureTurret(key);
-    for (const key of Object.keys(HERO_URLS)) bank.ensureHero(key);
-    const allSheets = UNIT_SPRITESHEETS || HERO_SPRITESHEETS || {};
-    for (const key of Object.keys(allSheets)) bank.ensureUnitSheet(key);
-    for (const key of Object.keys(TROOP_URLS)) bank.ensureTroop(key);
-    for (const key of Object.keys(MONSTER_URLS)) bank.ensureMonster(key);
-    for (const key of Object.keys(UNIT_URLS || {})) bank.ensureUnit(key);
+    for (const key of Object.keys(TROOP_URLS)) {
+      bank.ensureTroop(key);
+      bank.ensureUnitSheet(key);
+    }
+    for (const key of Object.keys(MONSTER_URLS)) {
+      bank.ensureMonster(key);
+      bank.ensureUnitSheet(key);
+    }
+    for (const key of Object.keys(UNIT_URLS || {})) {
+      bank.ensureUnit(key);
+      bank.ensureUnitSheet(key);
+    }
     for (const key of Object.keys(OBSTACLE_URLS || {})) bank.ensureObstacle(key);
+    const bench = Array.isArray(state?.heroBench) ? state.heroBench : [];
+    for (const h of bench) {
+      if (h?.heroId && HERO_URLS[h.heroId]) {
+        bank.ensureHero(h.heroId);
+        bank.ensureUnitSheet(h.heroId);
+      }
+    }
   };
 
   if (!deferAll) {
@@ -680,8 +709,12 @@ export class GameRenderer {
     this.assets?.preloadStage1?.(state);
   }
 
-  preloadStage2() {
-    this.assets?.preloadStage2?.();
+  preloadStage2(state = null) {
+    this.assets?.preloadStage2?.(state);
+  }
+
+  ensureHeroAssets(heroId, opts = {}) {
+    this.assets?.ensureHeroAssets?.(heroId, opts);
   }
 
   getAssetLoadProgress(state = null) {

@@ -479,8 +479,12 @@ export class BattleEngine {
       enemyExotech: 2.2,
       allyAnima: 3.0,
       enemyAnima: 3.0,
+      allyMech: 1.8,
+      enemyMech: 1.8,
       hackOrbital: this._hackMods.orbitalStrikeInterval > 0 ? Math.min(3.0, this._hackMods.orbitalStrikeInterval) : 5.5,
     };
+    this._mechDroneAnnounced = false;
+    this._cypherIntelCount = 0;
 
     // 实时战况统计（守城模式初始为 3 星满防线状态）
     this.destructionPct = 0;
@@ -808,15 +812,15 @@ export class BattleEngine {
 
   _initBasePaintedHexes() {
     const sdTier = getTraitTierLevel(this.activeTraits, 'streetdemon');
-    const totalHexes = (sdTier >= 2 ? 5 : sdTier >= 1 ? 3 : 0) + this._hackMods.extraPaintedHexes;
+    const totalHexes = (sdTier >= 2 ? 6 : sdTier >= 1 ? 3 : 0) + this._hackMods.extraPaintedHexes;
     if (totalHexes <= 0) return;
 
     const atkBonus = Math.max(
-      sdTier >= 2 ? 0.28 : sdTier >= 1 ? 0.16 : 0,
+      sdTier >= 2 ? 0.32 : sdTier >= 1 ? 0.16 : 0,
       this._hackMods.paintedAtkBonus || 0
     );
     const hpBonus = Math.max(
-      sdTier >= 2 ? 0.28 : sdTier >= 1 ? 0.16 : 0,
+      sdTier >= 2 ? 0.32 : sdTier >= 1 ? 0.16 : 0,
       this._hackMods.paintedHpBonus || 0
     );
 
@@ -1210,6 +1214,25 @@ export class BattleEngine {
     return best;
   }
 
+  _pickSyndicateKingpinUid(heroList, traitsList) {
+    if (getTraitTierLevel(traitsList, 'syndicate') <= 0) return null;
+    let best = null;
+    let bestScore = -1;
+    heroList.forEach((slot, idx) => {
+      const hid = slot.heroId || slot.id;
+      const cfg = HEROES && HEROES[hid];
+      if (!cfg || !Array.isArray(cfg.traits) || !cfg.traits.includes('syndicate')) return;
+      const star = Number(slot.star) || 1;
+      const cost = Number(cfg.cost) || 1;
+      const score = cost * 10 + star * 4;
+      if (score > bestScore) {
+        bestScore = score;
+        best = slot.uid || `hero_${idx}`;
+      }
+    });
+    return best;
+  }
+
   _rebuildSpatialGrid() {
     this._wallCellMap.fill(-1);
     this._occCellMap.fill(0);
@@ -1498,10 +1521,16 @@ export class BattleEngine {
     const slot = this.remainingHeroes.splice(idx, 1)[0];
     this.usedHeroes.push(slot);
 
-    // 赛博老大终极形态判定：基于本场全部出战英雄小队
+    // 赛博老大终极形态判定（2人最强老大进化，3人全员赛博老大同步巨化进化！）
     const allSquad = [...this.usedHeroes, ...this.remainingHeroes];
+    const cbTier = getTraitTierLevel(this.activeTraits, 'cyberboss');
     const bossUid = this._pickCyberBossChampionUid(allSquad, this.activeTraits);
-    const isCyberBossFinal = bossUid !== null && slot.uid === bossUid;
+    const slotCfg = HEROES?.[slot.heroId];
+    const isCyberBossFinal =
+      (cbTier >= 2 && Boolean(slotCfg?.traits?.includes('cyberboss'))) ||
+      (bossUid !== null && slot.uid === bossUid);
+    const kingpinUid = this._pickSyndicateKingpinUid(allSquad, this.activeTraits);
+    const isSyndicateKingpin = kingpinUid !== null && slot.uid === kingpinUid;
 
     const hero = this._spawnHeroEntity({
       uid: slot.uid,
@@ -1512,6 +1541,7 @@ export class BattleEngine {
       team: 'ally',
       traitsList: this.activeTraits,
       isCyberBossFinal,
+      isSyndicateKingpin,
       isClone: false,
     });
 
@@ -1616,12 +1646,14 @@ export class BattleEngine {
     const lv = getLevelData(def.levels, level);
     const mods = team === 'ally' && this.isBaseAssault ? this._hackMods : null;
     const spdMult = mods ? 1 + mods.globalSpeedBonus : 1;
-    const teamBastion = team === 'ally' && getTraitTierLevel(this.activeTraits, 'bastion') > 0;
+    const teamBastionTier = team === 'ally' ? getTraitTierLevel(this.activeTraits, 'bastion') : 0;
     const teamGodOfNet = team === 'ally' && getTraitTierLevel(this.activeTraits, 'godofnet') > 0;
+    const teamCypher = team === 'ally' && getTraitTierLevel(this.activeTraits, 'cypher') > 0;
     const baseAsMult =
       (teamGodOfNet ? 1.18 : 1.0) * (mods ? 1 + mods.globalAtkRateBonus : 1.0);
 
-    const auraMult = team === 'ally' ? (this.commanderAuraMult || 1) : 1;
+    const auraMult = (team === 'ally' ? (this.commanderAuraMult || 1) : 1) * (teamCypher ? 1.18 : 1.0);
+    const bastionDr = teamBastionTier >= 3 ? 0.40 : teamBastionTier === 2 ? 0.28 : teamBastionTier === 1 ? 0.16 : 0;
     const maxHp = Math.max(1, Math.round((Number(lv.hp) || 50) * auraMult));
     const dps = Math.max(1, Number(lv.dps ?? lv.damage ?? 10) * auraMult);
     const attackRate = Math.max(0.15, Number(def.attackRate ?? def.fireRate ?? 1));
@@ -1665,7 +1697,7 @@ export class BattleEngine {
       overchargeTimer: 0,
       inPaintedHex: false,
       rapidfireStacks: 0,
-      damageReduction: teamBastion ? 0.18 : 0,
+      damageReduction: bastionDr,
       omnivamp: 0,
       // 内部战斗参数与 AI 状态
       _speed: speed,
@@ -1706,45 +1738,74 @@ export class BattleEngine {
     team = 'ally',
     traitsList = [],
     isCyberBossFinal = false,
+    isSyndicateKingpin = false,
     isClone = false,
+    cloneScale = null,
   }) {
     const def = (HEROES && HEROES[heroId]) || {};
     const st = getStarData(def.stars, star);
     const heroTraits = Array.isArray(def.traits) ? def.traits : [];
 
     const isArena = this.mode === 'arena';
-    const cloneHpScale = isClone ? this._hackMods.holoCloneHpRatio || 0.58 : 1.0;
-    const cloneDpsScale = isClone ? this._hackMods.holoCloneDpsRatio || 0.62 : 1.0;
-    const bossHpMult = isCyberBossFinal ? 1.4 : 1.0;
+    const cloneHpScale = isClone ? (cloneScale ?? this._hackMods.holoCloneHpRatio ?? 0.58) : 1.0;
+    const cloneDpsScale = isClone ? (cloneScale ?? this._hackMods.holoCloneDpsRatio ?? 0.62) : 1.0;
+    const cbTier = getTraitTierLevel(traitsList, 'cyberboss');
+    const bossHpMult = isCyberBossFinal ? (cbTier >= 2 ? 1.55 : 1.40) : 1.0;
     const mods = team === 'ally' && !isArena ? this._hackMods : null;
 
+    // 12 大赛博羁绊阶梯属性加成（100% 对齐 config.js TRAITS 描述）
+    const exoTier = getTraitTierLevel(traitsList, 'exotech');
+    const bastionTier = getTraitTierLevel(traitsList, 'bastion');
+    const rapidTier = getTraitTierLevel(traitsList, 'rapidfire');
+    const techieTier = getTraitTierLevel(traitsList, 'techie');
+    const syndicateTier = getTraitTierLevel(traitsList, 'syndicate');
+    const cypherTier = getTraitTierLevel(traitsList, 'cypher');
+    const teamGodOfNet = getTraitTierLevel(traitsList, 'godofnet') > 0;
+
+    const hasExotech = heroTraits.includes('exotech') && exoTier > 0;
+    const hasBastion = heroTraits.includes('bastion') && bastionTier > 0;
+    const hasRapidfire = heroTraits.includes('rapidfire') && rapidTier > 0;
+    const hasSyndicate = heroTraits.includes('syndicate') && syndicateTier > 0;
+
     const auraMult = team === 'ally' ? (this.commanderAuraMult || 1) : 1;
+    const cypherAtkMult = cypherTier > 0 ? 1.18 : 1.0;
+    const techieSkillMult = techieTier >= 2 ? 1.55 : techieTier === 1 ? 1.25 : 1.0;
+    const kingpinPowerMult = isSyndicateKingpin && syndicateTier >= 2 ? 1.35 : 1.0;
+
     let maxHp = Math.max(80, Math.round((Number(st.hp) || 520) * cloneHpScale * bossHpMult * auraMult));
-    let dps = Math.max(15, Number(st.dps) || 55) * cloneDpsScale * auraMult;
-    let skillPower = Math.max(40, Number(st.skillPower) || dps * 2.8) * cloneDpsScale * (isCyberBossFinal ? 1.3 : 1) * auraMult;
+    let dps = Math.max(15, Number(st.dps) || 55) * cloneDpsScale * auraMult * cypherAtkMult;
+    let skillPower = Math.max(40, Number(st.skillPower) || dps * 2.8) * cloneDpsScale * (isCyberBossFinal ? 1.32 : 1) * auraMult * techieSkillMult * kingpinPowerMult;
     const attackRate = Math.max(0.35, Number(def.attackRate) || 0.9);
     const baseSpeed = Math.max(0.8, Number(def.speed) || 1.75) * (mods ? 1 + mods.globalSpeedBonus : 1);
     const range = Math.max(0.75, Number(def.range) || 1.0);
     const maxMana = Math.max(30, Number(def.maxMana) || 70);
     let startMana = Math.max(0, Number(def.startMana) || 20) + (mods ? mods.startManaBonus : 0);
 
-    // 羁绊初始数值加成（100% 对齐 config.js TRAITS 描述）
-    const hasExotech = heroTraits.includes('exotech') && getTraitTierLevel(traitsList, 'exotech') > 0;
-    const hasBastion = heroTraits.includes('bastion') && getTraitTierLevel(traitsList, 'bastion') > 0;
-    const teamBastion = getTraitTierLevel(traitsList, 'bastion') > 0;
-    const hasRapidfire = heroTraits.includes('rapidfire') && getTraitTierLevel(traitsList, 'rapidfire') > 0;
-    const teamGodOfNet = getTraitTierLevel(traitsList, 'godofnet') > 0;
-
     let startShield = 0;
-    if (hasBastion) startShield += Math.round(maxHp * 0.22);
+    if (hasBastion) {
+      const shieldPct = bastionTier >= 3 ? 0.52 : bastionTier === 2 ? 0.36 : 0.22;
+      startShield += Math.round(maxHp * shieldPct);
+    }
     if (mods && mods.heroShieldPct > 0) startShield += Math.round(maxHp * mods.heroShieldPct);
 
-    let damageReduction = teamBastion ? 0.18 : 0;
+    let damageReduction = bastionTier >= 3 ? 0.40 : bastionTier === 2 ? 0.28 : bastionTier === 1 ? 0.16 : 0;
+    const exoAsMult = hasExotech ? (exoTier >= 2 ? 1.60 : 1.32) : 1.0;
     const baseAsMult =
-      (hasExotech ? 1.35 : 1.0) *
+      exoAsMult *
       (teamGodOfNet ? 1.18 : 1.0) *
       (mods ? 1 + mods.globalAtkRateBonus : 1.0);
     const manaGenMult = (teamGodOfNet ? 1.25 : 1.0) * (mods ? mods.manaRegenMult : 1.0);
+
+    // 辛迪加暗城王冠暴击与全能吸血
+    let critChance = 0;
+    let omnivamp = mods ? mods.heroOmnivamp : 0;
+    if (isSyndicateKingpin && syndicateTier >= 1) {
+      critChance = syndicateTier >= 2 ? 0.45 : 0.35;
+      omnivamp += syndicateTier >= 2 ? 0.32 : 0.24;
+    } else if (hasSyndicate && syndicateTier >= 2) {
+      critChance = 0.45;
+      omnivamp += 0.32;
+    }
 
     const cx = isArena ? clamp(gx, 0.3, ARENA_COLS - 0.3) : clamp(gx, -0.8, GRID_SIZE + 0.8);
     const cy = isArena ? clamp(gy, 0.3, ARENA_ROWS - 0.3) : clamp(gy, -0.8, GRID_SIZE + 0.8);
@@ -1765,6 +1826,7 @@ export class BattleEngine {
       skillName: def.skillName || '赛博超频',
       isHero: true,
       isClone,
+      isSyndicateKingpin,
       star,
       level: star,
       team,
@@ -1796,7 +1858,8 @@ export class BattleEngine {
       inPaintedHex: false,
       rapidfireStacks: 0,
       damageReduction,
-      omnivamp: mods ? mods.heroOmnivamp : 0,
+      omnivamp,
+      critChance,
       // 内部战斗属性
       _speed: isArena ? baseSpeed * 0.82 : baseSpeed,
       _range: isArena ? (range >= 2.0 ? Math.min(4.2, range) : 1.05) : range,
@@ -1809,12 +1872,17 @@ export class BattleEngine {
       _baseAsMult: baseAsMult,
       _manaGenMult: manaGenMult,
       _hasRapidfire: hasRapidfire,
+      _rapidfireMaxStacks: rapidTier >= 2 ? 12 : 8,
+      _rapidfireSplash: hasRapidfire && rapidTier >= 2,
       _hasBastion: hasBastion,
       _hasStreetDemon: heroTraits.includes('streetdemon'),
-      _skillRadiusMult: isCyberBossFinal ? 1.45 : 1.0,
+      _techieTier: techieTier,
+      _skillRadiusMult: (isCyberBossFinal ? (cbTier >= 2 ? 1.65 : 1.45) : 1.0) * (isSyndicateKingpin && syndicateTier >= 2 ? 1.35 : 1.0),
       _kobukoPassiveUsed: false,
       _leonaDrTimer: 0,
-      _preferredTarget: heroId === 'poppy' || heroId === 'leona' || heroId === 'kobuko' ? 'defense' : 'any',
+      _jaxCounterTimer: 0,
+      _auroraPhaseTimer: 0,
+      _preferredTarget: ['poppy', 'jax', 'shyvana', 'leona', 'sejuani', 'kobuko', 'shaco', 'zed'].includes(heroId) ? 'defense' : 'any',
       _splash: 0,
       _wallMultiplier: 1.5 * (mods ? mods.wallDamageMult : 1),
       _resourceMultiplier: 1,
@@ -2104,8 +2172,9 @@ export class BattleEngine {
     const aliveAllies = this.troops.filter((u) => u.team === 'ally' && u.state !== 'dead' && u.hp > 0);
     if (aliveAllies.length === 0) return;
 
-    // 源计划：每 3 秒由源计划弈子向周围释放赛博线圈电击（同步打击建筑与敌方守城怪物）
-    if (getTraitTierLevel(this.activeTraits, 'exotech') > 0) {
+    // 源计划：每 3 秒由源计划弈子向周围释放赛博线圈电击（4 人范围与伤害直接翻倍！）
+    const exoTier = getTraitTierLevel(this.activeTraits, 'exotech');
+    if (exoTier > 0) {
       this._traitTimers.allyExotech -= dt;
       if (this._traitTimers.allyExotech <= 0) {
         this._traitTimers.allyExotech = 3.0;
@@ -2113,9 +2182,9 @@ export class BattleEngine {
           (u) => u.isHero && Array.isArray(u.traits) && u.traits.includes('exotech')
         );
         for (const h of exoHeroes) {
-          const r = 3.2;
+          const r = exoTier >= 2 ? 5.2 : 3.2;
           let hitAny = false;
-          const shockDmg = 52 + h.star * 32;
+          const shockDmg = (52 + h.star * 32) * (exoTier >= 2 ? 2.0 : 1.0);
           for (const b of this.buildings) {
             if (b.destroyed) continue;
             if (closestPointOnBuilding(h.x, h.y, b).dist <= r) {
@@ -2138,11 +2207,12 @@ export class BattleEngine {
       }
     }
 
-    // 幻灵战队：每 4 秒轨道武器轰击高威胁防御塔或首领机甲
-    if (getTraitTierLevel(this.activeTraits, 'animasquad') > 0) {
+    // 幻灵战队：2 人每 4 秒 / 4 人每 2.5 秒召唤幻灵轨道光束精准轰炸敌方高威胁防御塔
+    const animaTier = getTraitTierLevel(this.activeTraits, 'animasquad');
+    if (animaTier > 0) {
       this._traitTimers.allyAnima -= dt;
       if (this._traitTimers.allyAnima <= 0) {
-        this._traitTimers.allyAnima = 4.0;
+        this._traitTimers.allyAnima = animaTier >= 2 ? 2.5 : 4.0;
         const animaHeroes = aliveAllies.filter(
           (u) => u.isHero && Array.isArray(u.traits) && u.traits.includes('animasquad')
         );
@@ -2154,7 +2224,7 @@ export class BattleEngine {
             this.buildings.find((b) => !b.destroyed && b.isDefense) ||
             this.buildings.find((b) => !b.destroyed && !b.isWall);
           if (target) {
-            const strikeDmg = 95 + totalStars * 48;
+            const strikeDmg = (95 + totalStars * 48) * (animaTier >= 2 ? 1.65 : 1.0);
             const tx = target.cx !== undefined ? target.cx : target.x;
             const ty = target.cy !== undefined ? target.cy : target.y;
             if (target.isMonster) {
@@ -2162,10 +2232,80 @@ export class BattleEngine {
             } else {
               this._damageBuilding(target, strikeDmg, animaHeroes[0]);
             }
-            this._addEffect('animaStrike', tx, ty, '#38bdf8', 0.6, 1.7);
-            this._addFloatingText(tx, ty - 0.5, '幻灵轨道轰击！', '#38bdf8', 1.0);
+            if (animaTier >= 2) {
+              for (const b of this.buildings) {
+                if (b.destroyed || b === target) continue;
+                if (closestPointOnBuilding(tx, ty, b).dist <= 2.4) {
+                  this._damageBuilding(b, strikeDmg * 0.55, animaHeroes[0]);
+                }
+              }
+            }
+            this._addEffect('animaStrike', tx, ty, '#38bdf8', 0.6, animaTier >= 2 ? 2.4 : 1.7);
+            this._addFloatingText(tx, ty - 0.5, animaTier >= 2 ? '幻灵超载轰炸！' : '幻灵轨道轰击！', '#38bdf8', 1.0);
             this._pushSfx('laser', 0.1);
           }
+        }
+      }
+    }
+
+    // 魔装机神（2/3）：开战自动部署悬浮「R-080T 机神支援无人机」随军发射激光（3人升级重型熔核光束机甲炮台！）
+    const mechTier = getTraitTierLevel(this.activeTraits, 'mech');
+    if (mechTier > 0) {
+      const mechAnchor =
+        aliveAllies.find((u) => u.isHero && Array.isArray(u.traits) && u.traits.includes('mech')) ||
+        aliveAllies[0];
+      if (!this._mechDroneAnnounced && mechAnchor) {
+        this._mechDroneAnnounced = true;
+        this._addEffect('heroDeploy', mechAnchor.x, mechAnchor.y - 0.8, '#f97316', 0.65, 1.5);
+        this._addFloatingText(
+          mechAnchor.x,
+          mechAnchor.y - 0.9,
+          mechTier >= 2 ? '重型熔核机甲炮台就位！' : 'R-080T 机神无人机上线！',
+          '#fb923c',
+          1.1
+        );
+        this._pushSfx('deploy', 0.08);
+      }
+      this._traitTimers.allyMech -= dt;
+      if (this._traitTimers.allyMech <= 0 && mechAnchor) {
+        this._traitTimers.allyMech = mechTier >= 2 ? 2.2 : 2.6;
+        const target =
+          this.troops.find((u) => u.team === 'enemy' && u.isMonster && u.alerted && u.hp > 0) ||
+          this.buildings.find((b) => !b.destroyed && b.isDefense) ||
+          this.buildings.find((b) => !b.destroyed && !b.isWall);
+        if (target) {
+          const totalStars = Math.max(
+            2,
+            aliveAllies
+              .filter((u) => u.isHero && Array.isArray(u.traits) && u.traits.includes('mech'))
+              .reduce((s, h) => s + (h.star || 1), 0)
+          );
+          const ox = mechAnchor.x;
+          const oy = mechAnchor.y - 0.65;
+          const tx = target.cx !== undefined ? target.cx : target.x;
+          const ty = target.cy !== undefined ? target.cy : target.y;
+          const dmg = (mechTier >= 2 ? 155 : 88) + totalStars * (mechTier >= 2 ? 42 : 24);
+          if (target.isMonster) {
+            this._damageTroop(target, dmg, mechAnchor);
+          } else {
+            this._damageBuilding(target, dmg, mechAnchor);
+          }
+          if (mechTier >= 2) {
+            for (const b of this.buildings) {
+              if (b.destroyed || b === target) continue;
+              if (closestPointOnBuilding(tx, ty, b).dist <= 2.3) {
+                this._damageBuilding(b, dmg * 0.62, mechAnchor);
+              }
+            }
+            this._addEffect('orbitalBeam', tx, ty, '#f97316', 0.55, 2.2);
+          }
+          this._addEffect('silverLaser', tx, ty, mechTier >= 2 ? '#f97316' : '#38bdf8', 0.36, 0.55, {
+            startX: ox,
+            startY: oy,
+            targetX: tx,
+            targetY: ty,
+          });
+          this._pushSfx('laser', 0.08);
         }
       }
     }
@@ -2429,6 +2569,8 @@ export class BattleEngine {
     if (u.skillCastFlash > 0) u.skillCastFlash = Math.max(0, u.skillCastFlash - dt * 1.4);
     if (u.overchargeTimer > 0) u.overchargeTimer = Math.max(0, u.overchargeTimer - dt);
     if (u._leonaDrTimer > 0) u._leonaDrTimer = Math.max(0, u._leonaDrTimer - dt);
+    if (u._jaxCounterTimer > 0) u._jaxCounterTimer = Math.max(0, u._jaxCounterTimer - dt);
+    if (u._auroraPhaseTimer > 0) u._auroraPhaseTimer = Math.max(0, u._auroraPhaseTimer - dt);
   }
 
   _getUnitCombatMultipliers(u) {
@@ -2489,7 +2631,7 @@ export class BattleEngine {
     this._pushSfx('skillCast', 0.08);
     // 英雄大招统一走右上角专属技能播报队列，不在屏幕正中重复刷同一大招名
 
-    const applyHitAt = (unitOrBld, dmg, { trueDamage = false, stunSec = 0 } = {}) => {
+    const applyHitAt = (unitOrBld, dmg, { trueDamage = false, stunSec = 0, slowSec = 0, shredSec = 0 } = {}) => {
       if (!unitOrBld) return;
       const isUnitTarget = isArena || Boolean(unitOrBld.isMonster || unitOrBld.team === 'enemy');
       if (isUnitTarget) {
@@ -2499,8 +2641,17 @@ export class BattleEngine {
         }
       } else {
         this._damageBuilding(unitOrBld, dmg, hero);
-        if (stunSec > 0 && !unitOrBld.destroyed && unitOrBld.isDefense) {
-          unitOrBld.stunTimer = Math.max(unitOrBld.stunTimer, stunSec);
+        if (!unitOrBld.destroyed && unitOrBld.isDefense) {
+          if (stunSec > 0) unitOrBld.stunTimer = Math.max(unitOrBld.stunTimer, stunSec);
+          if (slowSec > 0) unitOrBld.slowTimer = Math.max(unitOrBld.slowTimer || 0, slowSec);
+          if (shredSec > 0) unitOrBld.armorShredTimer = Math.max(unitOrBld.armorShredTimer || 0, shredSec);
+          // 科技术士（2/4）羁绊：大招命中防御塔时令该塔攻速降低 30% 持续 4 秒（4 人附带破甲易伤）
+          if (hero._techieTier > 0) {
+            unitOrBld.slowTimer = Math.max(unitOrBld.slowTimer || 0, 4.0);
+            if (hero._techieTier >= 2) {
+              unitOrBld.armorShredTimer = Math.max(unitOrBld.armorShredTimer || 0, 4.0);
+            }
+          }
         }
       }
     };
@@ -2731,6 +2882,336 @@ export class BattleEngine {
         }
         this._addEffect('dataWave', hero.x, hero.y, '#fbbf24', 0.65, coneRadius, { angle });
         this._pushSfx('laser', 0.05);
+        break;
+      }
+
+      case 'seraphine': {
+        // 【全息音波炮】：穿透直线轰击敌方建筑/怪物，并治疗沿途友军！
+        const ang = Math.atan2(ty - hero.y, tx - hero.x);
+        const ux = Math.cos(ang);
+        const uy = Math.sin(ang);
+        const beamLen = (isArena ? 5.2 : 7.8) * rMult;
+        const halfW = 1.45 * rMult;
+        const ex = hero.x + ux * beamLen;
+        const ey = hero.y + uy * beamLen;
+        const pointOnBeam = (px, py) => {
+          const dx = px - hero.x;
+          const dy = py - hero.y;
+          const proj = dx * ux + dy * uy;
+          if (proj < -0.5 || proj > beamLen + 0.5) return false;
+          const perp = Math.abs(-dx * uy + dy * ux);
+          return perp <= halfW;
+        };
+        const cands = getTargetsInRadius(hero.x + ux * (beamLen * 0.5), hero.y + uy * (beamLen * 0.5), beamLen * 0.62 + halfW);
+        for (const c of cands) {
+          const cx = c.cx !== undefined ? c.cx : c.x;
+          const cy = c.cy !== undefined ? c.cy : c.y;
+          if (pointOnBeam(cx, cy)) applyHitAt(c, power * 1.28);
+        }
+        const healAmt = Math.round(power * 0.72);
+        for (const ally of this.troops) {
+          if (ally.team !== hero.team || ally.state === 'dead' || ally.hp <= 0) continue;
+          if (pointOnBeam(ally.x, ally.y) || Math.hypot(ally.x - hero.x, ally.y - hero.y) <= 2.4) {
+            ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+            ally.healFlash = 0.55;
+          }
+        }
+        this._addEffect('silverLaser', ex, ey, '#ec4899', 0.52, 0.9, { startX: hero.x, startY: hero.y, targetX: ex, targetY: ey });
+        this._addEffect('neekoBloom', tx, ty, '#38bdf8', 0.55, 2.2 * rMult);
+        this._pushSfx('spell', 0.05);
+        break;
+      }
+
+      case 'jax': {
+        // 【全息反击风暴】：高额反伤电盾 + 震晕周围防御塔与守军
+        this._grantShield(hero, hero._baseShieldStat * 1.3);
+        hero._jaxCounterTimer = 4.2;
+        const radius = (isArena ? 2.0 : 3.0) * rMult;
+        const hits = getTargetsInRadius(hero.x, hero.y, radius);
+        for (const hObj of hits) {
+          applyHitAt(hObj, power * 1.22, { stunSec: 1.8 });
+        }
+        this._addEffect('exotechPulse', hero.x, hero.y, '#14b8a6', 0.62, radius);
+        this._addEffect('shieldBurst', hero.x, hero.y, '#fbbf24', 0.5, radius * 0.8);
+        this._pushSfx('lightning', 0.05);
+        break;
+      }
+
+      case 'shaco': {
+        // 【故障背刺】：跃墙闪现至最近防御炮台（或主目标）背后爆发高额暴击！
+        const defTarget =
+          (!isArena && this.buildings
+            .filter((b) => !b.destroyed && b.isDefense)
+            .sort((a, b) => Math.hypot(a.cx - hero.x, a.cy - hero.y) - Math.hypot(b.cx - hero.x, b.cy - hero.y))[0]) ||
+          enemyUnit ||
+          targetBuilding;
+        const bx = defTarget ? (defTarget.cx ?? defTarget.x) : tx;
+        const by = defTarget ? (defTarget.cy ?? defTarget.y) : ty;
+        const ang = Math.atan2(by - hero.y, bx - hero.x);
+        const offset = defTarget?.size ? defTarget.size * 0.62 + 0.35 : 0.72;
+        const nx = clamp(bx + Math.cos(ang) * offset, isArena ? 0.35 : 0.4, isArena ? ARENA_COLS - 0.35 : GRID_SIZE - 0.4);
+        const ny = clamp(by + Math.sin(ang) * offset, isArena ? 0.35 : 0.4, isArena ? ARENA_ROWS - 0.35 : GRID_SIZE - 0.4);
+        this._addEffect('heroDeploy', hero.x, hero.y, '#a855f7', 0.38, 0.9);
+        if (isArena || !this._isPointInsideSolidBuilding(nx, ny, 0.1)) {
+          hero.x = nx;
+          hero.y = ny;
+          hero._path = null;
+        }
+        hero.facing = Math.atan2(by - hero.y, bx - hero.x);
+        if (defTarget) {
+          applyHitAt(defTarget, power * 1.88, { trueDamage: true });
+        }
+        this._addEffect('explosion', bx, by, '#e11d48', 0.45, 1.45 * rMult);
+        this._pushSfx('skillCast', 0.05);
+        break;
+      }
+
+      case 'veigar': {
+        // 【超频暗黑流星】：锁定高血量防塔/目标连降 3 枚像素流星（对防塔额外 35% 真伤！）
+        const highTarget =
+          (!isArena && this.buildings
+            .filter((b) => !b.destroyed && b.isDefense)
+            .sort((a, b) => b.hp - a.hp)[0]) ||
+          enemyUnit ||
+          targetBuilding;
+        const mx = highTarget ? (highTarget.cx ?? highTarget.x) : tx;
+        const my = highTarget ? (highTarget.cy ?? highTarget.y) : ty;
+        const rad = (isArena ? 1.5 : 2.3) * rMult;
+        for (let k = 0; k < 3; k++) {
+          this._scheduleAction(k * 0.16, () => {
+            if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
+            const ox = mx + (k - 1) * 0.45;
+            const oy = my + (k === 1 ? -0.35 : 0.25);
+            const hits = getTargetsInRadius(ox, oy, rad);
+            for (const hObj of hits) {
+              const vsDefBonus = !isArena && hObj.isDefense ? 1.35 : 1.0;
+              applyHitAt(hObj, power * 0.62 * vsDefBonus, { trueDamage: Boolean(hObj.isDefense) });
+            }
+            this._addEffect('pixelSlam', ox, oy, '#8b5cf6', 0.55, rad);
+            this._pushSfx('wizard', 0.05);
+          });
+        }
+        break;
+      }
+
+      case 'shyvana': {
+        // 【炽焰机甲形态】：扇形炽焰喷火灼烧建筑 + 高额生命回复与龙甲护盾
+        hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(hero.maxHp * 0.24));
+        hero.healFlash = 0.65;
+        hero.overchargeTimer = Math.max(hero.overchargeTimer, 5.0);
+        this._grantShield(hero, hero._baseShieldStat * 1.15);
+        const angle = Math.atan2(ty - hero.y, tx - hero.x);
+        const coneRadius = (isArena ? 3.0 : 4.3) * rMult;
+        const coneHalfAngle = Math.PI * 0.36;
+        const candidates = getTargetsInRadius(hero.x, hero.y, coneRadius);
+        for (const c of candidates) {
+          const cx = c.cx !== undefined ? c.cx : c.x;
+          const cy = c.cy !== undefined ? c.cy : c.y;
+          const aTo = Math.atan2(cy - hero.y, cx - hero.x);
+          if (normalizeAngleDiff(aTo, angle) <= coneHalfAngle || Math.hypot(cx - hero.x, cy - hero.y) <= 1.2) {
+            applyHitAt(c, power * 1.38);
+          }
+        }
+        this._addEffect('dataWave', hero.x, hero.y, '#f97316', 0.68, coneRadius, { angle });
+        this._addEffect('explosion', tx, ty, '#ef4444', 0.52, 1.9 * rMult);
+        this._pushSfx('explosion', 0.05);
+        break;
+      }
+
+      case 'draven': {
+        // 【双旋赛博飞斧】：往返两段穿透霓虹双斧，摧毁目标额外掉落赏金金币！
+        const ang = Math.atan2(ty - hero.y, tx - hero.x);
+        const ux = Math.cos(ang);
+        const uy = Math.sin(ang);
+        const len = (isArena ? 4.8 : 7.2) * rMult;
+        const ex = hero.x + ux * len;
+        const ey = hero.y + uy * len;
+        const sweepAxes = (isReturn) => {
+          if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
+          const cands = getTargetsInRadius(hero.x + ux * (len * 0.5), hero.y + uy * (len * 0.5), len * 0.6 + 1.4);
+          let bountyDrops = 0;
+          for (const c of cands) {
+            const cx = c.cx !== undefined ? c.cx : c.x;
+            const cy = c.cy !== undefined ? c.cy : c.y;
+            const dx = cx - hero.x;
+            const dy = cy - hero.y;
+            const proj = dx * ux + dy * uy;
+            const perp = Math.abs(-dx * uy + dy * ux);
+            if (proj >= -0.4 && proj <= len + 0.6 && perp <= 1.55 * rMult) {
+              const wasAlive = c.isMonster || isArena ? c.hp > 0 : !c.destroyed;
+              applyHitAt(c, power * (isReturn ? 0.88 : 0.96));
+              const nowDead = c.isMonster || isArena ? c.hp <= 0 : c.destroyed;
+              if (wasAlive && nowDead) bountyDrops += 1;
+            }
+          }
+          if (bountyDrops > 0 && this.isBaseAssault) {
+            const bonusGold = bountyDrops * (45 + hero.star * 30);
+            this.lootedGold += bonusGold;
+            this._addFloatingText(hero.x, hero.y - 0.65, `飞斧赏金 +${bonusGold}金`, '#fbbf24', 1.05);
+          }
+          this._addEffect('silverLaser', isReturn ? hero.x : ex, isReturn ? hero.y : ey, '#f59e0b', 0.34, 0.7, {
+            startX: isReturn ? ex : hero.x,
+            startY: isReturn ? ey : hero.y,
+            targetX: isReturn ? hero.x : ex,
+            targetY: isReturn ? hero.y : ey,
+          });
+          this._pushSfx('arrow', 0.05);
+        };
+        sweepAxes(false);
+        this._scheduleAction(0.32, () => sweepAxes(true));
+        break;
+      }
+
+      case 'elise': {
+        // 【脉冲蛛网激光】：电光蛛网爆发，大幅降低命中防御塔攻速 (-45%) 并削甲易伤 (+32%) 持续 5 秒！
+        const rad = (isArena ? 1.9 : 2.8) * rMult;
+        const hits = getTargetsInRadius(tx, ty, rad);
+        for (const hObj of hits) {
+          applyHitAt(hObj, power * 1.24, { slowSec: 5.0, shredSec: 5.0 });
+        }
+        this._addEffect('silverLaser', tx, ty, '#c084fc', 0.44, 0.75, { startX: hero.x, startY: hero.y, targetX: tx, targetY: ty });
+        this._addEffect('wizardZap', tx, ty, '#22d3ee', 0.62, rad);
+        this._pushSfx('wizard', 0.05);
+        break;
+      }
+
+      case 'sejuani': {
+        // 【绝对零度电磁爆】：冰核炸弹大范围冻结敌方防御炮台与守军 2.8 秒！
+        this._grantShield(hero, hero._baseShieldStat * 1.15);
+        const rad = (isArena ? 2.3 : 3.4) * rMult;
+        const hits = getTargetsInRadius(tx, ty, rad);
+        for (const hObj of hits) {
+          applyHitAt(hObj, power * 1.26, { stunSec: 2.8, slowSec: 4.5 });
+        }
+        this._addEffect('mortarWave', tx, ty, '#38bdf8', 0.72, rad);
+        this._addEffect('exotechPulse', tx, ty, '#e0f2fe', 0.65, rad * 0.9);
+        this._pushSfx('explosion', 0.05);
+        break;
+      }
+
+      case 'zed': {
+        // 【全息瞬影斩】：全息影分身切入敌方核心防塔双段十字爆斩并高额吸血！
+        const coreTarget =
+          (!isArena && this.buildings
+            .filter((b) => !b.destroyed && b.isDefense)
+            .sort((a, b) => Math.hypot(a.cx - hero.x, a.cy - hero.y) - Math.hypot(b.cx - hero.x, b.cy - hero.y))[0]) ||
+          enemyUnit ||
+          targetBuilding;
+        const zx = coreTarget ? (coreTarget.cx ?? coreTarget.x) : tx;
+        const zy = coreTarget ? (coreTarget.cy ?? coreTarget.y) : ty;
+        const rad = (isArena ? 1.85 : 2.55) * rMult;
+        const doSlash = (mult) => {
+          if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
+          const hits = getTargetsInRadius(zx, zy, rad);
+          let totalDealt = 0;
+          for (const hObj of hits) {
+            const d = power * mult;
+            applyHitAt(hObj, d, { trueDamage: mult > 0.85 });
+            totalDealt += d;
+          }
+          if (totalDealt > 0 && hero.hp > 0) {
+            hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(totalDealt * 0.28));
+            hero.healFlash = 0.45;
+          }
+          this._addEffect('dataWave', zx, zy, '#ef4444', 0.45, rad, { angle: mult > 0.85 ? 0.78 : -0.78 });
+          this._addEffect('explosion', zx, zy, '#f43f5e', 0.42, rad * 0.75);
+          this._pushSfx('skillCast', 0.05);
+        };
+        doSlash(0.82);
+        this._scheduleAction(0.24, () => doSlash(1.05));
+        break;
+      }
+
+      case 'aphelios': {
+        // 【月影轨道齐射】：发射多枚跟踪星月导弹覆盖打击范围内全部防塔与守军！
+        const maxMissiles = 3 + hero.star;
+        const pool = isArena
+          ? this.troops.filter((u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0)
+          : [
+              ...this.buildings.filter((b) => !b.destroyed && b.isDefense),
+              ...this.troops.filter((u) => u.team === 'enemy' && u.isMonster && u.hp > 0),
+              ...this.buildings.filter((b) => !b.destroyed && !b.isDefense && !b.isWall),
+            ];
+        const targets = pool
+          .sort((a, b) => Math.hypot((a.cx ?? a.x) - hero.x, (a.cy ?? a.y) - hero.y) - Math.hypot((b.cx ?? b.x) - hero.x, (b.cy ?? b.y) - hero.y))
+          .slice(0, maxMissiles);
+        if (targets.length === 0 && (enemyUnit || targetBuilding)) targets.push(enemyUnit || targetBuilding);
+        targets.forEach((tgt, mIdx) => {
+          this._scheduleAction(mIdx * 0.08, () => {
+            if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
+            const mx = tgt.cx ?? tgt.x;
+            const my = tgt.cy ?? tgt.y;
+            const dist = Math.hypot(mx - hero.x, my - hero.y);
+            this.projectiles.push({
+              id: this._uid('pr'),
+              kind: 'neonShield',
+              x: hero.x,
+              y: hero.y,
+              startX: hero.x,
+              startY: hero.y,
+              targetX: mx,
+              targetY: my,
+              progress: 0,
+              duration: clamp(dist / 12.5, 0.16, 0.48),
+              arcHeight: 1.05,
+              splash: (isArena ? 1.05 : 1.55) * rMult,
+              damage: power * 0.72,
+              targetId: tgt.id,
+              color: '#6366f1',
+              _fromTroop: !isArena,
+              _targetIsUnit: Boolean((tgt.isMonster || tgt.team === 'enemy') && !isArena),
+              _isArenaHeroShot: isArena,
+              _attackerId: hero.id,
+              _attackerTeam: hero.team,
+              _fxKind: 'animaStrike',
+            });
+            this._pushSfx('laser', 0.05);
+          });
+        });
+        break;
+      }
+
+      case 'viego': {
+        // 【全息夺魂斩】：大范围幽蓝破败重斩 + 护盾，击破目标触发全息残影助战！
+        this._grantShield(hero, hero._baseShieldStat * 1.05);
+        const rad = (isArena ? 2.2 : 3.2) * rMult;
+        const hits = getTargetsInRadius(tx, ty, rad);
+        for (const hObj of hits) {
+          applyHitAt(hObj, power * 1.54, { trueDamage: true });
+        }
+        this._addEffect('dataWave', hero.x, hero.y, '#10b981', 0.62, rad, { angle: Math.atan2(ty - hero.y, tx - hero.x) });
+        this._addEffect('explosion', tx, ty, '#22d3ee', 0.56, rad * 0.85);
+        this._pushSfx('explosion', 0.05);
+        break;
+      }
+
+      case 'aurora': {
+        // 【次元裂隙穿梭】：瞬移规避炮火并开启裂隙倾泻 5 波紫蓝星光轰炸！
+        hero._auroraPhaseTimer = 1.8;
+        this._grantShield(hero, hero._baseShieldStat * 0.95);
+        const sideAng = hero.facing + Math.PI * 0.55;
+        const nx = clamp(hero.x + Math.cos(sideAng) * 1.15, isArena ? 0.35 : -0.6, isArena ? ARENA_COLS - 0.35 : GRID_SIZE + 0.6);
+        const ny = clamp(hero.y + Math.sin(sideAng) * 1.15, isArena ? 0.35 : -0.6, isArena ? ARENA_ROWS - 0.35 : GRID_SIZE + 0.6);
+        if (isArena || !this._isPointInsideSolidBuilding(nx, ny, 0.1)) {
+          this._addEffect('heroDeploy', hero.x, hero.y, '#a855f7', 0.45, 1.1);
+          hero.x = nx;
+          hero.y = ny;
+        }
+        const rad = (isArena ? 2.2 : 3.3) * rMult;
+        for (let wIdx = 0; wIdx < 5; wIdx++) {
+          this._scheduleAction(wIdx * 0.15, () => {
+            if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
+            const ang = (wIdx / 5) * Math.PI * 2;
+            const rx = tx + Math.cos(ang) * (wIdx === 0 ? 0 : 0.95);
+            const ry = ty + Math.sin(ang) * (wIdx === 0 ? 0 : 0.95);
+            const hits = getTargetsInRadius(rx, ry, rad * 0.72);
+            for (const hObj of hits) {
+              applyHitAt(hObj, power * 0.46, { trueDamage: wIdx === 4 });
+            }
+            this._addEffect('neekoBloom', rx, ry, wIdx % 2 === 0 ? '#a855f7' : '#38bdf8', 0.46, rad * 0.72);
+            this._pushSfx('wizard', 0.05);
+          });
+        }
         break;
       }
 
@@ -3876,7 +4357,7 @@ export class BattleEngine {
     troop.attackTimer = troop._attackInterval;
     troop.attackAnim = 1.0;
 
-    if (troop._hasRapidfire && troop.rapidfireStacks < 8) {
+    if (troop._hasRapidfire && troop.rapidfireStacks < (troop._rapidfireMaxStacks || 8)) {
       troop.rapidfireStacks += 1;
     }
     if (troop.isHero) {
@@ -3884,6 +4365,9 @@ export class BattleEngine {
     }
 
     let dmg = troop._damagePerHit * dmgMult;
+    if (troop.critChance > 0 && Math.random() < troop.critChance) {
+      dmg *= 1.55;
+    }
     if (!troop.isHero && troop.troopId === 'goblin' && target.isResource) {
       dmg *= troop._resourceMultiplier;
     } else if (target.isWall && troop._wallMultiplier > 1) {
@@ -3935,7 +4419,7 @@ export class BattleEngine {
         progress: 0,
         duration,
         arcHeight: kind === 'laser' ? 0.12 : 0.45,
-        splash: 0,
+        splash: troop._rapidfireSplash ? 1.55 : 0,
         damage: dmg,
         targetId: target.id,
         color: troop.isHero ? troop.color : '#22d3ee',
@@ -3984,10 +4468,39 @@ export class BattleEngine {
     }
   }
 
+  _summonSoulkillerClone(sx, sy, sourceHero = null) {
+    if (!this.isBaseAssault) return;
+    if (getTraitTierLevel(this.activeTraits, 'soulkiller') <= 0) return;
+    const activeClones = this.troops.filter((u) => u.team === 'ally' && u.isClone && u.hp > 0);
+    if (activeClones.length >= 3) return;
+    const viego =
+      (sourceHero && sourceHero.heroId === 'viego' ? sourceHero : null) ||
+      this.troops.find((u) => u.team === 'ally' && u.isHero && u.heroId === 'viego' && !u.isClone && u.hp > 0);
+    const star = viego ? viego.star : 1;
+    const clone = this._spawnHeroEntity({
+      uid: `soul_${this._nextUid}`,
+      heroId: 'viego',
+      star,
+      gx: clamp(sx, 0.4, GRID_SIZE - 0.4),
+      gy: clamp(sy, 0.4, GRID_SIZE - 0.4),
+      team: 'ally',
+      traitsList: this.activeTraits,
+      isCyberBossFinal: false,
+      isClone: true,
+      cloneScale: 0.55,
+    });
+    clone.name = '全息残影';
+    clone.color = '#22d3ee';
+    this._addEffect('heroDeploy', clone.x, clone.y, '#10b981', 0.55, 1.1);
+    this._addFloatingText(clone.x, clone.y - 0.5, '噬魂残影助战！', '#10b981', 1.0);
+    this._pushSfx('skillCast', 0.08);
+  }
+
   _damageBuilding(b, rawDamage, attacker = null) {
     if (!b || b.destroyed || rawDamage <= 0) return;
 
-    const dmg = Math.max(1, rawDamage);
+    const shredMult = (b.armorShredTimer || 0) > 0 ? 1.32 : 1.0;
+    const dmg = Math.max(1, rawDamage * shredMult);
     b.hp = Math.max(0, b.hp - dmg);
     b.hitFlash = 1.0;
     if (this.isBaseAssault) {
@@ -4058,6 +4571,19 @@ export class BattleEngine {
         if (isTH && this.isBaseAssault) {
           this._addFloatingText(b.cx, b.cy - 0.6, '大本营摧毁！', '#fbbf24', 1.3);
         }
+        // 执事（2）：摧毁非墙建筑收集「赛博情报」换取额外战利品金币与圣水
+        if (this.isBaseAssault && getTraitTierLevel(this.activeTraits, 'cypher') > 0) {
+          this._cypherIntelCount += 1;
+          const intelGold = 55 + this.thLevel * 20;
+          const intelElixir = 45 + this.thLevel * 18;
+          this.lootedGold += intelGold;
+          this.lootedElixir += intelElixir;
+          this._addFloatingText(b.cx, b.cy - 0.35, `情报 +${intelGold}金`, '#10b981', 0.92);
+        }
+        // 噬魂者（1）：摧毁敌方防御塔时原地召唤 55% 战力青蓝全息残影！
+        if (this.isBaseAssault && b.isDefense) {
+          this._summonSoulkillerClone(b.cx, b.cy, attacker);
+        }
         // 黑客协议：暗网虫群 —— 摧毁非墙建筑爆出数据窃贼继续冲锋！
         if (this.isBaseAssault && this._hackMods.spawnGoblinOnDestroy > 0) {
           const spawnCnt = this._hackMods.spawnGoblinOnDestroy;
@@ -4088,8 +4614,11 @@ export class BattleEngine {
       if (b.destroyed || !b.isDefense || b.damage <= 0 || b.range <= 0) continue;
       if (b.stunTimer > 0) continue;
 
+      if (b.slowTimer > 0) b.slowTimer = Math.max(0, b.slowTimer - dt);
+      if (b.armorShredTimer > 0) b.armorShredTimer = Math.max(0, b.armorShredTimer - dt);
       if (b.cooldown > 0) {
-        b.cooldown = Math.max(0, b.cooldown - dt);
+        const slowFactor = b.slowTimer > 0 ? 0.65 : 1.0;
+        b.cooldown = Math.max(0, b.cooldown - dt * slowFactor);
       }
 
       let target = null;
@@ -4367,7 +4896,24 @@ export class BattleEngine {
       let dr = t.damageReduction || 0;
       if (t._hasBastion && this.elapsedSec <= 8) dr += 0.15;
       if (t._leonaDrTimer > 0) dr += 0.32;
-      dmg *= 1 - clamp(dr, 0, 0.65);
+      if (t._jaxCounterTimer > 0) dr += 0.28;
+      if (t._auroraPhaseTimer > 0) dr += 0.55;
+      dmg *= 1 - clamp(dr, 0, 0.72);
+    }
+
+    // 贾克斯反击风暴：受击反弹 55% 电流伤害至周围最近敌方防御塔/怪物
+    if (t._jaxCounterTimer > 0 && t.team === 'ally' && rawDmg > 4) {
+      const reflDmg = rawDmg * 0.55;
+      if (attacker && attacker.hp > 0 && attacker.team !== t.team) {
+        attacker.hp = Math.max(1, attacker.hp - reflDmg);
+        this._addEffect('hit', attacker.x, attacker.y, '#14b8a6', 0.22, 0.35);
+      } else if (this.isBaseAssault) {
+        const nearDef = this.buildings.find((b) => !b.destroyed && b.isDefense && closestPointOnBuilding(t.x, t.y, b).dist <= 4.5);
+        if (nearDef) {
+          this._damageBuilding(nearDef, reflDmg, t);
+          this._addEffect('hit', nearDef.cx, nearDef.cy, '#14b8a6', 0.22, 0.35);
+        }
+      }
     }
 
     // 英雄受击回蓝
@@ -4457,6 +5003,8 @@ export class BattleEngine {
           this._addFloatingText(t.x + 0.16, t.y - 0.62, `+${xp}经验`, '#38bdf8', 1.2);
         }
         this._pushSfx(t.isBoss ? 'star' : 'explosion', 0.05);
+        // 噬魂者（1）：击杀敌方守城怪物原地召唤全息残影助战！
+        this._summonSoulkillerClone(t.x, t.y, attacker);
       } else {
         this._addEffect('hit', t.x, t.y, t.isHero ? t.color : '#c084fc', 0.4, t.isHero ? 0.75 : 0.45);
       }

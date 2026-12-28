@@ -103,26 +103,50 @@ export const TURRET_PART_ASSETS = {
 
 export const HERO_URLS = {
   poppy: './assets/heroes/poppy.webp',
+  seraphine: './assets/heroes/seraphine.webp',
+  jax: './assets/heroes/jax.webp',
+  shaco: './assets/heroes/shaco.webp',
   jinx: './assets/heroes/jinx.webp',
   vayne: './assets/heroes/vayne.webp',
+  veigar: './assets/heroes/veigar.webp',
+  shyvana: './assets/heroes/shyvana.webp',
   leona: './assets/heroes/leona.webp',
   zeri: './assets/heroes/zeri.webp',
+  draven: './assets/heroes/draven.webp',
+  elise: './assets/heroes/elise.webp',
   neeko: './assets/heroes/neeko.webp',
+  sejuani: './assets/heroes/sejuani.webp',
+  zed: './assets/heroes/zed.webp',
+  aphelios: './assets/heroes/aphelios.webp',
   kobuko: './assets/heroes/kobuko.webp',
   garen: './assets/heroes/garen.webp',
+  viego: './assets/heroes/viego.webp',
+  aurora: './assets/heroes/aurora.webp',
 };
 
-// 全角色 15 人统一四方向(SE/SW/NE/NW) × 三动作(idle/walk/attack)透明动作表（永久杜绝任何单图纸片翻面）
+// 全角色 27 人统一四方向(SE/SW/NE/NW) × 三动作(idle/walk/attack)透明动作表（永久杜绝任何单图纸片翻面）
 export const UNIT_SPRITESHEETS = {
-  // 8 位赛博英雄
+  // 20 位赛博之城英雄（1~5 费各 4 位）
   poppy: { image: './assets/heroes/poppy_sheet.webp', meta: './assets/heroes/poppy_sheet.json', category: 'heroes' },
+  seraphine: { image: './assets/heroes/seraphine_sheet.webp', meta: './assets/heroes/seraphine_sheet.json', category: 'heroes' },
+  jax: { image: './assets/heroes/jax_sheet.webp', meta: './assets/heroes/jax_sheet.json', category: 'heroes' },
+  shaco: { image: './assets/heroes/shaco_sheet.webp', meta: './assets/heroes/shaco_sheet.json', category: 'heroes' },
   jinx: { image: './assets/heroes/jinx_sheet.webp', meta: './assets/heroes/jinx_sheet.json', category: 'heroes' },
   vayne: { image: './assets/heroes/vayne_sheet.webp', meta: './assets/heroes/vayne_sheet.json', category: 'heroes' },
+  veigar: { image: './assets/heroes/veigar_sheet.webp', meta: './assets/heroes/veigar_sheet.json', category: 'heroes' },
+  shyvana: { image: './assets/heroes/shyvana_sheet.webp', meta: './assets/heroes/shyvana_sheet.json', category: 'heroes' },
   leona: { image: './assets/heroes/leona_sheet.webp', meta: './assets/heroes/leona_sheet.json', category: 'heroes' },
   zeri: { image: './assets/heroes/zeri_sheet.webp', meta: './assets/heroes/zeri_sheet.json', category: 'heroes' },
+  draven: { image: './assets/heroes/draven_sheet.webp', meta: './assets/heroes/draven_sheet.json', category: 'heroes' },
+  elise: { image: './assets/heroes/elise_sheet.webp', meta: './assets/heroes/elise_sheet.json', category: 'heroes' },
   neeko: { image: './assets/heroes/neeko_sheet.webp', meta: './assets/heroes/neeko_sheet.json', category: 'heroes' },
+  sejuani: { image: './assets/heroes/sejuani_sheet.webp', meta: './assets/heroes/sejuani_sheet.json', category: 'heroes' },
+  zed: { image: './assets/heroes/zed_sheet.webp', meta: './assets/heroes/zed_sheet.json', category: 'heroes' },
+  aphelios: { image: './assets/heroes/aphelios_sheet.webp', meta: './assets/heroes/aphelios_sheet.json', category: 'heroes' },
   kobuko: { image: './assets/heroes/kobuko_sheet.webp', meta: './assets/heroes/kobuko_sheet.json', category: 'heroes' },
   garen: { image: './assets/heroes/garen_sheet.webp', meta: './assets/heroes/garen_sheet.json', category: 'heroes' },
+  viego: { image: './assets/heroes/viego_sheet.webp', meta: './assets/heroes/viego_sheet.json', category: 'heroes' },
+  aurora: { image: './assets/heroes/aurora_sheet.webp', meta: './assets/heroes/aurora_sheet.json', category: 'heroes' },
   // 1 位迷你建筑工人（走路 + 工地挥锤施工）
   builder: { image: './assets/units/builder_sheet.webp', meta: './assets/units/builder_sheet.json', category: 'units' },
   // 3 种部落小兵
@@ -135,17 +159,10 @@ export const UNIT_SPRITESHEETS = {
   boss_mech: { image: './assets/monsters/boss_mech_sheet.webp', meta: './assets/monsters/boss_mech_sheet.json', category: 'monsters' },
 };
 
-// 兼容旧引用导出
-export const HERO_SPRITESHEETS = {
-  poppy: UNIT_SPRITESHEETS.poppy,
-  jinx: UNIT_SPRITESHEETS.jinx,
-  vayne: UNIT_SPRITESHEETS.vayne,
-  leona: UNIT_SPRITESHEETS.leona,
-  zeri: UNIT_SPRITESHEETS.zeri,
-  neeko: UNIT_SPRITESHEETS.neeko,
-  kobuko: UNIT_SPRITESHEETS.kobuko,
-  garen: UNIT_SPRITESHEETS.garen,
-};
+// 兼容旧引用导出（全部 20 位赛博英雄动作表）
+export const HERO_SPRITESHEETS = Object.fromEntries(
+  Object.keys(HERO_URLS).map((hid) => [hid, UNIT_SPRITESHEETS[hid]])
+);
 
 export const TROOP_URLS = {
   barbarian: './assets/troops/barbarian.webp',

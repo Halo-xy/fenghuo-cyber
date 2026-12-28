@@ -22,13 +22,25 @@ export const COST_META = {
 
 const HERO_RIM_COLOR = {
   poppy: '#38bdf8',
+  seraphine: '#ec4899',
+  jax: '#14b8a6',
+  shaco: '#e11d48',
   jinx: '#f43f5e',
   vayne: '#0ea5e9',
+  veigar: '#8b5cf6',
+  shyvana: '#f97316',
   leona: '#f59e0b',
   zeri: '#22c55e',
+  draven: '#f59e0b',
+  elise: '#c084fc',
   neeko: '#a855f7',
+  sejuani: '#38bdf8',
+  zed: '#ef4444',
+  aphelios: '#6366f1',
   kobuko: '#38bdf8',
   garen: '#d97706',
+  viego: '#10b981',
+  aurora: '#a855f7',
 };
 
 const TROOP_RIM_COLOR = {
@@ -132,6 +144,16 @@ export function getTraitIconSvg(traitId, size = 18) {
       return `<svg ${s}><path d="M12 2l8 3.5v6c0 5.3-3.4 8.8-8 10.5-4.6-1.7-8-5.2-8-10.5v-6L12 2z" fill="#38bdf8" fill-opacity="0.25" stroke="#0284c7" stroke-width="2"/><path d="M12 6v11M8 10h8" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/></svg>`;
     case 'rapidfire':
       return `<svg ${s}><circle cx="12" cy="12" r="8" fill="none" stroke="#e11d48" stroke-width="1.8"/><path d="M13 5l-5 7h4l-1 7 5-7h-4l1-7z" fill="#f59e0b"/></svg>`;
+    case 'mech':
+      return `<svg ${s}><path d="M5 10l3-5h8l3 5v6l-4 4H9l-4-4v-6z" fill="#f97316" fill-opacity="0.28" stroke="#ea580c" stroke-width="1.9" stroke-linejoin="round"/><rect x="7.5" y="10" width="9" height="3.2" rx="1.4" fill="#22d3ee" stroke="#0369a1" stroke-width="1"/><path d="M10 16.5h4" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    case 'syndicate':
+      return `<svg ${s}><path d="M3.5 14.5h17l-2.5-3.5-2-5.5-4 2.2-4-2.2-2 5.5-2.5 3.5z" fill="#e11d48" fill-opacity="0.26" stroke="#be123c" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 17.5h14" stroke="#f59e0b" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="11.5" r="1.8" fill="#fbbf24"/></svg>`;
+    case 'cypher':
+      return `<svg ${s}><polygon points="12,2.5 21,12 12,21.5 3,12" fill="#10b981" fill-opacity="0.22" stroke="#059669" stroke-width="1.9"/><rect x="9" y="9" width="6" height="6" rx="1.2" fill="#fde047" stroke="#047857" stroke-width="1.4"/><path d="M12 6v3M12 15v3M6 12h3M15 12h3" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+    case 'soulkiller':
+      return `<svg ${s}><path d="M4.5 16.5L6.5 7l3.5 4.2L12 3.5l2 7.7L17.5 7l2 9.5H4.5z" fill="#10b981" fill-opacity="0.34" stroke="#059669" stroke-width="1.8" stroke-linejoin="round"/><polygon points="12,13 15.5,17.2 12,21.5 8.5,17.2" fill="#22d3ee" stroke="#047857" stroke-width="1.3"/></svg>`;
+    case 'techie':
+      return `<svg ${s}><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(30 12 12)" fill="none" stroke="#9333ea" stroke-width="1.7"/><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-30 12 12)" fill="none" stroke="#06b6d4" stroke-width="1.7"/><circle cx="12" cy="12" r="2.8" fill="#c084fc" stroke="#ffffff" stroke-width="1.1"/></svg>`;
     default:
       return `<svg ${s}><polygon points="12,3 21,12 12,21 3,12" fill="#d97706"/></svg>`;
   }

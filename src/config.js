@@ -646,9 +646,10 @@ export const SPELLS = {
 
 export const SPELL_ORDER = ['rage', 'heal'];
 
-// ==================== 赛博之城 8 大英雄弈子 ====================
+// ==================== 赛博之城 20 大英雄弈子（1~5 费各 4 位） ====================
 
 export const HEROES = {
+  // ---- 1 费（4 位）----
   poppy: {
     id: 'poppy',
     name: '铁壁·波比',
@@ -666,7 +667,7 @@ export const HEROES = {
     startMana: 25,
     skillName: '霓虹盾投',
     skillDesc: '掷出回旋全息盾穿刺敌人并获厚重护盾',
-    shopWeightByTH: [42, 34, 24, 18, 12],
+    shopWeightByTH: [28, 20, 13, 8, 5],
     stars: [
       { star: 1, hp: 560, dps: 36, skillPower: 145, shield: 220 },
       { star: 2, hp: 1020, dps: 62, skillPower: 260, shield: 400 },
@@ -674,6 +675,82 @@ export const HEROES = {
     ],
   },
 
+  seraphine: {
+    id: 'seraphine',
+    name: '光刃·萨勒芬妮',
+    title: '全息歌姬',
+    cost: 1,
+    color: '#ec4899',
+    accent: '#38bdf8',
+    traits: ['animasquad', 'techie'],
+    roleClass: 'mage',
+    role: '法师·穿透治疗',
+    range: 5.5,
+    speed: 4.4,
+    attackRate: 1.25,
+    maxMana: 65,
+    startMana: 25,
+    skillName: '全息音波炮',
+    skillDesc: '发射穿透直线音波轰击敌建筑并治疗沿途友军',
+    shopWeightByTH: [26, 19, 13, 8, 5],
+    stars: [
+      { star: 1, hp: 390, dps: 40, skillPower: 155, shield: 0 },
+      { star: 2, hp: 700, dps: 70, skillPower: 280, shield: 0 },
+      { star: 3, hp: 1260, dps: 122, skillPower: 500, shield: 0 },
+    ],
+  },
+
+  jax: {
+    id: 'jax',
+    name: '源甲·贾克斯',
+    title: '反击宗师',
+    cost: 1,
+    color: '#14b8a6',
+    accent: '#fbbf24',
+    traits: ['exotech', 'bastion'],
+    roleClass: 'tank',
+    role: '肉盾·反伤震晕',
+    range: 1.2,
+    speed: 4.1,
+    attackRate: 1.18,
+    maxMana: 70,
+    startMana: 25,
+    skillName: '全息反击风暴',
+    skillDesc: '开启高额反伤电盾并震晕周围敌方防御塔与守军',
+    shopWeightByTH: [26, 19, 13, 8, 5],
+    stars: [
+      { star: 1, hp: 580, dps: 38, skillPower: 140, shield: 240 },
+      { star: 2, hp: 1050, dps: 66, skillPower: 255, shield: 430 },
+      { star: 3, hp: 1900, dps: 114, skillPower: 450, shield: 790 },
+    ],
+  },
+
+  shaco: {
+    id: 'shaco',
+    name: '暗巷·萨科',
+    title: '故障恶魔',
+    cost: 1,
+    color: '#e11d48',
+    accent: '#a855f7',
+    traits: ['syndicate', 'streetdemon'],
+    roleClass: 'assassin',
+    role: '突袭·跃墙背刺',
+    range: 1.15,
+    speed: 5.5,
+    attackRate: 1.42,
+    maxMana: 55,
+    startMana: 20,
+    skillName: '故障背刺',
+    skillDesc: '直接跃墙闪现至最近防御炮台背后爆发致命暴击',
+    shopWeightByTH: [26, 19, 13, 8, 5],
+    stars: [
+      { star: 1, hp: 410, dps: 50, skillPower: 175, shield: 0 },
+      { star: 2, hp: 740, dps: 88, skillPower: 315, shield: 0 },
+      { star: 3, hp: 1340, dps: 156, skillPower: 560, shield: 0 },
+    ],
+  },
+
+  // ---- 2 费（4 位）----
   jinx: {
     id: 'jinx',
     name: '涂鸦·金克丝',
@@ -691,7 +768,7 @@ export const HEROES = {
     startMana: 20,
     skillName: '霓虹爆弹',
     skillDesc: '发射高爆涂鸦火箭引爆大范围溅射伤害',
-    shopWeightByTH: [32, 30, 26, 20, 14],
+    shopWeightByTH: [16, 22, 18, 12, 8],
     stars: [
       { star: 1, hp: 360, dps: 52, skillPower: 175, shield: 0 },
       { star: 2, hp: 650, dps: 92, skillPower: 315, shield: 0 },
@@ -716,7 +793,7 @@ export const HEROES = {
     startMana: 15,
     skillName: '圣银激光弩',
     skillDesc: '战术侧闪并三连圣银激光造成穿甲真伤',
-    shopWeightByTH: [20, 24, 24, 20, 14],
+    shopWeightByTH: [14, 20, 18, 12, 8],
     stars: [
       { star: 1, hp: 340, dps: 56, skillPower: 165, shield: 0 },
       { star: 2, hp: 620, dps: 98, skillPower: 295, shield: 0 },
@@ -724,6 +801,57 @@ export const HEROES = {
     ],
   },
 
+  veigar: {
+    id: 'veigar',
+    name: '像素·维迦',
+    title: '像素魔王',
+    cost: 2,
+    color: '#8b5cf6',
+    accent: '#fbbf24',
+    traits: ['cyberboss', 'techie'],
+    roleClass: 'mage',
+    role: '法师·定点真伤',
+    range: 5.8,
+    speed: 4.2,
+    attackRate: 1.22,
+    maxMana: 60,
+    startMana: 20,
+    skillName: '超频暗黑流星',
+    skillDesc: '召唤像素能量矩阵轰炸高血建筑（对防塔额外真伤）',
+    shopWeightByTH: [14, 20, 18, 12, 8],
+    stars: [
+      { star: 1, hp: 370, dps: 48, skillPower: 215, shield: 0 },
+      { star: 2, hp: 670, dps: 86, skillPower: 385, shield: 0 },
+      { star: 3, hp: 1210, dps: 152, skillPower: 690, shield: 0 },
+    ],
+  },
+
+  shyvana: {
+    id: 'shyvana',
+    name: '机龙·希瓦娜',
+    title: '炽焰魔装',
+    cost: 2,
+    color: '#f97316',
+    accent: '#ef4444',
+    traits: ['mech', 'bastion'],
+    roleClass: 'tank',
+    role: '肉盾·灼烧自愈',
+    range: 1.35,
+    speed: 4.1,
+    attackRate: 1.15,
+    maxMana: 75,
+    startMana: 30,
+    skillName: '炽焰机甲形态',
+    skillDesc: '展开炽焰双翼扇形喷火灼烧建筑并回复大量生命',
+    shopWeightByTH: [14, 20, 18, 12, 8],
+    stars: [
+      { star: 1, hp: 680, dps: 44, skillPower: 185, shield: 240 },
+      { star: 2, hp: 1230, dps: 78, skillPower: 330, shield: 440 },
+      { star: 3, hp: 2220, dps: 138, skillPower: 590, shield: 800 },
+    ],
+  },
+
+  // ---- 3 费（4 位）----
   leona: {
     id: 'leona',
     name: '光棱·蕾欧娜',
@@ -741,7 +869,7 @@ export const HEROES = {
     startMana: 30,
     skillName: '日炎轨道炮',
     skillDesc: '天降日炎光柱群晕灼烧并获减伤护盾',
-    shopWeightByTH: [6, 16, 22, 22, 16],
+    shopWeightByTH: [4, 12, 18, 16, 12],
     stars: [
       { star: 1, hp: 780, dps: 44, skillPower: 210, shield: 320 },
       { star: 2, hp: 1420, dps: 76, skillPower: 380, shield: 580 },
@@ -766,7 +894,7 @@ export const HEROES = {
     startMana: 20,
     skillName: '超载连锁电弧',
     skillDesc: '超频过载普攻弹射最多3目标高压电链',
-    shopWeightByTH: [6, 16, 22, 22, 16],
+    shopWeightByTH: [4, 12, 18, 16, 12],
     stars: [
       { star: 1, hp: 420, dps: 64, skillPower: 185, shield: 0 },
       { star: 2, hp: 760, dps: 114, skillPower: 335, shield: 0 },
@@ -774,6 +902,57 @@ export const HEROES = {
     ],
   },
 
+  draven: {
+    id: 'draven',
+    name: '霓虹·德莱文',
+    title: '赏金执事',
+    cost: 3,
+    color: '#f59e0b',
+    accent: '#ef4444',
+    traits: ['cypher', 'rapidfire'],
+    roleClass: 'marksman',
+    role: '射手·双斧赏金',
+    range: 6.0,
+    speed: 4.7,
+    attackRate: 1.42,
+    maxMana: 60,
+    startMana: 20,
+    skillName: '双旋赛博飞斧',
+    skillDesc: '掷出穿透往返霓虹双斧，摧毁目标额外掉落赏金金币',
+    shopWeightByTH: [3, 11, 18, 16, 12],
+    stars: [
+      { star: 1, hp: 430, dps: 66, skillPower: 220, shield: 0 },
+      { star: 2, hp: 780, dps: 118, skillPower: 395, shield: 0 },
+      { star: 3, hp: 1410, dps: 210, skillPower: 710, shield: 0 },
+    ],
+  },
+
+  elise: {
+    id: 'elise',
+    name: '蛛网·伊莉丝',
+    title: '机神蛛后',
+    cost: 3,
+    color: '#c084fc',
+    accent: '#22d3ee',
+    traits: ['mech', 'techie'],
+    roleClass: 'mage',
+    role: '法师·减防迟缓',
+    range: 5.4,
+    speed: 4.5,
+    attackRate: 1.28,
+    maxMana: 65,
+    startMana: 25,
+    skillName: '脉冲蛛网激光',
+    skillDesc: '释放电光蛛网激光大幅降低命中炮台攻速与护甲',
+    shopWeightByTH: [3, 11, 18, 16, 12],
+    stars: [
+      { star: 1, hp: 460, dps: 58, skillPower: 225, shield: 0 },
+      { star: 2, hp: 830, dps: 104, skillPower: 405, shield: 0 },
+      { star: 3, hp: 1500, dps: 185, skillPower: 725, shield: 0 },
+    ],
+  },
+
+  // ---- 4 费（4 位）----
   neeko: {
     id: 'neeko',
     name: '彩焰·妮蔻',
@@ -791,7 +970,7 @@ export const HEROES = {
     startMana: 30,
     skillName: '全息涂鸦怒放',
     skillDesc: '三段扩散荧光花波群晕敌阵并获护盾',
-    shopWeightByTH: [0, 6, 14, 20, 20],
+    shopWeightByTH: [0, 4, 11, 18, 16],
     stars: [
       { star: 1, hp: 960, dps: 58, skillPower: 260, shield: 420 },
       { star: 2, hp: 1750, dps: 102, skillPower: 470, shield: 760 },
@@ -799,6 +978,82 @@ export const HEROES = {
     ],
   },
 
+  sejuani: {
+    id: 'sejuani',
+    name: '霜甲·瑟庄妮',
+    title: '绝对零度',
+    cost: 4,
+    color: '#38bdf8',
+    accent: '#e0f2fe',
+    traits: ['exotech', 'bastion'],
+    roleClass: 'tank',
+    role: '肉盾·冰核团控',
+    range: 1.3,
+    speed: 3.9,
+    attackRate: 1.05,
+    maxMana: 80,
+    startMana: 35,
+    skillName: '绝对零度电磁爆',
+    skillDesc: '投出冰核炸弹大范围冻结敌方防御炮台与守军2.8秒',
+    shopWeightByTH: [0, 4, 11, 18, 16],
+    stars: [
+      { star: 1, hp: 1040, dps: 52, skillPower: 250, shield: 460 },
+      { star: 2, hp: 1880, dps: 92, skillPower: 450, shield: 840 },
+      { star: 3, hp: 3380, dps: 164, skillPower: 810, shield: 1520 },
+    ],
+  },
+
+  zed: {
+    id: 'zed',
+    name: '影流·劫',
+    title: '全息暗影',
+    cost: 4,
+    color: '#ef4444',
+    accent: '#f8fafc',
+    traits: ['cypher', 'syndicate'],
+    roleClass: 'assassin',
+    role: '突袭·影分身吸血',
+    range: 1.3,
+    speed: 5.7,
+    attackRate: 1.52,
+    maxMana: 60,
+    startMana: 25,
+    skillName: '全息瞬影斩',
+    skillDesc: '唤出全息影分身切入敌方核心防塔双段十字爆斩并吸血',
+    shopWeightByTH: [0, 4, 11, 18, 16],
+    stars: [
+      { star: 1, hp: 720, dps: 82, skillPower: 295, shield: 0 },
+      { star: 2, hp: 1300, dps: 146, skillPower: 530, shield: 0 },
+      { star: 3, hp: 2340, dps: 260, skillPower: 960, shield: 0 },
+    ],
+  },
+
+  aphelios: {
+    id: 'aphelios',
+    name: '月华·厄斐琉斯',
+    title: '星月炮手',
+    cost: 4,
+    color: '#6366f1',
+    accent: '#22d3ee',
+    traits: ['syndicate', 'rapidfire'],
+    roleClass: 'marksman',
+    role: '射手·多塔齐射',
+    range: 6.5,
+    speed: 4.8,
+    attackRate: 1.55,
+    maxMana: 70,
+    startMana: 25,
+    skillName: '月影轨道齐射',
+    skillDesc: '发射多枚跟踪星月导弹覆盖打击范围内全部防塔',
+    shopWeightByTH: [0, 4, 11, 18, 16],
+    stars: [
+      { star: 1, hp: 620, dps: 84, skillPower: 280, shield: 0 },
+      { star: 2, hp: 1120, dps: 150, skillPower: 505, shield: 0 },
+      { star: 3, hp: 2020, dps: 268, skillPower: 910, shield: 0 },
+    ],
+  },
+
+  // ---- 5 费（4 位）----
   kobuko: {
     id: 'kobuko',
     name: '超频·可酷伯',
@@ -816,7 +1071,7 @@ export const HEROES = {
     startMana: 35,
     skillName: '终极BOSS重拳',
     skillDesc: '跃击重砸巨型冲击波，残血触发狂暴护盾',
-    shopWeightByTH: [0, 2, 6, 12, 18],
+    shopWeightByTH: [0, 1, 5, 11, 16],
     stars: [
       { star: 1, hp: 1280, dps: 82, skillPower: 340, shield: 520 },
       { star: 2, hp: 2320, dps: 146, skillPower: 610, shield: 940 },
@@ -841,23 +1096,94 @@ export const HEROES = {
     startMana: 35,
     skillName: '封禁数据浪潮',
     skillDesc: '扇形金色数据风暴真伤，全队回蓝加速',
-    shopWeightByTH: [0, 2, 6, 12, 18],
+    shopWeightByTH: [0, 1, 5, 11, 16],
     stars: [
       { star: 1, hp: 1220, dps: 88, skillPower: 360, shield: 480 },
       { star: 2, hp: 2220, dps: 158, skillPower: 650, shield: 860 },
       { star: 3, hp: 4000, dps: 280, skillPower: 1180, shield: 1580 },
     ],
   },
+
+  viego: {
+    id: 'viego',
+    name: '噬魂·佛耶戈',
+    title: '全息破败王',
+    cost: 5,
+    color: '#10b981',
+    accent: '#22d3ee',
+    traits: ['soulkiller', 'mech'],
+    roleClass: 'assassin',
+    role: '突袭·夺魂召影',
+    range: 1.6,
+    speed: 4.9,
+    attackRate: 1.38,
+    maxMana: 75,
+    startMana: 30,
+    skillName: '全息夺魂斩',
+    skillDesc: '大范围幽蓝破败重斩，击破敌军或防塔时召唤友方全息残影助战',
+    shopWeightByTH: [0, 1, 5, 11, 16],
+    stars: [
+      { star: 1, hp: 1180, dps: 94, skillPower: 375, shield: 360 },
+      { star: 2, hp: 2140, dps: 168, skillPower: 675, shield: 650 },
+      { star: 3, hp: 3860, dps: 298, skillPower: 1220, shield: 1180 },
+    ],
+  },
+
+  aurora: {
+    id: 'aurora',
+    name: '星界·阿萝拉',
+    title: '次元魔女',
+    cost: 5,
+    color: '#a855f7',
+    accent: '#38bdf8',
+    traits: ['animasquad', 'techie'],
+    roleClass: 'mage',
+    role: '法师·裂隙星雨',
+    range: 6.2,
+    speed: 4.8,
+    attackRate: 1.42,
+    maxMana: 75,
+    startMana: 35,
+    skillName: '次元裂隙穿梭',
+    skillDesc: '短暂瞬移规避炮火并开启裂隙倾泻漫天紫蓝星光轰炸',
+    shopWeightByTH: [0, 1, 5, 11, 16],
+    stars: [
+      { star: 1, hp: 880, dps: 90, skillPower: 390, shield: 320 },
+      { star: 2, hp: 1600, dps: 162, skillPower: 700, shield: 580 },
+      { star: 3, hp: 2880, dps: 288, skillPower: 1260, shield: 1050 },
+    ],
+  },
 };
 
-export const HERO_ORDER = ['poppy', 'jinx', 'vayne', 'leona', 'zeri', 'neeko', 'kobuko', 'garen'];
+export const HERO_ORDER = [
+  'poppy', 'seraphine', 'jax', 'shaco',
+  'jinx', 'vayne', 'veigar', 'shyvana',
+  'leona', 'zeri', 'draven', 'elise',
+  'neeko', 'sejuani', 'zed', 'aphelios',
+  'kobuko', 'garen', 'viego', 'aurora',
+];
 
-// R2: 主城英雄点击互动短台词（8 位英雄各配置 3 句简体中文）
+// 主城英雄点击互动短台词（20 位英雄各配置 3 句个性化简体中文）
 export const HERO_INTERACT_LINES = {
   poppy: [
     '全息盾已就位，后背交给我！',
     '谁敢往前一步，尝尝像素重锤！',
     '这片绿野，由铁壁来守护！',
+  ],
+  seraphine: [
+    '全息麦克风试音完毕，大家跟上节拍！',
+    '用阳光音波给前排充能，战斗也能像演唱会！',
+    '听见了吗？整座赛博之城都在和我们合唱！',
+  ],
+  jax: [
+    '哪怕只拿一根源能灯柱，照样横扫十座炮塔！',
+    '反击电盾已充能，放马过来试试！',
+    '想拆我的防线？先问过我六只全息电子眼！',
+  ],
+  shaco: [
+    '嘿嘿，城墙修得再高，也挡不住我跃墙背刺！',
+    '猜猜下一秒，我会闪现在哪座加农炮后面？',
+    '街头恶魔从不走正门，惊喜马上送到！',
   ],
   jinx: [
     '嘿！别眨眼，烟花马上开炸！',
@@ -869,6 +1195,16 @@ export const HERO_INTERACT_LINES = {
     '保持警惕，真正的猎手从不松懈。',
     '一发穿甲，足够解决麻烦。',
   ],
+  veigar: [
+    '不许说我矮！像素暗黑流星马上教你做人！',
+    '哈哈哈哈，所有高血防塔都是我的加分道具！',
+    '赛博老大的超频算力，已经爆表啦！',
+  ],
+  shyvana: [
+    '机龙核心点火！准备迎击炽焰吐息吧！',
+    '魔装龙甲滚烫发亮，谁敢直面我的龙爪？',
+    '前排交给我就行，越烧越精神！',
+  ],
   leona: [
     '破晓之光，照亮整座防线！',
     '只要我站在前排，烈日就不会坠落。',
@@ -879,10 +1215,35 @@ export const HERO_INTERACT_LINES = {
     '跟得上我的闪电速度吗？',
     '高压电弧就绪，一秒切入敌阵！',
   ],
+  draven: [
+    '双斧旋转就位，记得把镜头对准最帅的我！',
+    '拆一座塔掉一袋金币，这才叫赏金艺术！',
+    '欢迎来到德莱文的赛博霓虹主场！',
+  ],
+  elise: [
+    '织一张电光脉冲网，让敌方炮台彻底哑火。',
+    '别靠近我的机械蛛腿，小心被削空护甲哦。',
+    '魔装机神的优雅，藏在每一束蛛网激光里。',
+  ],
   neeko: [
     '妮蔻喜欢阳光，也喜欢闪亮亮的能量花！',
     '猜猜哪个才是真正的妮蔻？',
     '全息色彩绽放，大家一起开心战斗！',
+  ],
+  sejuani: [
+    '霜甲推进，把整排炮台冻成冰雕！',
+    '源计划冷核已锁死，谁也别想开出一炮！',
+    '顶住风雪往前冲，胜利就在冰雾之后！',
+  ],
+  zed: [
+    '影流无形，全息分身已锁定核心防塔。',
+    '在他们转身之前，十字爆斩早已结束。',
+    '辛迪加的规矩：精准切入，片甲不留。',
+  ],
+  aphelios: [
+    '星月弹道校准确认，全体炮台进入射程。',
+    '无需多言，月影轨道齐射自会替我回答。',
+    '静谧月光之下，火力永不断档。',
   ],
   kobuko: [
     '终极机甲引擎预热完成，轰隆隆！',
@@ -894,9 +1255,19 @@ export const HERO_INTERACT_LINES = {
     '违章信号一律封禁，圣剑出鞘！',
     '为了赛博之城的荣耀，全军加速！',
   ],
+  viego: [
+    '破败王冠归位，敌方防塔终将化作我的残影！',
+    '幽蓝重斩所至，连钢铁堡垒也要俯首称臣。',
+    '别怕，被我夺魂的残影会替我们继续冲锋！',
+  ],
+  aurora: [
+    '穿过次元裂隙，炮火怎么可能打得到我呀！',
+    '兔耳雷达发现目标，漫天星雨准备降落！',
+    '两个世界我都看得一清二楚，准备开炸咯！',
+  ],
 };
 
-// ==================== 7 大赛博羁绊系统 ====================
+// ==================== 12 大赛博之城阶梯羁绊系统 ====================
 
 export const TRAITS = {
   exotech: {
@@ -904,10 +1275,11 @@ export const TRAITS = {
     name: '源计划',
     color: '#22d3ee',
     icon: 'exotech',
-    thresholds: [2],
-    desc: '源计划弈子攻速+35%，每3秒向周围释放赛博线圈范围电击伤害。',
+    thresholds: [2, 4],
+    desc: '源计划弈子获得攻速加成，每3秒释放赛博线圈范围电击（4人范围与伤害翻倍）。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '源计划弈子攻速 +35%，每 3 秒释放赛博线圈电击' },
+      { count: 2, label: '2', effectDesc: '攻速 +32%，每 3 秒释放赛博线圈范围电击' },
+      { count: 4, label: '4', effectDesc: '攻速 +60%，线圈电击范围与伤害直接翻倍！' },
     ],
   },
   streetdemon: {
@@ -915,11 +1287,11 @@ export const TRAITS = {
     name: '街头恶魔',
     color: '#ec4899',
     icon: 'streetdemon',
-    thresholds: [2, 3],
-    desc: '在战场绘出荧光涂鸦签名格，踏入友军获得攻击与生命增幅（街头恶魔翻倍）。',
+    thresholds: [2, 4],
+    desc: '战场绘出3/6处荧光涂鸦签名格，踏入友军获得高额攻血增幅（街头恶魔翻倍）。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '生成 3 处签名格：攻击 +16%、生命 +16%（街头恶魔翻倍）' },
-      { count: 3, label: '3', effectDesc: '生成 5 处签名格：攻击 +28%、生命 +28%（街头恶魔翻倍）' },
+      { count: 2, label: '2', effectDesc: '绘出 3 处涂鸦签名格：攻击 +16%、生命 +16%（街头恶魔翻倍）' },
+      { count: 4, label: '4', effectDesc: '绘出 6 处涂鸦签名格：攻击 +32%、生命 +32%（街头恶魔翻倍）' },
     ],
   },
   animasquad: {
@@ -927,10 +1299,11 @@ export const TRAITS = {
     name: '幻灵战队',
     color: '#38bdf8',
     icon: 'animasquad',
-    thresholds: [2],
-    desc: '每4秒召唤幻灵轨道武器精准轰击敌方高威胁目标，威力随战队总星级提升。',
+    thresholds: [2, 4],
+    desc: '每4/2.5秒召唤幻灵轨道光束精准轰炸敌方高威胁防御塔，威力随总星级提升。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '每 4 秒召唤幻灵轨道空袭精准打击高威胁目标' },
+      { count: 2, label: '2', effectDesc: '每 4 秒召唤幻灵轨道光束精准轰炸高威胁防塔' },
+      { count: 4, label: '4', effectDesc: '每 2.5 秒高频轰炸且伤害 +65%，连带溅射周围' },
     ],
   },
   cyberboss: {
@@ -938,10 +1311,46 @@ export const TRAITS = {
     name: '赛博老大',
     color: '#f43f5e',
     icon: 'cyberboss',
-    thresholds: [2],
-    desc: '最强赛博老大进化终极形态：生命值+40%、体型强化、大招范围+45%。',
+    thresholds: [2, 3],
+    desc: '最强赛博老大进化终极形态（3人全员赛博老大同步巨化进化 + 技能范围暴涨）。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '最强赛博老大进化终极形态：生命 +40%，大招范围 +45%' },
+      { count: 2, label: '2', effectDesc: '最强赛博老大进化终极形态：生命 +40%、大招范围 +45%' },
+      { count: 3, label: '3', effectDesc: '全员赛博老大同步巨化进化：生命 +55%、大招范围 +65%！' },
+    ],
+  },
+  mech: {
+    id: 'mech',
+    name: '魔装机神',
+    color: '#f97316',
+    icon: 'mech',
+    thresholds: [2, 3],
+    desc: '开战自动部署悬浮「R-080T 机神支援无人机」随军发射激光（3人升级为重型熔核光束机甲炮台）。',
+    tiers: [
+      { count: 2, label: '2', effectDesc: '自动部署「R-080T 机神支援无人机」随军激光压制' },
+      { count: 3, label: '3', effectDesc: '升级为「重型熔核光束机甲炮台」高爆穿透轰炸！' },
+    ],
+  },
+  syndicate: {
+    id: 'syndicate',
+    name: '辛迪加',
+    color: '#e11d48',
+    icon: 'syndicate',
+    thresholds: [2, 3],
+    desc: '为最强辛迪加英雄戴上「暗城王冠」，大幅提升暴击与全能吸血（3人额外强化大招范围与弹道）。',
+    tiers: [
+      { count: 2, label: '2', effectDesc: '最强辛迪加戴上「暗城王冠」：暴击率 +35%、吸血 +24%' },
+      { count: 3, label: '3', effectDesc: '全员暴击 +45%、吸血 +32%，王冠大招范围/威力 +35%' },
+    ],
+  },
+  cypher: {
+    id: 'cypher',
+    name: '执事',
+    color: '#10b981',
+    icon: 'cypher',
+    thresholds: [2],
+    desc: '全队攻击提升，攻城每摧毁1座建筑额外收集「赛博情报」换取额外金币与圣水。',
+    tiers: [
+      { count: 2, label: '2', effectDesc: '全队攻击 +18%，每摧毁 1 座建筑额外掠夺赛博情报金币与圣水' },
     ],
   },
   godofnet: {
@@ -950,9 +1359,20 @@ export const TRAITS = {
     color: '#fbbf24',
     icon: 'godofnet',
     thresholds: [1],
-    desc: '掌控全城数据流，我方全队回蓝速度+25%、攻速+18%。',
+    desc: '盖伦专属：掌控全城数据流，我方全队回蓝速度+25%、攻速+18%。',
     tiers: [
       { count: 1, label: '1', effectDesc: '全队回蓝 +25%、攻速 +18%' },
+    ],
+  },
+  soulkiller: {
+    id: 'soulkiller',
+    name: '噬魂者',
+    color: '#10b981',
+    icon: 'soulkiller',
+    thresholds: [1],
+    desc: '佛耶戈专属：击杀敌方守军或摧毁防御塔时原地召唤继承55%战力的青蓝全息残影继续攻城。',
+    tiers: [
+      { count: 1, label: '1', effectDesc: '击破守军或防塔时召唤 55% 战力的全息残影并肩作战' },
     ],
   },
   bastion: {
@@ -960,10 +1380,12 @@ export const TRAITS = {
     name: '重装壁垒',
     color: '#94a3b8',
     icon: 'bastion',
-    thresholds: [2],
-    desc: '全队获得 18% 伤害减免，重装壁垒弈子登场额外获得 22% 最大生命护盾。',
+    thresholds: [2, 4, 6],
+    desc: '全队获得阶梯减伤（16%/28%/40%），重装壁垒弈子登场获得厚重全息护盾。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '全队减伤 18%，重装弈子开战自带 22% 护盾' },
+      { count: 2, label: '2', effectDesc: '全队减伤 16%，重装弈子登场获 22% 生命护盾' },
+      { count: 4, label: '4', effectDesc: '全队减伤 28%，重装弈子登场获 36% 生命护盾' },
+      { count: 6, label: '6', effectDesc: '全队减伤 40%，重装弈子登场获 52% 巨额护盾！' },
     ],
   },
   rapidfire: {
@@ -971,15 +1393,31 @@ export const TRAITS = {
     name: '火力狂徒',
     color: '#a3e635',
     icon: 'rapidfire',
-    thresholds: [2],
-    desc: '火力狂徒每次普攻叠加 8% 攻速（最高 8 层），持续倾泻密集弹幕。',
+    thresholds: [2, 4],
+    desc: '普攻持续叠加攻速（最高8/12层），4人额外附带穿甲溅射弹幕。',
     tiers: [
-      { count: 2, label: '2', effectDesc: '每次普攻叠加 +8% 攻速，最高叠加 8 层' },
+      { count: 2, label: '2', effectDesc: '每次普攻叠加 +8% 攻速，最高 8 层' },
+      { count: 4, label: '4', effectDesc: '最高 12 层超频攻速，普攻附带穿甲溅射弹幕！' },
+    ],
+  },
+  techie: {
+    id: 'techie',
+    name: '科技术士',
+    color: '#c084fc',
+    icon: 'techie',
+    thresholds: [2, 4],
+    desc: '全队技能伤害大幅提升（+25%/+55%），大招命中防御塔时令该塔攻速降低30%持续4秒。',
+    tiers: [
+      { count: 2, label: '2', effectDesc: '全队技能伤害 +25%，大招命中防塔使其攻速降低 30%（4秒）' },
+      { count: 4, label: '4', effectDesc: '全队技能伤害 +55%，大招降塔速 30% 并附带破甲易伤！' },
     ],
   },
 };
 
-export const TRAIT_ORDER = ['godofnet', 'cyberboss', 'streetdemon', 'exotech', 'animasquad', 'bastion', 'rapidfire'];
+export const TRAIT_ORDER = [
+  'godofnet', 'soulkiller', 'cyberboss', 'mech', 'syndicate', 'cypher',
+  'exotech', 'streetdemon', 'animasquad', 'bastion', 'rapidfire', 'techie',
+];
 
 export function computeActiveTraits(heroList = []) {
   const uniqueHeroBestStar = new Map();

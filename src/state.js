@@ -343,6 +343,7 @@ function createInitialShop(thLevel = 1) {
   return {
     offers,
     freeRerolls: 2,
+    locked: false,
   };
 }
 
@@ -403,6 +404,7 @@ export function createInitialState() {
     // 严格零凭空英雄：未建起英雄酒馆并亲手招募前，已拥有英雄为 0
     heroBench: [],
     heroSquad: [],
+    heroCodex: {},
     shop: createInitialShop(1),
     campaignStars: {},
     defenseWins: 0,
@@ -469,6 +471,7 @@ function normalizeState(raw) {
     trainingQueue: [],
     heroBench: [],
     heroSquad: [],
+    heroCodex: raw.heroCodex && typeof raw.heroCodex === 'object' ? { ...raw.heroCodex } : {},
     shop: null,
     campaignStars: raw.campaignStars && typeof raw.campaignStars === 'object' ? { ...raw.campaignStars } : {},
     defenseWins: Math.max(0, Math.floor(Number(raw.defenseWins) || 0)),
@@ -612,9 +615,22 @@ function normalizeState(raw) {
   }
 
   let maxStar = state.stats.maxHeroStar || 1;
+  const cleanCodex = {};
+  if (state.heroCodex && typeof state.heroCodex === 'object') {
+    for (const [hid, stv] of Object.entries(state.heroCodex)) {
+      if (HEROES[hid]) {
+        const s = Math.max(1, Math.min(3, Math.floor(Number(stv) || 1)));
+        cleanCodex[hid] = s;
+      }
+    }
+  }
   for (const h of state.heroBench) {
     if (h.star > maxStar) maxStar = h.star;
+    if (HEROES[h.heroId]) {
+      cleanCodex[h.heroId] = Math.max(cleanCodex[h.heroId] || 0, h.star);
+    }
   }
+  state.heroCodex = cleanCodex;
   state.stats.maxHeroStar = maxStar;
 
   const th = getTHLevel(state);
@@ -635,6 +651,7 @@ function normalizeState(raw) {
     state.shop = {
       offers: cleanOffers,
       freeRerolls: Math.max(0, Math.floor(Number(raw.shop.freeRerolls) || 0)),
+      locked: Boolean(raw.shop.locked),
     };
   } else {
     state.shop = createInitialShop(th);
@@ -1305,8 +1322,18 @@ export function canAnyShopOfferMerge(state) {
   return false;
 }
 
+export function toggleHeroShopLock(state) {
+  if (!state.shop) state.shop = createInitialShop(getTHLevel(state));
+  state.shop.locked = !state.shop.locked;
+  saveState(state);
+  return { ok: true, locked: Boolean(state.shop.locked) };
+}
+
 export function rollHeroShop(state, useChip = false) {
   if (!state.shop) state.shop = createInitialShop(getTHLevel(state));
+  if (state.shop.locked) {
+    return { ok: false, reason: '商店已锁定，请先点击解锁后再刷新卡池' };
+  }
   const th = getTHLevel(state);
 
   let usedFree = false;
@@ -1378,6 +1405,8 @@ export function buyHeroOffer(state, index) {
   };
   state.heroBench.push(newHero);
   state.stats.heroesRecruited = (state.stats.heroesRecruited || 0) + 1;
+  if (!state.heroCodex || typeof state.heroCodex !== 'object') state.heroCodex = {};
+  state.heroCodex[offer.heroId] = Math.max(state.heroCodex[offer.heroId] || 0, 1);
 
   // 三合一自动连锁升星（1★ → 2★ → 3★）
   const merged = [];
@@ -1409,6 +1438,8 @@ export function buyHeroOffer(state, index) {
         merged.push({ heroId: keep.heroId, uid: keep.uid, newStar: keep.star });
         state.stats.heroStarUps = (state.stats.heroStarUps || 0) + 1;
         state.stats.maxHeroStar = Math.max(state.stats.maxHeroStar || 1, keep.star);
+        if (!state.heroCodex || typeof state.heroCodex !== 'object') state.heroCodex = {};
+        state.heroCodex[keep.heroId] = Math.max(state.heroCodex[keep.heroId] || 0, keep.star);
         didMerge = true;
         break;
       }
