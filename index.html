@@ -162,6 +162,15 @@
               </div>
             </div>
           </button>
+          <!-- 左上可折叠「波比下一步建议」极简一行胶囊（老玩家可一键收成小圆标） -->
+          <div id="poppy-next-wrap" class="poppy-next-wrap hidden" aria-live="polite">
+            <button id="poppy-next-pill" class="poppy-next-pill" type="button" title="点击直达推荐目标">
+              <span id="poppy-next-avatar" class="poppy-next-avatar"></span>
+              <span id="poppy-next-tag" class="poppy-next-tag">下一步</span>
+              <span id="poppy-next-text" class="poppy-next-text">准备就绪！</span>
+            </button>
+            <button id="btn-poppy-next-toggle" class="poppy-next-toggle" type="button" aria-label="收起或展开下一步建议" title="收起/展开波比建议">▴</button>
+          </div>
         </div>
 
         <!-- 顶部正中：可点击建筑工人数量牌（点击定位施工建筑或打开建造商店） -->
@@ -201,6 +210,7 @@
           </div>
 
           <div class="top-tools">
+            <button id="btn-guide" class="icon-btn icon-btn-guide" type="button" aria-label="玩法指南" title="赛博首领全阶段玩法宝典"></button>
             <button id="btn-audio" class="icon-btn" type="button" aria-label="音效开关" title="开关音效"></button>
             <button id="btn-settings" class="icon-btn" type="button" aria-label="系统设置" title="系统设置"></button>
           </div>
@@ -216,6 +226,9 @@
         </button>
         <button id="btn-recenter" class="mini-fab" type="button" aria-label="视角回正" title="视角回正"></button>
       </div>
+
+      <!-- 阶段解锁里程碑微引导轻卡（绝不强锁，一键直达或关闭） -->
+      <aside id="milestone-guide-card" class="milestone-guide-card hidden" aria-live="polite"></aside>
 
       <!-- 选中建筑底部精简信息卡 -->
       <section id="building-card" class="building-card hidden" aria-label="建筑详情">

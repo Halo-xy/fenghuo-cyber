@@ -63,15 +63,87 @@ export const TOWNHALL_TIERS = {
   },
 };
 
-// ==================== 5 幕正版节奏「遇袭守家→借援反击→建家练兵→建酒馆招将→起名」新手剧本 ====================
+// ==================== 7 幕全阶段零基础手把手新手剧本 ====================
 export const TUTORIAL_STEPS = [
   { step: 0, act: 1, title: '小前哨遇袭警报', target: 'alarm', desc: '向导波比欢迎首领上任，树林边缘突然冲出敌方侦察小怪！' },
   { step: 1, act: 2, title: '紧急修建赛博加农炮', target: 'cannon', desc: '点右下「建造」架起第 1 座赛博加农炮，看小工人落成大炮轰飞敌人！' },
-  { step: 2, act: 3, title: '借盟友援军复仇首战', target: 'revenge', desc: '联盟先遣援军临时助阵！点左下「进攻！」推平敌哨拿第一桶战利品！' },
-  { step: 3, act: 4, title: '建家并亲手练兵', target: 'economy', desc: '修建金矿、圣水井与赛博兵营，再亲手训练第一批真正属于自己的小兵！' },
-  { step: 4, act: 4, title: '建造英雄酒馆并招将', target: 'tavern', desc: '在草坪建起英雄酒馆，亲手招募第一位主力赛博英雄驻守部落！' },
-  { step: 5, act: 5, title: '立碑起名正式自由玩', target: 'naming', desc: '为你的部落起一个响亮的名字，领取拓荒礼包开启自由经营！' },
+  { step: 2, act: 3, title: '复仇首战 · 三连攻城教学', target: 'revenge', desc: '学会红线外绿草放兵、先派蓝色肉盾扛炮再放后排输出，并掌握 1/2/3 星法则！' },
+  { step: 3, act: 4, title: '建家、亲手收菜与练兵', target: 'economy', desc: '修建金矿、圣水井并点气泡收菜，再建赛博兵营亲手训练第一批部落士兵！' },
+  { step: 4, act: 5, title: '英雄酒馆 · 招将刷牌凑羁绊', target: 'tavern', desc: '建起英雄酒馆招 2 位主力英雄，体验免费刷牌、点亮 2 人羁绊与三合一升星！' },
+  { step: 5, act: 6, title: '布阵城墙连铺与清障碍赚宝石', target: 'defense_obs', desc: '体验能量石墙顺手连铺护航，再认识草坪边缘灌木岩石清理白赚 1~3 颗宝石！' },
+  { step: 6, act: 7, title: '立碑起名 · 领拓荒大礼包', target: 'naming', desc: '为部落刻下专属名号，领取丰厚拓荒礼包，解锁右上「？」玩法宝典自由经营！' },
 ];
+
+// ==================== 中后期阶段解锁里程碑微引导（每项一生仅触发 1 次，零强锁） ====================
+export const MILESTONE_GUIDES = {
+  th2_unlock: {
+    id: 'th2_unlock',
+    badge: '2 本新解锁',
+    title: '恭喜进化【2级·合金要塞】！',
+    points: [
+      '解锁「狂暴法术 & 治疗法术」：进兵营→法术配制，攻城时扔在英雄和兵堆脚下瞬间爆发或回血！',
+      '解锁「爆破拆墙兵」：专炸敌方城墙开缺口，让近战大军直冲大本营！',
+      '解锁「激光箭塔」与第 3 位英雄上阵席位：快去酒馆多编 1 位英雄凑强力羁绊！',
+    ],
+    primaryAction: { label: '去配制法术', action: 'openSpells' },
+    secondaryAction: { label: '去英雄酒馆', action: 'openTavern' },
+  },
+  th3_unlock: {
+    id: 'th3_unlock',
+    badge: '3 本新解锁',
+    title: '恭喜进化【3级·能源堡垒】！',
+    points: [
+      '解锁「奥术科技所」：建好后可把部落士兵从 1 级一路升到 5 级，攻城战力暴涨！',
+      '解锁「脉冲迫击炮」：超远范围轰炸敌群，但近身有盲区，记得摆在大本营内圈、外围用加农炮护着！',
+      '解锁第 4 位英雄上阵席位：轻松凑出 4 源计划 / 4 街头恶魔 / 4 幻灵等高阶大羁绊！',
+    ],
+    primaryAction: { label: '去建科技所', action: 'openShopArmy' },
+    secondaryAction: { label: '去英雄酒馆', action: 'openTavern' },
+  },
+  th4_unlock: {
+    id: 'th4_unlock',
+    badge: '4 本新解锁',
+    title: '恭喜进化【4级·鎏金晶堡】！',
+    points: [
+      '解锁「奥术法师塔」：群体范围溅射专克成群小兵，守家防线再上一档！',
+      '解锁第 5 位英雄上阵席位，酒馆刷出 4/5 费紫金强力英雄的概率大幅提升！',
+      '小技巧：刷到心仪的 4/5 费传说英雄暂时钱不够？点酒馆底部「锁定商店」保住下回再买！',
+    ],
+    primaryAction: { label: '去英雄酒馆', action: 'openTavern' },
+    secondaryAction: { label: '去建法师塔', action: 'openShopDefense' },
+  },
+  th5_unlock: {
+    id: 'th5_unlock',
+    badge: '5 本满级加冕',
+    title: '登顶巅峰【5级·霓虹王城】！',
+    points: [
+      '解锁满编 6 位王牌英雄同台出战：可玩转 6 重装壁垒、3 魔装机神重炮与双 5 费传说同台！',
+      '全套赛博防御与兵种科技上限全开，去冲刺 12 关满星三星与赛博王者高杯段位吧！',
+    ],
+    primaryAction: { label: '去凑 6 英雄阵容', action: 'openTavern' },
+    secondaryAction: { label: '去攻城闯关', action: 'openCampaign' },
+  },
+  first_storage_limit: {
+    id: 'first_storage_limit',
+    badge: '资源仓库提醒',
+    title: '资源仓库快装满啦！',
+    points: [
+      '金币或圣水装满后新产出的资源就存不进去了，升级大本营也需要更高的仓库上限。',
+      '点「建造 → 资源」修建或升级「能源储金罐 / 圣水储能瓶」，立刻扩大容量！',
+    ],
+    primaryAction: { label: '去建仓库', action: 'openShopResource' },
+  },
+  first_builder_limit: {
+    id: 'first_builder_limit',
+    badge: '建筑工人提醒',
+    title: '建筑小工人正在忙着施工！',
+    points: [
+      '每座正在建造或升级的设施会占用 1 位小工人（顶部正中可查看空闲数量）。',
+      '点「建造 → 资源」多建 1 座「建筑工人小屋」，就能永久多出 1 位工人同时开工！',
+    ],
+    primaryAction: { label: '去建工人小屋', action: 'openShopResource' },
+  },
+};
 
 // ==================== 阳光草坪边缘可清理障碍物（清理必掉 1~3 颗宝石） ====================
 export const OBSTACLES = {

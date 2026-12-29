@@ -4045,6 +4045,9 @@ export class GameRenderer {
     if (viewCtx.showForbidden && typeof snapshot.isForbiddenTile === 'function') {
       this._drawForbiddenZone(ctx, snapshot);
     }
+    if (viewCtx.deployGuideMode && typeof snapshot.isForbiddenTile === 'function') {
+      this._drawDeployGuideRings(ctx, snapshot, viewCtx.deployGuideMode);
+    }
 
     // 选中敌方防御塔：地面绘制醒目红色射程圆（含迫击炮内圈盲区环）
     const selectedBattleB = viewCtx.selectedBattleBuildingId
@@ -4272,6 +4275,61 @@ export class GameRenderer {
       ctx.lineTo(b.wx, b.wy);
     }
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // 新手第 3 幕 & 连续误点红线内禁区时：在红线外侧安全草坪闪烁柔和绿圈，直观教会「红线外绿草放兵」
+  _drawDeployGuideRings(ctx, snapshot, mode) {
+    const spots = mode === 'tank'
+      ? [{ gx: 15.5, gy: 24.5, lbl: '点绿圈放肉盾' }]
+      : mode === 'dps'
+        ? [{ gx: 22.5, gy: 22.5, lbl: '点侧面放输出' }]
+        : [
+            { gx: 15.5, gy: 24.5, lbl: '红线外绿草可放兵' },
+            { gx: 24.0, gy: 16.5, lbl: '' },
+          ];
+    const pulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 5.2);
+    ctx.save();
+    for (const sp of spots) {
+      let gx = sp.gx;
+      let gy = sp.gy;
+      if (snapshot.isForbiddenTile(gx, gy)) {
+        for (let step = 1; step <= 6; step++) {
+          if (!snapshot.isForbiddenTile(gx, Math.min(GRID_SIZE - 1.5, gy + step))) {
+            gy = Math.min(GRID_SIZE - 1.5, gy + step);
+            break;
+          }
+          if (!snapshot.isForbiddenTile(Math.min(GRID_SIZE - 1.5, gx + step), gy)) {
+            gx = Math.min(GRID_SIZE - 1.5, gx + step);
+            break;
+          }
+        }
+      }
+      const p = gridToWorld(gx, gy);
+      const rx = 46 + pulse * 14;
+      const ry = 23 + pulse * 7;
+      ctx.fillStyle = `rgba(34, 197, 94, ${(0.16 + 0.14 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(p.wx, p.wy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(134, 239, 172, ${(0.72 + 0.25 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.ellipse(p.wx, p.wy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (sp.lbl) {
+        ctx.font = '800 13px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.strokeText(sp.lbl, p.wx, p.wy - ry - 6);
+        ctx.fillStyle = '#dcfce7';
+        ctx.fillText(sp.lbl, p.wx, p.wy - ry - 6);
+      }
+    }
     ctx.restore();
   }
 

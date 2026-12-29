@@ -9512,8 +9512,33 @@ body.theme-clan-3 .codex-hero-card.is-unlocked {
     font-size: 9.5px !important;
     line-height: 1.15 !important;
   }
+  body.theme-clan-3 .tavern-col-left .tavern-section-title {
+    margin: 2px 0 3px !important;
+    font-size: 10.5px !important;
+    line-height: 1.15 !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-card {
+    padding: 3px 4px !important;
+    gap: 2px !important;
+  }
   body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
-    height: 40px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    overflow: hidden !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-portrait .hd-art-thumb,
+  body.theme-clan-3 .tavern-col-left .hero-unit-portrait img {
+    width: 34px !important;
+    height: 34px !important;
+    max-width: 34px !important;
+    max-height: 34px !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-btns button {
+    padding: 1px 3px !important;
+    min-height: 18px !important;
+    font-size: 9px !important;
   }
   /* 手机横屏图鉴：隐藏独立进度大栏，将进度胶囊合并进费用筛选行，网格改为 5 列彻底告别顶栏文字撞车！ */
   body.theme-clan-3 .codex-header-bar {
@@ -9648,4 +9673,424 @@ html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .p-card:has(
 html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .settings-rename-row {
   padding: 0 !important;
   box-sizing: border-box !important;
+}
+
+/* ==========================================================================
+   v16 全阶段新手教程与防迷茫引导系统（右上「？」宝典 + 左上波比下一步胶囊 + 里程碑轻卡）
+   ========================================================================== */
+
+body.theme-clan-3 .icon-btn-guide {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+  border-color: rgba(186, 230, 253, 0.72) !important;
+  box-shadow: 0 3px 0 #0c4a6e, 0 5px 12px rgba(2, 132, 199, 0.34) !important;
+}
+body.theme-clan-3 .icon-btn-guide:active {
+  transform: translateY(2px);
+}
+
+/* 左上可折叠「波比下一步建议」极简一行胶囊（位于首领徽章正下方，不挡草坪） */
+.top-left-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.poppy-next-wrap {
+  display: inline-flex;
+  align-items: center;
+  max-width: min(360px, 44vw);
+  pointer-events: auto;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.94) 0%, rgba(254, 243, 199, 0.92) 100%);
+  border: 1.6px solid rgba(217, 119, 6, 0.78);
+  box-shadow: 0 4px 12px rgba(69, 36, 10, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  transition: max-width 0.18s ease, opacity 0.18s ease;
+}
+.poppy-next-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 3px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #3b200a;
+  font-family: inherit;
+  min-width: 0;
+  text-align: left;
+}
+.poppy-next-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+  border: 1.5px solid #d97706;
+}
+.poppy-next-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #fffbeb;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.poppy-next-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #451a03;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poppy-next-toggle {
+  flex-shrink: 0;
+  width: 22px;
+  height: 24px;
+  border: none;
+  border-left: 1px solid rgba(180, 83, 9, 0.22);
+  background: rgba(245, 158, 11, 0.14);
+  color: #78350f;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.poppy-next-wrap.is-collapsed {
+  max-width: 58px;
+}
+.poppy-next-wrap.is-collapsed .poppy-next-tag,
+.poppy-next-wrap.is-collapsed .poppy-next-text {
+  display: none;
+}
+.poppy-next-wrap.is-collapsed .poppy-next-pill {
+  padding: 2px 3px;
+}
+
+/* 阶段解锁里程碑微引导轻卡（不锁全屏，干净浮在底部主城操作区上方） */
+.milestone-guide-card {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  width: min(440px, 90vw);
+  z-index: 62;
+  pointer-events: auto;
+  border-radius: 16px;
+  padding: 10px 13px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f8ebd0 100%);
+  border: 2px solid #d97706;
+  box-shadow: 0 12px 30px rgba(30, 16, 4, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #361e0c;
+}
+.mguide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mguide-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #0284c7;
+  background: linear-gradient(180deg, #e0f2fe, #7dd3fc);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mguide-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mguide-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #f0f9ff;
+  margin-bottom: 2px;
+}
+.mguide-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #451a03;
+}
+.mguide-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(180, 83, 9, 0.32);
+  background: rgba(255, 255, 255, 0.72);
+  color: #78350f;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mguide-points {
+  margin: 0 0 8px 16px;
+  padding: 0;
+  font-size: 11.8px;
+  line-height: 1.48;
+  color: #5c3c20;
+}
+.mguide-points li {
+  margin-bottom: 3px;
+}
+.mguide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 战役弹窗顶部一次型波比速览条 */
+.guide-inline-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(224, 242, 254, 0.94), rgba(254, 243, 199, 0.94));
+  border: 1.5px solid rgba(14, 165, 233, 0.55);
+  color: #1e293b;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.guide-inline-body {
+  flex: 1 1 auto;
+}
+
+/* 5 页《赛博首领全阶段玩法宝典》排版 */
+.guide-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.96), rgba(254, 243, 199, 0.96));
+  border: 1.8px solid rgba(14, 165, 233, 0.45);
+}
+.guide-hero-pic {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #d97706;
+  background: #e0f2fe;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.guide-hero-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #0c4a6e;
+  margin-bottom: 2px;
+}
+.guide-hero-sub {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.42;
+}
+.guide-loop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.guide-step-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  margin-bottom: 0 !important;
+}
+.guide-step-num {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #b45309;
+}
+.guide-trait-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.guide-trait-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(180, 83, 9, 0.22);
+}
+.guide-trait-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #361e0c;
+}
+.guide-trait-name small {
+  color: #0369a1;
+  font-weight: 800;
+}
+.guide-trait-desc {
+  font-size: 10.5px;
+  color: #5c3c20;
+  line-height: 1.32;
+}
+.guide-roadmap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.guide-stage-row {
+  margin-bottom: 0 !important;
+  padding: 8px 10px !important;
+}
+.guide-stage-row.is-current-th {
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.28), 0 4px 12px rgba(2, 132, 199, 0.18) !important;
+}
+.guide-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  flex-wrap: wrap;
+}
+.guide-stage-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #451a03;
+}
+.guide-stage-pop {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #92400e;
+}
+.guide-now-pill {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+}
+.guide-comp-line {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #0369a1;
+  font-weight: 700;
+}
+.guide-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+/* 攻城战右上「跳过引导」避让「1倍速 / 返回主城 / 撤退」按钮，零重叠！ */
+body.is-battle-scene .tutorial-skip-floating {
+  top: calc(var(--sat) + 106px) !important;
+  right: calc(var(--sar) + 12px) !important;
+}
+/* 弹窗引导带 CTA 按钮时（如第 5 幕酒馆凑羁绊 4/4），弹窗底部让出充足高度绝不压挡底栏锁店/刷牌按钮！ */
+body.has-tutorial-modal-cta .modal-backdrop {
+  padding-bottom: calc(var(--sab) + 122px) !important;
+}
+body.has-tutorial-modal-cta .modal-panel {
+  max-height: calc(100vh - 134px) !important;
+  max-height: calc(100dvh - 134px) !important;
+}
+
+.guide-hero-pic img,
+.poppy-next-avatar img,
+.mguide-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+
+/* 手机横屏 & 竖握强横屏下的极致紧凑适配（0 遮挡草坪、0 省略号截断） */
+@media (orientation: landscape) and (max-height: 460px) {
+  .poppy-next-wrap {
+    max-width: min(350px, 54vw);
+  }
+  .poppy-next-avatar {
+    width: 20px;
+    height: 20px;
+  }
+  .poppy-next-text {
+    font-size: 10px;
+  }
+  .poppy-next-tag {
+    font-size: 9px;
+    padding: 0 4px;
+  }
+  .poppy-next-toggle {
+    width: 20px;
+    height: 22px;
+  }
+  .milestone-guide-card {
+    bottom: 64px;
+    padding: 7px 10px;
+    width: min(420px, 86vw);
+  }
+  .mguide-points {
+    font-size: 10.5px;
+    line-height: 1.35;
+    margin-bottom: 5px;
+  }
+  .guide-hero-banner {
+    padding: 6px 9px;
+    margin-bottom: 6px;
+  }
+  .guide-hero-pic {
+    width: 42px;
+    height: 42px;
+  }
+  .guide-hero-title {
+    font-size: 12.5px;
+  }
+  .guide-hero-sub {
+    font-size: 10.5px;
+  }
+  .guide-modal-footer .game-btn {
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+  }
+}
+html.force-landscape .poppy-next-wrap {
+  max-width: min(350px, calc(var(--stage-w, 844px) * 0.52));
+}
+html.force-landscape .milestone-guide-card {
+  bottom: 64px;
+  padding: 7px 10px;
+  width: min(420px, calc(var(--stage-w, 844px) * 0.84));
 }

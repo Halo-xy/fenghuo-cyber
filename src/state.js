@@ -380,6 +380,7 @@ export function createInitialState() {
     commanderXp: 0,
     tutorialStep: 0,
     tutorialRewardClaimed: false,
+    guidesSeen: {},
     nextBuildingId: 30,
     nextHeroUid: 10,
     buildings: initBuildings,
@@ -462,6 +463,7 @@ function normalizeState(raw) {
     commanderXp: Math.max(0, Math.floor(Number(raw.commanderXp) || 0)),
     tutorialStep: typeof raw.tutorialStep === 'number' ? raw.tutorialStep : base.tutorialStep,
     tutorialRewardClaimed: Boolean(raw.tutorialRewardClaimed),
+    guidesSeen: raw.guidesSeen && typeof raw.guidesSeen === 'object' ? { ...raw.guidesSeen } : {},
     nextBuildingId: Math.max(30, Math.floor(Number(raw.nextBuildingId) || 30)),
     nextHeroUid: Math.max(10, Math.floor(Number(raw.nextHeroUid) || 10)),
     buildings: [],
@@ -1358,6 +1360,43 @@ export function rollHeroShop(state, useChip = false) {
   }
 
   state.shop.offers = buildShopOffers(th);
+
+  // 第 5 幕酒馆教学保底：首次免费刷牌时，若已有第 1 位英雄，第 1 格必刷出 1 位能凑出 2 人同羁绊的 1 费（或低费）不同名英雄！
+  if (
+    state.tutorialStep === 4 &&
+    Array.isArray(state.heroBench) &&
+    state.heroBench.length >= 1 &&
+    !state.guidesSeen?.tut5_synergy_rolled
+  ) {
+    const firstHero = HEROES[state.heroBench[0].heroId];
+    const ownedIds = new Set(state.heroBench.map((h) => h.heroId));
+    if (firstHero && Array.isArray(firstHero.traits) && firstHero.traits.length > 0) {
+      const candidates = HERO_ORDER.filter((hid) => {
+        if (ownedIds.has(hid)) return false;
+        const cfg = HEROES[hid];
+        if (!cfg || !Array.isArray(cfg.traits)) return false;
+        return cfg.traits.some((tr) => firstHero.traits.includes(tr));
+      }).sort((a, b) => (HEROES[a].cost || 1) - (HEROES[b].cost || 1));
+      if (candidates.length > 0) {
+        const pickId = candidates[0];
+        const alreadyHas = state.shop.offers.some((o) => o && !o.purchased && candidates.includes(o.heroId) && (HEROES[o.heroId]?.cost || 1) <= 2);
+        if (!alreadyHas) {
+          const pGold = getHeroGoldPrice(pickId, 1);
+          state.shop.offers[0] = {
+            index: 0,
+            heroId: pickId,
+            costGold: pGold,
+            originalCostGold: pGold,
+            costChips: 0,
+            purchased: false,
+          };
+        }
+      }
+    }
+    if (!state.guidesSeen || typeof state.guidesSeen !== 'object') state.guidesSeen = {};
+    state.guidesSeen.tut5_synergy_rolled = true;
+  }
+
   saveState(state);
   return {
     ok: true,
@@ -1551,6 +1590,11 @@ export function tickState(state, nowMs = Date.now()) {
       b.status = 'idle';
       b.finishAt = 0;
       b.buildDurationSec = 0;
+      // 第 4 幕新手建好首座金矿/圣水收集井瞬间补出少量首产气泡，方便立刻亲手点 1 次收菜！
+      if (!wasUpgrade && state.tutorialStep === 3 && (b.type === 'goldmine' || b.type === 'collector')) {
+        const cap = BUILDINGS[b.type]?.levels?.[b.level - 1]?.capacity || 80;
+        b.stored = Math.min(cap, Math.max(b.stored || 0, 28));
+      }
       justCompletedMap.set(b.id, { oldStatus, oldLevel, oldFinishAt });
       const gainXp = calcBuildXp(b.type, b.level, wasUpgrade);
       const xpRes = grantCommanderXp(state, gainXp);
@@ -2422,4 +2466,178 @@ export function restartTutorial(state) {
   state.tutorialStep = 0;
   saveState(state);
   return { ok: true };
+}
+
+export function isGuideSeen(state, key) {
+  return Boolean(state?.guidesSeen && state.guidesSeen[key]);
+}
+
+export function markGuideSeen(state, key, value = true) {
+  if (!state || !key) return false;
+  if (!state.guidesSeen || typeof state.guidesSeen !== 'object') state.guidesSeen = {};
+  state.guidesSeen[key] = value;
+  saveState(state);
+  return true;
+}
+
+export function resetMilestoneGuides(state) {
+  if (!state) return { ok: false };
+  if (!state.guidesSeen || typeof state.guidesSeen !== 'object') state.guidesSeen = {};
+  const milestoneKeys = [
+    'battle_forbidden_tap',
+    'first_storage_limit',
+    'first_builder_limit',
+    'first_campaign_map',
+    'first_boss_stage',
+    'th2_unlock',
+    'th3_unlock',
+    'th4_unlock',
+    'th5_unlock',
+  ];
+  for (const k of milestoneKeys) {
+    delete state.guidesSeen[k];
+  }
+  saveState(state);
+  return { ok: true, resetCount: milestoneKeys.length };
+}
+
+/**
+ * 动态计算主城「波比下一步建议」：永远只给出当下最值得做的 1 件具体的事
+ */
+export function getPoppyNextStep(state, nowMs = Date.now()) {
+  if (!state) return null;
+  const th = getTHLevel(state);
+  const caps = getStorageCaps(state);
+  const freeBuilders = Math.max(0, (state.builders || 1) - getBusyBuilders(state));
+
+  // 1) 资源矿/圣水井可收菜（且仓库未满）
+  let collectableGold = 0;
+  let collectableElixir = 0;
+  for (const b of state.buildings || []) {
+    if (b.status !== 'idle') continue;
+    const st = Math.floor(Number(b.stored) || 0);
+    if (b.type === 'goldmine' && st >= 12 && (state.gold || 0) < caps.gold) collectableGold += st;
+    if (b.type === 'collector' && st >= 12 && (state.elixir || 0) < caps.elixir) collectableElixir += st;
+  }
+  if (collectableGold + collectableElixir >= 20) {
+    return {
+      id: 'collect',
+      tag: '收菜',
+      text: '点泡泡收一波金矿和圣水！',
+      action: 'collectAll',
+    };
+  }
+
+  // 2) 基础核心建筑还没建齐（金矿/圣水/兵营/酒馆）
+  if (!hasBuiltBuilding(state, 'goldmine') && getBuildingCount(state, 'goldmine') === 0) {
+    return { id: 'build_goldmine', tag: '建家', text: '先建 1 座赛博金矿产金币', action: 'openShopResource' };
+  }
+  if (!hasBuiltBuilding(state, 'collector') && getBuildingCount(state, 'collector') === 0) {
+    return { id: 'build_collector', tag: '建家', text: '建 1 座圣水井供练兵法术', action: 'openShopResource' };
+  }
+  if (!hasBuiltBuilding(state, 'barracks') && getBuildingCount(state, 'barracks') === 0) {
+    return { id: 'build_barracks', tag: '军事', text: '建 1 座兵营训练部落大军', action: 'openShopArmy' };
+  }
+  if (!hasBuiltBuilding(state, 'tavern') && getBuildingCount(state, 'tavern') === 0) {
+    return { id: 'build_tavern', tag: '招将', text: '建英雄酒馆招募赛博英雄', action: 'openShopArmy' };
+  }
+
+  // 3) 酒馆还有空上阵位，或拥有免费刷牌
+  const squadLimit = getHeroSquadLimit(state);
+  const squadLen = (state.heroSquad || []).length;
+  const benchLen = (state.heroBench || []).length;
+  const freeRolls = Math.max(0, Math.floor(Number(state.shop?.freeRerolls) || 0));
+  if (hasBuiltBuilding(state, 'tavern')) {
+    if (squadLen < squadLimit && (benchLen > squadLen || (state.gold || 0) >= 120)) {
+      return {
+        id: 'tavern_slot',
+        tag: '英雄',
+        text: `酒馆还能多上阵 ${squadLimit - squadLen} 位英雄`,
+        action: 'openTavern',
+      };
+    }
+    if (freeRolls > 0 && benchLen < BENCH_MAX_SIZE && (state.gold || 0) >= 120) {
+      return {
+        id: 'tavern_free_roll',
+        tag: '酒馆',
+        text: `酒馆有 ${freeRolls} 次免费刷牌！`,
+        action: 'openTavern',
+      };
+    }
+  }
+
+  // 4) 兵营部队未满且圣水足够
+  if (hasBuiltBuilding(state, 'barracks')) {
+    const cap = getArmyCapacity(state);
+    const used = getArmyUsed(state) + (state.trainingQueue || []).reduce((acc, q) => acc + (TROOPS[q.troopId]?.space || 1), 0);
+    if (cap > 0 && used < Math.floor(cap * 0.72) && (state.elixir || 0) >= 50) {
+      return {
+        id: 'train_army',
+        tag: '练兵',
+        text: `部队未满（${used}/${cap}），去兵营补兵`,
+        action: 'openArmy',
+      };
+    }
+  }
+
+  // 5) 2本后法术槽有空位
+  if (th >= 2) {
+    const spellCap = getSpellCapacity(state);
+    const spellUsed = getSpellUsed(state);
+    if (spellCap > 0 && spellUsed < spellCap && (state.elixir || 0) >= 90) {
+      return {
+        id: 'brew_spell',
+        tag: '法术',
+        text: '法术槽空着，去配狂暴/治疗',
+        action: 'openSpells',
+      };
+    }
+  }
+
+  // 6) 3本后尚未建奥术科技所
+  if (th >= 3 && !hasBuiltBuilding(state, 'lab') && getBuildingCount(state, 'lab') === 0) {
+    return {
+      id: 'build_lab',
+      tag: '科技',
+      text: '3本解锁科技所，建好升士兵',
+      action: 'openShopArmy',
+    };
+  }
+
+  // 7) 金币足够升级大本营且有空闲工人
+  const thB = (state.buildings || []).find((b) => b.type === 'townhall');
+  const thBusy = thB && (thB.status === 'building' || thB.status === 'upgrading') && (thB.finishAt || 0) > nowMs;
+  if (thB && th < 5 && !thBusy) {
+    const nextTh = BUILDINGS.townhall?.levels?.[th];
+    if (nextTh && (state.gold || 0) >= (nextTh.costGold || 0) && freeBuilders > 0) {
+      return {
+        id: 'upgrade_th',
+        tag: '升本',
+        text: `金币够升 ${th + 1} 级大本营啦！`,
+        action: 'focusTownhall',
+      };
+    }
+  }
+
+  // 8) 还有未通关或未满星的战役关卡
+  const nextCamp = CAMPAIGN_LEVELS.find((lv) => (state.campaignStars?.[lv.id] || 0) < 1)
+    || CAMPAIGN_LEVELS.find((lv) => (state.campaignStars?.[lv.id] || 0) < 3);
+  if (nextCamp) {
+    const isCleared = (state.campaignStars?.[nextCamp.id] || 0) >= 1;
+    return {
+      id: 'campaign_next',
+      tag: '出征',
+      text: isCleared
+        ? `冲刺第 ${nextCamp.id} 关拿满 3★赢宝石！`
+        : `去推第 ${nextCamp.id} 关抢资源升级！`,
+      action: 'openCampaign',
+    };
+  }
+
+  return {
+    id: 'raid_endgame',
+    tag: '巅峰',
+    text: '12关已满星，去掠夺冲杯！',
+    action: 'openRaid',
+  };
 }

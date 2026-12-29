@@ -230,6 +230,8 @@ export function getIconSvg(name, size = 18) {
       return `<svg ${s}><path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/><path d="M12 15v4M8 20h8" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/></svg>`;
     case 'reroll':
       return `<svg ${s}><path d="M20 11a8 8 0 1 0 1.5 5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><polygon points="21,4 21,11 14,11" fill="currentColor"/></svg>`;
+    case 'guide':
+      return `<svg ${s}><circle cx="12" cy="12" r="9.5" fill="rgba(56,189,248,0.22)" stroke="#fef3c7" stroke-width="1.8"/><path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.6-1.9 2.1-2.5 3.1-.2.3-.2.6-.2 1" fill="none" stroke="#fde047" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.25" fill="#fde047"/></svg>`;
     default:
       return `<svg ${s}><polygon points="12,3 21,12 12,21 3,12" fill="#0ea5e9"/></svg>`;
   }

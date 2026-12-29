@@ -55,6 +55,8 @@ import {
   canAnyShopOfferMerge,
   exportSaveCode,
   getSaveMeta,
+  isGuideSeen,
+  getPoppyNextStep,
 } from './state.js';
 import {
   COST_META,
@@ -193,22 +195,27 @@ const TUTORIAL_STEPS = [
   {
     act: '第3幕',
     title: '借盟友援军反击复仇首战！',
-    desc: '联盟先遣援军临时助阵，点左下「进攻！」推平敌方侦察前哨拿回第一桶战利品！',
+    desc: '联盟先遣援军临时助阵，点左下「进攻！」学会红线外放兵、肉盾扛炮与三星拆城法则！',
   },
   {
     act: '第4幕',
-    title: '战利品建家并亲手练兵',
-    desc: '依次修建金矿、圣水井与赛博兵营，再亲手训练第一批真正属于自己的部落小兵！',
-  },
-  {
-    act: '第4幕',
-    title: '建造英雄酒馆并招募主力',
-    desc: '在草坪建起英雄酒馆，亲手招募第一位主力赛博英雄驻守部落！',
+    title: '战利品建家、收菜与亲手练兵',
+    desc: '修建金矿、圣水井并点气泡收菜，再建赛博兵营亲手训练第一批真正属于自己的部落小兵！',
   },
   {
     act: '第5幕',
-    title: '立碑起名，正式自由游玩！',
-    desc: '为你的部落刻下响亮名号，领取丰厚拓荒礼包并解锁全部功能！',
+    title: '赛博英雄酒馆 · 招将刷牌凑羁绊',
+    desc: '建起英雄酒馆招 2 位主力英雄，体验免费刷牌、点亮 2 人羁绊与三合一升星！',
+  },
+  {
+    act: '第6幕',
+    title: '布阵守家：城墙连铺与清障碍赚宝石',
+    desc: '顺手连铺 2 段能量石墙护城，再认识草坪边缘灌木岩石清理白捡 1~3 颗宝石！',
+  },
+  {
+    act: '第7幕',
+    title: '立碑起名 · 领拓荒大礼包正式出师！',
+    desc: '为你的部落刻下响亮的名号，领取丰厚拓荒礼包并解锁右上「？」全阶段玩法宝典！',
   },
 ];
 
@@ -285,8 +292,16 @@ export class UIController {
       hudGems: document.getElementById('hud-gems'),
       btnBuilders: document.getElementById('btn-builders'),
       hudBuilders: document.getElementById('hud-builders'),
+      btnGuide: document.getElementById('btn-guide'),
       btnAudio: document.getElementById('btn-audio'),
       btnSettings: document.getElementById('btn-settings'),
+      poppyNextWrap: document.getElementById('poppy-next-wrap'),
+      poppyNextPill: document.getElementById('poppy-next-pill'),
+      poppyNextAvatar: document.getElementById('poppy-next-avatar'),
+      poppyNextTag: document.getElementById('poppy-next-tag'),
+      poppyNextText: document.getElementById('poppy-next-text'),
+      btnPoppyNextToggle: document.getElementById('btn-poppy-next-toggle'),
+      milestoneGuideCard: document.getElementById('milestone-guide-card'),
       btnCollectAll: document.getElementById('btn-collect-all'),
       collectFabAmount: document.getElementById('collect-fab-amount'),
       btnRecenter: document.getElementById('btn-recenter'),
@@ -380,10 +395,14 @@ export class UIController {
       else if (node.classList.contains('collect-fab-icon')) size = 17;
       node.innerHTML = getIconSvg(iconName, size);
     });
+    if (this.el.btnGuide) this.el.btnGuide.innerHTML = getIconSvg('guide', 20);
     this.el.btnSettings.innerHTML = getIconSvg('settings', 19);
     this.el.btnRecenter.innerHTML = getIconSvg('recenter', 19);
     if (this.el.tutorialGuideAvatar) {
       this.el.tutorialGuideAvatar.innerHTML = getGuidePortraitSvg(58);
+    }
+    if (this.el.poppyNextAvatar) {
+      this.el.poppyNextAvatar.innerHTML = getGuidePortraitSvg(24);
     }
     this.updateAudioButton(true);
   }
@@ -391,10 +410,26 @@ export class UIController {
   _bindStaticEvents() {
     const on = (el, evt, fn) => el && el.addEventListener(evt, fn);
 
+    on(this.el.btnGuide, 'click', () => this.openModal('guide', 'overview'));
     on(this.el.btnAudio, 'click', () => this.actions.onToggleAudio());
     on(this.el.btnSplashAudio, 'click', () => this.actions.onToggleAudio());
     on(this.el.btnBuilders, 'click', () => this.actions.onBuilderPillClick?.());
     on(this.el.btnSettings, 'click', () => this.openModal('settings'));
+    on(this.el.poppyNextPill, 'click', () => {
+      if (this._nextStepAction) this.actions.onExecuteGuideAction?.(this._nextStepAction);
+    });
+    on(this.el.btnPoppyNextToggle, 'click', (e) => {
+      e.stopPropagation();
+      this.actions.onToggleNextStepCollapsed?.();
+    });
+    on(this.el.milestoneGuideCard, 'click', (e) => {
+      const actBtn = e.target.closest('[data-mguide-action]');
+      if (actBtn) {
+        const act = actBtn.getAttribute('data-mguide-action');
+        if (act === 'close') this.hideMilestoneCard();
+        else this.actions.onExecuteGuideAction?.(act);
+      }
+    });
     on(this.el.btnPlayerStatus, 'click', () => this.openModal('leagues'));
     on(this.el.btnCollectAll, 'click', () => this.actions.onCollectAll());
     on(this.el.btnRecenter, 'click', () => this.actions.onRecenter());
@@ -822,6 +857,7 @@ export class UIController {
     } else {
       this.updateBuildingCard(state, selectedB, nowMs);
     }
+    this.updatePoppyNextStep(state);
     this.updateTutorial(
       state,
       Boolean(selectedB || selectedObs),
@@ -829,6 +865,67 @@ export class UIController {
       null,
       viewCtx.introMeta || null
     );
+  }
+
+  updatePoppyNextStep(state) {
+    const wrap = this.el.poppyNextWrap;
+    if (!wrap || !state) return;
+    const splashVisible = Boolean(this.el.splashCover && !this.el.splashCover.classList.contains('hidden'));
+    const inTutorial = typeof state.tutorialStep === 'number' && state.tutorialStep >= 0 && state.tutorialStep < TUTORIAL_STEPS.length;
+    const scene = this.actions.getCurrentScene ? this.actions.getCurrentScene() : 'village';
+    if (splashVisible || inTutorial || scene !== 'village') {
+      wrap.classList.add('hidden');
+      return;
+    }
+    const next = getPoppyNextStep(state, Date.now());
+    if (!next) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const collapsed = Boolean(state.guidesSeen?._nextCollapsed);
+    wrap.classList.toggle('is-collapsed', collapsed);
+    this._nextStepAction = next.action;
+    if (this.el.poppyNextTag) this.el.poppyNextTag.textContent = next.tag || '下一步';
+    if (this.el.poppyNextText) this.el.poppyNextText.textContent = next.text || '';
+    if (this.el.btnPoppyNextToggle) {
+      this.el.btnPoppyNextToggle.textContent = collapsed ? '▾' : '▴';
+      this.el.btnPoppyNextToggle.title = collapsed ? '展开波比下一步建议' : '收起波比下一步建议';
+    }
+  }
+
+  showMilestoneCard(cfg) {
+    const card = this.el.milestoneGuideCard;
+    if (!card || !cfg) return;
+    const pts = (cfg.points || [])
+      .map((p) => `<li>${escapeHtml(p)}</li>`)
+      .join('');
+    const pAct = cfg.primaryAction
+      ? `<button type="button" class="game-btn btn-amber btn-xs" data-mguide-action="${escapeHtml(cfg.primaryAction.action)}">${escapeHtml(cfg.primaryAction.label)}</button>`
+      : '';
+    const sAct = cfg.secondaryAction
+      ? `<button type="button" class="game-btn btn-blue btn-xs" data-mguide-action="${escapeHtml(cfg.secondaryAction.action)}">${escapeHtml(cfg.secondaryAction.label)}</button>`
+      : '';
+    card.innerHTML = `
+      <div class="mguide-head">
+        <div class="mguide-avatar">${getGuidePortraitSvg(36)}</div>
+        <div class="mguide-titles">
+          <span class="mguide-badge">${escapeHtml(cfg.badge || '波比战术提示')}</span>
+          <div class="mguide-title">${escapeHtml(cfg.title || '')}</div>
+        </div>
+        <button type="button" class="mguide-close" data-mguide-action="close" aria-label="关闭提示">✕</button>
+      </div>
+      <ul class="mguide-points">${pts}</ul>
+      <div class="mguide-actions">
+        ${pAct}${sAct}
+        <button type="button" class="game-btn btn-slate btn-xs" data-mguide-action="close">我知道了</button>
+      </div>
+    `;
+    card.classList.remove('hidden');
+  }
+
+  hideMilestoneCard() {
+    this.el.milestoneGuideCard?.classList.add('hidden');
   }
 
   updateObstacleCard(state, obs) {
@@ -1292,6 +1389,7 @@ export class UIController {
     if (!layer || !state) return;
     const step = state.tutorialStep;
     const scene = this.actions.getCurrentScene ? this.actions.getCurrentScene() : 'village';
+    document.body.classList.toggle('is-battle-scene', scene === 'battle');
     const overlayOpen = !this.el.overlayBackdrop.classList.contains('hidden');
     const splashVisible = Boolean(this.el.splashCover && !this.el.splashCover.classList.contains('hidden'));
     this._syncIntroHudLocks(state, scene, splashVisible);
@@ -1302,7 +1400,7 @@ export class UIController {
       this.el.btnTutorialSkip?.classList.add('hidden');
       this.el.tutorialHole?.classList.add('hidden');
       this.el.tutorialPointer?.classList.add('hidden');
-      document.body.classList.remove('has-tutorial-modal-bar', 'has-tutorial-top-bar');
+      document.body.classList.remove('has-tutorial-modal-bar', 'has-tutorial-modal-cta', 'has-tutorial-top-bar');
       this._syncToastPosition();
       return;
     }
@@ -1320,16 +1418,11 @@ export class UIController {
       return;
     }
 
-    // 第 3 幕复仇首战：一旦英雄或士兵下场，自动收起引导浮层不遮战场（右上角仍保留跳过按钮）
+    // 第 3 幕复仇首战三连微步教学：1(放波比扛炮) -> 2(放金克丝/小兵侧面输出) -> 3(亮 2.4 秒三星法则再收起)
+    const battleTutStage = introMeta?.battleTutStage || 1;
+    const battleTutStage3Until = introMeta?.battleTutStage3Until || 0;
     if (scene === 'battle' && step === 2) {
-      if (battleSnapshot) {
-        const usedTroopAny = Object.values(battleSnapshot.usedArmy || {}).some((n) => n > 0);
-        this._battleTutDeployed =
-          (battleSnapshot.usedHeroes && battleSnapshot.usedHeroes.length > 0) ||
-          usedTroopAny ||
-          (battleSnapshot.destructionPct || 0) > 2;
-      }
-      if (this._battleTutDeployed) {
+      if (battleTutStage >= 3 && Date.now() >= battleTutStage3Until) {
         this.el.tutorialBanner.classList.add('hidden');
         this.el.tutorialHole?.classList.add('hidden');
         this.el.tutorialPointer?.classList.add('hidden');
@@ -1337,13 +1430,11 @@ export class UIController {
         this._syncToastPosition();
         return;
       }
-    } else if (scene !== 'battle') {
-      this._battleTutDeployed = false;
     }
 
     this.el.tutorialBanner.classList.remove('hidden');
     const info = TUTORIAL_STEPS[step];
-    let stepTag = info.act || `${step + 1}/6`;
+    let stepTag = info.act || `${step + 1}/7`;
     let dynamicTitle = info.title;
     let dynamicDesc = info.desc;
     let targetRect = null;
@@ -1366,13 +1457,30 @@ export class UIController {
     const raidState = introMeta?.raidState || '';
 
     if (scene === 'battle' && step === 2) {
-      stepTag = '第3幕';
-      dynamicTitle = '联盟援军助阵 · 推平敌方侦察前哨！';
-      dynamicDesc = '联盟先遣援军临时助阵，点红线外草地放【波比】【金克丝】与小兵，推平前哨拿回战利品！';
-      const firstCard = document.querySelector('#battle-deploy-cards .deploy-card:not(.is-empty)');
-      if (firstCard) {
-        targetRect = firstCard.getBoundingClientRect();
-        preferAbove = true;
+      if (battleTutStage === 1) {
+        stepTag = '第3幕 · 1/3';
+        dynamicTitle = '先派蓝色【肉盾·波比】扛大炮！';
+        dynamicDesc = '红线里面不能放兵！点击红线外闪烁绿圈的草地，先派波比顶上去吸引大炮火力！';
+        const tankCard = document.querySelector('#battle-deploy-cards .deploy-card.card-hero:not(.is-empty)')
+          || document.querySelector('#battle-deploy-cards .deploy-card:not(.is-empty)');
+        if (tankCard) {
+          targetRect = tankCard.getBoundingClientRect();
+          preferAbove = true;
+        }
+      } else if (battleTutStage === 2) {
+        stepTag = '第3幕 · 2/3';
+        dynamicTitle = '波比扛住火力了！快放后排输出！';
+        dynamicDesc = '趁大炮打波比，点选底部【金克丝】或小兵，在侧面绿草地放下一起猛拆敌塔！';
+        const dpsCard = document.querySelector('#battle-deploy-cards .deploy-card.is-selected:not(.is-empty)')
+          || document.querySelector('#battle-deploy-cards .deploy-card:not(.is-empty)');
+        if (dpsCard) {
+          targetRect = dpsCard.getBoundingClientRect();
+          preferAbove = true;
+        }
+      } else {
+        stepTag = '第3幕 · 3/3';
+        dynamicTitle = '三星拆城法则（马上自动收起）';
+        dynamicDesc = '拆掉 50% 拿 1★ · 拆掉城堡拿 2★ · 全部推平拿 3★！右上角可切 2× 加速观战！';
       }
       this.el.tutorialBanner.classList.add('is-top-compact');
     } else if (step === 0) {
@@ -1443,19 +1551,36 @@ export class UIController {
       preferRight = hasBottomOverlay;
       this.el.tutorialBanner.classList.add('is-top-compact');
     } else if (step === 3) {
-      // 第 4 幕前半：战利品建家（金矿 -> 圣水收集井 -> 赛博兵营 -> 亲手练出第一批小兵）
+      // 第 4 幕：建金矿 -> 建圣水井 -> 亲手点 1 次收菜 -> 建赛博兵营 -> 亲手练第一批小兵
       const hasMineCount = getBuildingCount(state, 'goldmine') >= 1;
       const hasColCount = getBuildingCount(state, 'collector') >= 1;
+      const mineReady = hasBuiltBuilding(state, 'goldmine');
+      const colReady = hasBuiltBuilding(state, 'collector');
+      const hasHarvested = (state.stats?.resourcesCollected || 0) >= 1;
       const hasBarracksCount = getBuildingCount(state, 'barracks') >= 1;
       const barracksReady = hasBuiltBuilding(state, 'barracks');
 
-      if (hasMineCount && hasColCount && hasBarracksCount && !barracksReady) {
-        stepTag = '第4幕 · 3/4';
+      if (hasMineCount && hasColCount && (!mineReady || !colReady)) {
+        stepTag = '第4幕 · 2/5';
+        dynamicTitle = '小工人正在加急搭建资源设施…';
+        dynamicDesc = '2 秒落成后马上会出现资源泡泡，亲手点一下收菜吧！';
+        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else if (mineReady && colReady && !hasHarvested) {
+        stepTag = '第4幕 · 3/5';
+        dynamicTitle = '金矿和圣水井产好啦！亲手收一波菜';
+        dynamicDesc = '点草坪建筑头顶的资源泡泡，或者直接点右侧金色「一键收取」体验飞币入库！';
+        if (this.el.btnCollectAll && !this.el.btnCollectAll.classList.contains('hidden')) {
+          targetRect = this.el.btnCollectAll.getBoundingClientRect();
+          preferLeft = true;
+        }
+        this.el.tutorialBanner.classList.add('is-top-compact');
+      } else if (hasMineCount && hasColCount && hasHarvested && hasBarracksCount && !barracksReady) {
+        stepTag = '第4幕 · 4/5';
         dynamicTitle = '迷你小工人正在搭建赛博兵营…';
         dynamicDesc = '稍等 2 秒兵营落成，就能亲手训练第一批真正属于自己的部落小兵！';
         this.el.tutorialBanner.classList.add('is-top-compact');
-      } else if (hasMineCount && hasColCount && barracksReady) {
-        stepTag = '第4幕 · 4/4';
+      } else if (hasMineCount && hasColCount && hasHarvested && barracksReady) {
+        stepTag = '第4幕 · 5/5';
         if (this.activeModal?.kind === 'army') {
           dynamicTitle = '亲手训练你的第一批部落小兵！';
           dynamicDesc = '点「近战能源兵」右侧的「+1」或「+5」，快速练好就会走出兵营列阵待命！';
@@ -1464,7 +1589,7 @@ export class UIController {
           preferLeft = true;
         } else {
           dynamicTitle = '兵营已落成！亲手训练第一批小兵';
-          dynamicDesc = '刚才的联盟援军已归队。点右下「兵营」亲手练出第一批属于自己的士兵！';
+          dynamicDesc = '点右下「兵营」亲手练出第一批真正属于自己的部落士兵！';
           targetRect = this.el.btnArmy?.getBoundingClientRect() || null;
           preferAbove = !hasBottomOverlay;
           preferLeft = hasBottomOverlay;
@@ -1472,10 +1597,10 @@ export class UIController {
         }
       } else {
         const nextGuide = !hasMineCount
-          ? { tab: 'resource', tabLabel: '资源', type: 'goldmine', name: '赛博金矿', subIdx: '1/4' }
+          ? { tab: 'resource', tabLabel: '资源', type: 'goldmine', name: '赛博金矿', subIdx: '1/5' }
           : !hasColCount
-            ? { tab: 'resource', tabLabel: '资源', type: 'collector', name: '圣水收集井', subIdx: '2/4' }
-            : { tab: 'army', tabLabel: '军事', type: 'barracks', name: '赛博兵营', subIdx: '3/4' };
+            ? { tab: 'resource', tabLabel: '资源', type: 'collector', name: '圣水收集井', subIdx: '2/5' }
+            : { tab: 'army', tabLabel: '军事', type: 'barracks', name: '赛博兵营', subIdx: '4/5' };
         stepTag = `第4幕 · ${nextGuide.subIdx}`;
         dynamicTitle = `战利品建家：修建第 1 座${nextGuide.name}`;
         if (isPlacementMode) {
@@ -1493,7 +1618,7 @@ export class UIController {
             preferLeft = true;
           }
         } else {
-          dynamicDesc = `联盟援军已归队！用战利品点右下「建造」→「${nextGuide.tabLabel}」修建${nextGuide.name}！`;
+          dynamicDesc = `用战利品点右下「建造」→「${nextGuide.tabLabel}」修建${nextGuide.name}！`;
           targetRect = this.el.btnShop?.getBoundingClientRect() || null;
           preferAbove = !hasBottomOverlay;
           preferLeft = hasBottomOverlay;
@@ -1501,17 +1626,20 @@ export class UIController {
         }
       }
     } else if (step === 4) {
-      // 第 4 幕后半：先建造实体「英雄酒馆」，再亲手招募第一位赛博英雄！
+      // 第 5 幕：赛博英雄酒馆核心教学（建酒馆 -> 招第1人 -> 免费刷牌凑2人羁绊并招第2人 -> 点亮羁绊+科普升星/锁店/图鉴）
       const tavernCount = getBuildingCount(state, 'tavern');
       const tavernReady = hasBuiltBuilding(state, 'tavern');
+      const heroCount = (state.heroBench || []).length;
+      const hasRolled = Boolean(state.guidesSeen?.tut5_synergy_rolled);
+
       if (tavernCount >= 1 && !tavernReady) {
-        stepTag = '第4幕 · 酒馆';
+        stepTag = '第5幕 · 1/4';
         dynamicTitle = '小工人正在加急搭建英雄酒馆…';
-        dynamicDesc = '2 秒后英雄酒馆落成，即可亲手招募第一位金铲铲赛博英雄驻守主城！';
+        dynamicDesc = '2 秒后酒馆落成，即可体验《金铲铲》赛博英雄招募与羁绊搭配！';
         this.el.tutorialBanner.classList.add('is-top-compact');
       } else if (!tavernReady) {
-        stepTag = '第4幕 · 建酒馆';
-        dynamicTitle = '在草坪修建「英雄酒馆」解锁招将！';
+        stepTag = '第5幕 · 1/4';
+        dynamicTitle = '修建「英雄酒馆」，解锁 20 位赛博英雄！';
         if (isPlacementMode) {
           dynamicDesc = '点上方绿色「确认建造」，2 秒在草坪立起英雄酒馆！';
           targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
@@ -1527,33 +1655,104 @@ export class UIController {
             preferLeft = true;
           }
         } else {
-          dynamicDesc = '小兵已列阵！点右下「建造」→「军事」建起实体英雄酒馆！';
+          dynamicDesc = '点右下「建造」→「军事」建起实体英雄酒馆！';
           targetRect = this.el.btnShop?.getBoundingClientRect() || null;
           preferAbove = !hasBottomOverlay;
           preferLeft = hasBottomOverlay;
           this.el.tutorialBanner.classList.add('is-top-compact');
         }
       } else if (this.activeModal?.kind === 'tavern') {
-        stepTag = '第4幕 · 招将';
-        dynamicTitle = '亲手招募第一位主力赛博英雄！';
-        dynamicDesc = '挑一位顺眼的赛博英雄，点右侧按钮招募加入主城小队，他会立刻在酒馆旁巡逻！';
-        const buyBtn = document.querySelector('#modal-body [data-action="buyHero"]:not(.is-disabled)');
-        targetRect = buyBtn?.getBoundingClientRect() || null;
-        preferLeft = true;
+        if (heroCount < 1) {
+          stepTag = '第5幕 · 2/4';
+          dynamicTitle = '招募你的第 1 位主力赛博英雄！';
+          dynamicDesc = '点右侧任一英雄的招募按钮，招进小队后他会自动在主城巡逻并随你攻城！';
+          const buyBtn = document.querySelector('#modal-body [data-action="buyHero"]:not(.is-disabled)');
+          targetRect = buyBtn?.getBoundingClientRect() || null;
+          preferLeft = true;
+        } else if (!hasRolled && heroCount < 2) {
+          stepTag = '第5幕 · 3/4';
+          dynamicTitle = '点底部「免费刷新」体验 D 牌凑羁绊！';
+          dynamicDesc = '点击右下「免费刷新」换一批英雄（新手首次刷牌必出能凑 2 人同羁绊的搭档哦）！';
+          const rollBtn = document.querySelector('#modal-footer [data-action="rollShop"]');
+          targetRect = rollBtn?.getBoundingClientRect() || null;
+          preferAbove = true;
+        } else if (heroCount < 2) {
+          stepTag = '第5幕 · 3/4';
+          dynamicTitle = '招募第 2 位搭档英雄，激活 2 人羁绊！';
+          dynamicDesc = '第 1 格已刷出同羁绊搭档！点招募凑齐 2 位英雄上阵，马上点亮强力羁绊！';
+          const buyBtn = document.querySelector('#modal-body [data-action="buyHero"]:not(.is-disabled)');
+          targetRect = buyBtn?.getBoundingClientRect() || null;
+          preferLeft = true;
+        } else {
+          stepTag = '第5幕 · 4/4';
+          dynamicTitle = '同羁绊已点亮！酒馆 3 大秘籍秒懂';
+          dynamicDesc = '① 2人同羁绊攻城触发全队加成；② 买 3 张同名英雄自动升 2★；③ 底部可「锁定商店」，点上方「20 英雄图鉴」可查全阵容！';
+          const activeTrait = document.querySelector('#modal-body .trait-badge-btn.is-active');
+          if (activeTrait) {
+            targetRect = activeTrait.getBoundingClientRect();
+            preferRight = true;
+          }
+          ctaHtml = `<button type="button" class="game-btn btn-green btn-sm" data-tut-next-intro="1">明白了，去学布防 →</button>`;
+        }
+      } else if (heroCount >= 2) {
+        stepTag = '第5幕 · 4/4';
+        dynamicTitle = '2 位赛博英雄已就位！准备学习布防';
+        dynamicDesc = '3 张同名英雄能自动升 2★、凑齐同羁绊打架超猛！点下方进入城墙布防与赚宝石教学！';
+        this.el.tutorialBanner.classList.add('is-story-bubble');
+        ctaHtml = `<button type="button" class="game-btn btn-green btn-sm" data-tut-next-intro="1">去学布阵守家 →</button>`;
       } else {
-        stepTag = '第4幕 · 招将';
-        dynamicTitle = '英雄酒馆已落成！快去招募主力英雄';
-        dynamicDesc = '点右下刚亮起的「英雄酒馆」（或直接点草坪上的酒馆），招募你的第一位赛博英雄！';
+        stepTag = '第5幕 · 招将';
+        dynamicTitle = '英雄酒馆已落成！进去招满 2 位英雄';
+        dynamicDesc = '点右下刚亮起的「英雄酒馆」，招募 2 位英雄点亮第一个赛博羁绊！';
         targetRect = this.el.btnTavern?.getBoundingClientRect() || null;
         preferAbove = !hasBottomOverlay;
         preferLeft = hasBottomOverlay;
         this.el.tutorialBanner.classList.add('is-top-compact');
       }
     } else if (step === 5) {
-      // 第 5 幕：立碑起名仪式
-      stepTag = '第5幕';
-      dynamicTitle = '部落根基已成！立碑为部落起名';
-      dynamicDesc = '点击下方按钮完成部落立碑起名仪式，领取丰厚拓荒礼包并解锁全部功能！';
+      // 第 6 幕：布阵守家（连铺 2 段能量石墙 + 认识清理边缘灌木白赚 1~3 颗宝石）
+      const wallCount = getBuildingCount(state, 'wall');
+      if (wallCount < 2) {
+        stepTag = `第6幕 · 1/2 (${wallCount}/2)`;
+        dynamicTitle = '连铺 2 段能量石墙保护大本营！';
+        if (isPlacementMode) {
+          dynamicDesc = `点上方「放此处」或直接点草坪，秒建能量石墙（还差 ${2 - wallCount} 段）！`;
+          targetRect = this.el.btnPlaceConfirm?.getBoundingClientRect() || null;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        } else if (this.activeModal?.kind === 'shop') {
+          if (this.activeModal.tab !== 'defense') {
+            dynamicDesc = '点上方「防御」标签，找到「能量石墙」！';
+            targetRect = document.querySelector('#modal-tabs [data-tab="defense"]')?.getBoundingClientRect() || null;
+          } else {
+            dynamicDesc = '点「能量石墙」右侧建造按钮（1 级秒建），体验顺手连铺护城！';
+            const btn = document.querySelector('#modal-body [data-action="startBuild"][data-type="wall"]');
+            targetRect = btn?.getBoundingClientRect() || null;
+            preferLeft = true;
+          }
+        } else {
+          dynamicDesc = '点右下「建造」→「防御」连铺 2 段能量石墙护住大本营和加农炮！';
+          targetRect = this.el.btnShop?.getBoundingClientRect() || null;
+          preferAbove = !hasBottomOverlay;
+          preferLeft = hasBottomOverlay;
+          this.el.tutorialBanner.classList.add('is-top-compact');
+        }
+      } else {
+        stepTag = '第6幕 · 2/2';
+        dynamicTitle = '边缘灌木和岩石清理能白捡宝石！';
+        dynamicDesc = '草坪边缘的灌木、岩石花少量金币就能清理，腾出地盘还能白捡 1~3 颗宝石！点下方「清理」试试，或直接去立碑起名！';
+        const clearBtn = document.querySelector('#bcard-actions [data-baction="clearObstacle"]');
+        if (clearBtn) {
+          targetRect = clearBtn.getBoundingClientRect();
+          preferAbove = true;
+        }
+        this.el.tutorialBanner.classList.add('is-top-compact');
+        ctaHtml = `<button type="button" class="game-btn btn-amber btn-sm" data-tut-next-intro="1">我懂了，去立碑起名 →</button>`;
+      }
+    } else if (step === 6) {
+      // 第 7 幕：立碑起名仪式 · 正式出师
+      stepTag = '第7幕';
+      dynamicTitle = '7 幕入门大成！立碑为部落起名';
+      dynamicDesc = '刻下部落名号领取拓荒礼包，出师后右上角「？」宝典与左上波比建议随时护航！';
       this.el.tutorialBanner.classList.add('is-story-bubble');
       ctaHtml = `<button type="button" class="game-btn btn-amber btn-sm" data-tut-open-naming="1">为我的部落起名！</button>`;
     }
@@ -1568,6 +1767,7 @@ export class UIController {
     this.el.tutorialBanner.classList.toggle('shifted-up', Boolean(hasBottomOverlay && !isModalTut && !isTopTut && !isStoryBubble));
     this.el.tutorialBanner.classList.toggle('is-modal-open', isModalTut);
     document.body.classList.toggle('has-tutorial-modal-bar', isModalTut);
+    document.body.classList.toggle('has-tutorial-modal-cta', Boolean(isModalTut && ctaHtml));
     document.body.classList.toggle('has-tutorial-top-bar', isTopTut);
 
     if (this.el.tutorialCtaRow) {
@@ -1915,6 +2115,7 @@ export class UIController {
       shop: 'resource',
       army: 'train',
       attack: 'campaign',
+      guide: 'overview',
     };
     this.activeModal = { kind, tab: tab || defaultTabs[kind] || null };
     if (kind === 'settings') this._saveImportOpen = false;
@@ -1988,6 +2189,7 @@ export class UIController {
     else if (kind === 'quests') this._renderQuestsModal(state);
     else if (kind === 'settings') this._renderSettingsModal(state);
     else if (kind === 'leagues') this._renderLeaguesModal(state);
+    else if (kind === 'guide') this._renderGuideModal(state, tab);
 
     this.el.modalBody.scrollTop = preserveScroll ? prevScroll : 0;
     if (!preserveScroll) {
@@ -2399,7 +2601,7 @@ export class UIController {
               <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}66;">${cfg.cost}费</span>
               ${getRoleBadgeHtml(cfg.roleClass, false)}
             </div>
-            <div class="codex-detail-sub">${escapeHtml(cfg.role || cfg.title || '')} · 射程 ${cfg.range} · 蓝条 ${cfg.startMana}/${cfg.maxMana} · ${bestStar > 0 ? `最高 <span class="star-gold-inline">${starString(bestStar)}</span>` : '尚未招募'}</div>
+            <div class="codex-detail-sub">${escapeHtml(cfg.role || cfg.title || '')} · 射程 ${cfg.range} · 蓝条 ${cfg.startMana}/${cfg.maxMana} · ${bestStar > 0 ? `已达 <span class="star-gold-inline">${starString(bestStar)}</span>` : '尚未招募'}</div>
             ${quotes[0] ? `<div class="codex-detail-quote">“${escapeHtml(quotes[0])}”</div>` : ''}
           </div>
         </div>
@@ -2809,6 +3011,21 @@ export class UIController {
         </div>
       `;
 
+    const showCampGuide = state.tutorialStep >= 99 && !isGuideSeen(state, 'first_campaign_map');
+    const campGuideBanner = showCampGuide
+      ? `
+        <div class="guide-inline-tip">
+          <div class="guide-inline-body">
+            <b>波比出征速览：</b>
+            <b>部落战役</b>（12关推图打怪拿三星和首领经验）·
+            <b>随机掠夺</b>（花 80 金挑肥羊抢资源，打不过可换人）·
+            <b>守城演练</b>（零损失测试自家城防阵型）！
+          </div>
+          <button type="button" class="game-btn btn-amber btn-xs" data-action="dismissGuideTip" data-guide-key="first_campaign_map">知道了</button>
+        </div>
+      `
+      : '';
+
     if (activeTab === 'campaign') {
       const starsMap = state.campaignStars || {};
       const clearedCount = CAMPAIGN_LEVELS.filter((lv) => (starsMap[lv.id] || 0) >= 1).length;
@@ -2889,7 +3106,7 @@ export class UIController {
           </div>
         `;
       }).join('');
-      this.el.modalBody.innerHTML = `${forcesBanner}${progressStrip}<div class="card-list">${listHtml}</div>`;
+      this.el.modalBody.innerHTML = `${campGuideBanner}${forcesBanner}${progressStrip}<div class="card-list">${listHtml}</div>`;
       return;
     }
 
@@ -2900,6 +3117,7 @@ export class UIController {
       const winTrophies = target.trophyGain || 24;
 
       this.el.modalBody.innerHTML = `
+        ${campGuideBanner}
         ${forcesBanner}
         <div class="raid-preview-box">
           <div class="raid-target-name">${escapeHtml(target.name)}</div>
@@ -3094,6 +3312,158 @@ export class UIController {
     this.el.modalBody.innerHTML = `${head}<div class="card-list">${list}</div>`;
   }
 
+  // ---- 7. 赛博首领全阶段玩法宝典（5 页签大白话图文指南 + 沙盒安全重温教程 + 重置阶段微提示） ----
+  _renderGuideModal(state, tab) {
+    const activeTab = tab || 'overview';
+    this._setModalHeader(
+      '赛博首领全阶段玩法宝典',
+      'guide',
+      [
+        { id: 'overview', label: '入门总览' },
+        { id: 'village', label: '建城布防' },
+        { id: 'battle', label: '攻城三星' },
+        { id: 'tavern', label: '酒馆羁绊' },
+        { id: 'roadmap', label: '1~5本成长' },
+      ],
+      activeTab
+    );
+
+    const th = getTHLevel(state);
+    let bodyHtml = '';
+
+    if (activeTab === 'overview') {
+      bodyHtml = `
+        <div class="guide-hero-banner">
+          <div class="guide-hero-pic">${getGuidePortraitSvg(54)}</div>
+          <div>
+            <div class="guide-hero-title">30 秒看懂《烽火部落》怎么玩！</div>
+            <div class="guide-hero-sub">就算从来没玩过《部落冲突》和《金铲铲》，照着下面 3 步循环走就能轻松玩转 5 级霓虹王城！</div>
+          </div>
+        </div>
+        <div class="guide-loop-grid">
+          <div class="p-card guide-step-card">
+            <div class="guide-step-num">第 1 步 · 建家产资源</div>
+            <div class="item-desc">建起<b>金矿</b>和<b>圣水收集井</b>，平时上线点泡泡一键收菜；攒够金币就升级中央<b>大本营</b>解锁新炮塔和更多英雄上阵位。</div>
+            <button type="button" class="game-btn btn-green btn-xs" data-action="guideJump" data-jump="openShopResource">打开建造商店</button>
+          </div>
+          <div class="p-card guide-step-card">
+            <div class="guide-step-num">第 2 步 · 练兵招英雄</div>
+            <div class="item-desc">去<b>兵营</b>一键招满部落小兵；去<b>英雄酒馆</b>刷牌招募 20 位 3D 赛博英雄，凑同羁绊触发特效，3 张同名自动升 2★/3★！</div>
+            <button type="button" class="game-btn btn-amber btn-xs" data-action="guideJump" data-jump="openTavern">打开英雄酒馆</button>
+          </div>
+          <div class="p-card guide-step-card">
+            <div class="guide-step-num">第 3 步 · 攻城抢战利品</div>
+            <div class="item-desc">点左下<b>进攻！</b>打 12 关战役或随机掠夺，抢回大把金币、圣水、芯片与首领经验，回城继续扩建变强！</div>
+            <button type="button" class="game-btn btn-red btn-xs" data-action="guideJump" data-jump="openCampaign">打开出征地图</button>
+          </div>
+        </div>
+      `;
+    } else if (activeTab === 'village') {
+      bodyHtml = `
+        <div class="card-list">
+          <div class="p-card">
+            <div class="item-title">建筑小工人怎么用？</div>
+            <div class="item-desc">同时建造或升级几座设施，就取决于你有几位工人（看顶部正中「工人 1/1」）。去「建造→资源」多建<b>建筑工人小屋</b>，最多可拥有 5 位工人同时开工！点顶部工人牌还能直接定位正在施工的建筑。</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">城墙与炮塔布防诀窍</div>
+            <div class="item-desc">点中任意建筑都能点「移动」调整阵型；选「能量石墙」可以沿着草坪顺手连铺围住大本营。<b>脉冲迫击炮</b>射程极远但脚下有盲区，一定要摆在城堡内圈，外围用加农炮和激光箭塔护着！</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">仓库上限与离线收菜</div>
+            <div class="item-desc">金矿和圣水井离线也在默默产出！如果金币/圣水满了存不进去，就去建或升级<b>能源储金罐 / 圣水储能瓶</b>提升上限。</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">清理边缘灌木岩石白赚宝石</div>
+            <div class="item-desc">草坪四周的阳光灌木丛、苔藓岩石和旧残骸，花少量金币清理掉不仅能腾出建城空地，每次还必掉 <b>1~3 颗宝石</b>和首领经验！</div>
+          </div>
+        </div>
+      `;
+    } else if (activeTab === 'battle') {
+      bodyHtml = `
+        <div class="card-list">
+          <div class="p-card">
+            <div class="item-title">红线外绿草才能放兵！</div>
+            <div class="item-desc">进入敌方城堡后，草坪上会画出清晰红线：<b>红线里面是敌方领地不能放兵</b>，只能点红线外面的绿草地放英雄和士兵（狂暴/治疗法术不受红线限制，可直接砸在敌阵里！）。长按草地还能连发小兵。</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">稳赢黄金出兵顺序</div>
+            <div class="item-desc">① 先放<b>蓝色肉盾英雄</b>（如波比/蕾欧娜/可酷伯）顶在正面扛大炮；② 有城墙就放<b>爆破拆墙兵</b>炸缺口；③ 趁大炮打肉盾，侧面放<b>射手/法师和小兵</b>疯狂拆塔；④ 兵堆血少或打硬骨头时砸下<b>狂暴/治疗法术</b>！</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">1 / 2 / 3 星与三大出征模式</div>
+            <div class="item-desc">拆毁 <b>50%</b> 建筑拿 1★，摧毁敌方<b>大本营</b>再拿 1★，<b>100% 全拆</b>拿满 3★！<b>部落战役</b>推 12 关领首通宝石，<b>随机掠夺</b>花 80 金挑肥羊抢钱，<b>守城演练</b>零损失检验自家防线。</div>
+          </div>
+          <div class="p-card">
+            <div class="item-title">第 3/6/9/12 关首领 BOSS 诀窍</div>
+            <div class="item-desc">BOSS 关有巨型<b>熔核首领机甲</b>镇守，重锤带范围震荡！千万别把所有射手和小兵全点在同一个格子里堆一起，让肉盾正面吸引仇恨，后排呈扇形分散在左右两侧输出最稳！</div>
+          </div>
+        </div>
+      `;
+    } else if (activeTab === 'tavern') {
+      const traitBadgesHtml = TRAIT_ORDER.map((tid) => {
+        const tr = TRAITS[tid];
+        if (!tr) return '';
+        return `
+          <div class="guide-trait-item">
+            <span class="guide-trait-name">${getTraitIconSvg(tid, 14)} <b>${escapeHtml(tr.name)}</b> <small>（${tr.thresholds.join('/')}人）</small></span>
+            <span class="guide-trait-desc">${escapeHtml(tr.shortDesc || tr.desc || '')}</span>
+          </div>
+        `;
+      }).join('');
+      bodyHtml = `
+        <div class="p-card" style="margin-bottom:8px;">
+          <div class="item-title">酒馆核心 4 招：刷牌 · 锁店 · 三合一升星 · 凑羁绊</div>
+          <div class="item-desc">
+            • <b>免费刷牌 / D 牌</b>：每次刷新给出 5 位赛博英雄，打完仗还会送免费刷新次数。<br/>
+            • <b>三合一自动升星</b>：买齐 <b>3 张同名 1★</b> 自动合成超猛 <b>2★</b>（血攻暴涨），3 张 2★ 合成终极 <b>3★</b>！<br/>
+            • <b>锁定商店</b>：刷到想要的紫金英雄但暂时缺金币？点酒馆底部「锁定商店」保住下回再买。<br/>
+            • <b>四大职业</b>：肉盾（抗伤）、突袭（切防塔）、射手（持续点射）、法师（范围群控爆发）。
+          </div>
+          <div style="margin-top:6px;">
+            <button type="button" class="game-btn btn-amber btn-xs" data-action="guideJump" data-jump="openCodex">打开 20 英雄图鉴查看全部大招</button>
+          </div>
+        </div>
+        <div class="p-card">
+          <div class="item-title" style="margin-bottom:6px;">12 大赛博之城羁绊速查</div>
+          <div class="guide-trait-grid">${traitBadgesHtml}</div>
+        </div>
+      `;
+    } else {
+      const stages = [
+        { lv: 1, name: '1级·赛博前哨', pop: '2位英雄', focus: '建金矿、圣水井、兵营、酒馆和加农炮；先推第 1~2 关攒够金币升 2 本。', comp: '波比 + 贾克斯（2重装壁垒）或 波比 + 维迦（2赛博老大）' },
+        { lv: 2, name: '2级·合金要塞', pop: '3位英雄', focus: '解锁狂暴/治疗法术、爆破拆墙兵和激光箭塔；推第 3 关 BOSS 拿首通宝石！', comp: '波比 + 金克丝 + 薇恩（2火力狂徒）' },
+        { lv: 3, name: '3级·能源堡垒', pop: '4位英雄', focus: '必建「奥术科技所」升级士兵等级；迫击炮摆大本营内圈防盲区。', comp: '蕾欧娜 + 薇恩 + 萨勒芬妮 + 阿萝拉（幻灵）或 4源计划 / 4重装' },
+        { lv: 4, name: '4级·鎏金晶堡', pop: '5位英雄', focus: '建奥术法师塔克制兵海；善用酒馆「锁定商店」追 4 费强力主力 2★！', comp: '瑟庄妮 + 泽丽 + 贾克斯 + 蕾欧娜 + 劫 / 厄斐琉斯' },
+        { lv: 5, name: '5级·霓虹王城', pop: '6位满编', focus: '满编 6 位王牌英雄同台，解锁双 5 费传说与全部科技上限，冲刺 12 关满星！', comp: '盖伦 + 佛耶戈 + 阿萝拉 + 可酷伯 + 瑟庄妮 + 蕾欧娜（全明星）' },
+      ];
+      bodyHtml = `
+        <div class="guide-roadmap-list">
+          ${stages.map((s) => `
+            <div class="p-card guide-stage-row ${th === s.lv ? 'is-current-th' : ''}">
+              <div class="guide-stage-head">
+                <span class="guide-stage-badge">${s.name}</span>
+                <span class="guide-stage-pop">出战 ${s.pop}</span>
+                ${th === s.lv ? '<span class="guide-now-pill">你当前在这里</span>' : ''}
+              </div>
+              <div class="item-desc"><b>核心目标：</b>${s.focus}</div>
+              <div class="guide-comp-line"><b>推荐阵容：</b>${s.comp}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    this.el.modalBody.innerHTML = bodyHtml;
+    this.el.modalFooter.classList.remove('hidden');
+    this.el.modalFooter.innerHTML = `
+      <div class="guide-modal-footer">
+        <button type="button" class="game-btn btn-amber btn-sm" data-action="guideJump" data-jump="startIntroDemo">重温完整 7 幕新手教程（安全试玩）</button>
+        <button type="button" class="game-btn btn-slate btn-sm" data-action="guideJump" data-jump="resetMilestones">重置阶段微提示</button>
+      </div>
+    `;
+  }
+
   // ---- 6. 系统设置与存档 ----
   _renderSettingsModal(state) {
     this._setModalHeader('系统设置与存档', 'settings');
@@ -3268,6 +3638,16 @@ export class UIController {
       case 'exitIntroDemo':
         this.actions.onExitIntroDemo?.();
         break;
+      case 'guideJump': {
+        const j = btn.getAttribute('data-jump');
+        if (j) this.actions.onExecuteGuideAction?.(j);
+        break;
+      }
+      case 'dismissGuideTip': {
+        const key = btn.getAttribute('data-guide-key');
+        if (key) this.actions.onMarkGuideSeen?.(key);
+        break;
+      }
       case 'rollShop':
         this.actions.onRollHeroShop(btn.getAttribute('data-chip') === '1');
         break;

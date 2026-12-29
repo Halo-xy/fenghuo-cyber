@@ -6,6 +6,8 @@
 import {
   GRID_SIZE,
   TOWNHALL_TIERS,
+  TUTORIAL_STEPS,
+  MILESTONE_GUIDES,
   BUILDINGS,
   OBSTACLES,
   TROOPS,
@@ -37,6 +39,8 @@ import {
   importSaveCode,
   tickState,
   getTHLevel,
+  getStorageCaps,
+  getBusyBuilders,
   getBuildingCount,
   hasBuiltBuilding,
   getArmyUsed,
@@ -67,6 +71,10 @@ import {
   claimQuest,
   claimTutorialReward,
   restartTutorial,
+  isGuideSeen,
+  markGuideSeen,
+  resetMilestoneGuides,
+  getPoppyNextStep,
 } from './state.js';
 import { audio } from './audio.js';
 import { BattleEngine } from './battle.js';
@@ -102,6 +110,11 @@ const app = {
   introPhase: '', // '' | 'welcome' | 'alarm' | 'raid_won'
   introTimer: null,
   introRaid: null, // 主城实时遇袭守家演出状态
+  tutBattleStage: 1, // 第 3 幕攻城三连微步：1=派肉盾 2=派输出 3=亮2秒三星法则
+  tutBattleStage3Until: 0,
+  tut6ObsPanned: false,
+  battleForbiddenTaps: 0,
+  battleGreenPulseUntil: 0,
   namingPromptShown: false,
   lastFrameMs: 0,
   lastHudSyncMs: 0,
@@ -150,30 +163,131 @@ function advanceTutorialIfAt(expectedStep) {
 function syncTutorialAutoAdvance(shouldSave = true) {
   if (!app.state) return false;
   let changed = false;
-  // 第 4 幕建家并亲手练兵：金矿 + 圣水收集井 + 赛博兵营全部建成，且亲手练出至少 1 名属于自己的小兵后进入酒馆阶段
+  // 第 4 幕（step 3）：金矿 + 圣水井 + 亲手收菜至少 1 次 + 赛博兵营 + 亲手练出至少 1 名小兵 -> 第 5 幕英雄酒馆（step 4）
   if (
     app.state.tutorialStep === 3 &&
     hasBuiltBuilding(app.state, 'goldmine') &&
     hasBuiltBuilding(app.state, 'collector') &&
+    (app.state.stats?.resourcesCollected || 0) >= 1 &&
     hasBuiltBuilding(app.state, 'barracks') &&
     (getArmyUsed(app.state) >= 1 || (app.state.stats?.troopsTrained || 0) >= 1)
   ) {
     app.state.tutorialStep = 4;
     changed = true;
   }
-  // 第 4 幕建酒馆并招将：英雄酒馆已建成且招募到至少 1 位主力赛博英雄后，进入第 5 幕立碑起名
+  // 第 5 幕（step 4）酒馆资源保底：买完第 1 位英雄后保证至少有 1 次免费刷牌 + 足够金币招募第 2 位羁绊英雄，纯小白绝不卡死
   if (
     app.state.tutorialStep === 4 &&
     hasBuiltBuilding(app.state, 'tavern') &&
-    (app.state.heroBench || []).length >= 1
+    (app.state.heroBench || []).length === 1
   ) {
-    app.state.tutorialStep = 5;
-    changed = true;
+    if (app.state.shop && (app.state.shop.freeRerolls || 0) < 1 && !app.state.guidesSeen?.tut5_synergy_rolled) {
+      app.state.shop.freeRerolls = 1;
+      changed = true;
+    }
+    if ((app.state.gold || 0) < 220) {
+      app.state.gold = 260;
+      changed = true;
+    }
+  }
+  // 第 6 幕（step 5）布阵城墙连铺完成 2 段后，自动轻带镜头望向边缘灌木丛一次，提示清理白赚 1~3 颗宝石
+  if (
+    app.state.tutorialStep === 5 &&
+    getBuildingCount(app.state, 'wall') >= 2 &&
+    !app.tut6ObsPanned &&
+    app.scene === 'village'
+  ) {
+    app.tut6ObsPanned = true;
+    app.placement = null;
+    const obs = (app.state.obstacles || []).find((o) => o.kind === 'bush') || (app.state.obstacles || [])[0];
+    if (obs && app.renderer) {
+      const sz = obs.size || OBSTACLES[obs.kind]?.size || 1;
+      app.selectedObstacleId = obs.id;
+      app.selectedBuildingId = null;
+      app.renderer.centerOnGrid(obs.x + sz * 0.5, obs.y + sz * 0.5, Math.max(app.renderer.camera.zoom, 1.45));
+    }
   }
   if (changed && shouldSave) {
     saveState(app.state);
   }
   return changed;
+}
+
+function maybeTriggerMilestone(key, delayMs = 0) {
+  if (!app.state || !key || !MILESTONE_GUIDES[key]) return;
+  if (app.state.tutorialStep < 99 || app.state.__isDemoSandbox) return;
+  if (isGuideSeen(app.state, key)) return;
+  const run = () => {
+    if (!app.state || app.scene !== 'village' || app.splashOpen) return;
+    if (isGuideSeen(app.state, key)) return;
+    markGuideSeen(app.state, key);
+    app.ui.showMilestoneCard(MILESTONE_GUIDES[key]);
+  };
+  if (delayMs > 0) setTimeout(run, delayMs);
+  else run();
+}
+
+function executeGuideAction(actionId) {
+  if (!app.state || app.scene !== 'village') return;
+  app.ui.hideMilestoneCard();
+  audio.play('tap');
+  switch (actionId) {
+    case 'collectAll':
+      actions.onCollectAll();
+      break;
+    case 'openShopResource':
+      app.ui.openModal('shop', 'resource');
+      break;
+    case 'openShopArmy':
+      app.ui.openModal('shop', 'army');
+      break;
+    case 'openShopDefense':
+      app.ui.openModal('shop', 'defense');
+      break;
+    case 'openTavern':
+      if (!hasBuiltBuilding(app.state, 'tavern')) app.ui.openModal('shop', 'army');
+      else app.ui.openModal('tavern', 'shop');
+      break;
+    case 'openCodex':
+      app.ui.openModal('tavern', 'codex');
+      break;
+    case 'openArmy':
+      if (!hasBuiltBuilding(app.state, 'barracks')) app.ui.openModal('shop', 'army');
+      else app.ui.openModal('army', 'train');
+      break;
+    case 'openSpells':
+      if (!hasBuiltBuilding(app.state, 'barracks')) app.ui.openModal('shop', 'army');
+      else app.ui.openModal('army', 'spells');
+      break;
+    case 'focusTownhall': {
+      app.ui.closeModal(true);
+      const th = (app.state.buildings || []).find((b) => b.type === 'townhall');
+      if (th) {
+        app.selectedBuildingId = th.id;
+        app.selectedObstacleId = null;
+        app.renderer.centerOnGrid(th.x + 1.5, th.y + 1.5, Math.max(app.renderer.camera.zoom, 1.5));
+        app.renderer.triggerBuildingTap(th.id);
+        syncVillageUiNow();
+      }
+      break;
+    }
+    case 'openCampaign':
+      app.ui.openModal('attack', 'campaign');
+      break;
+    case 'openRaid':
+      app.ui.openModal('attack', 'raid');
+      break;
+    case 'startIntroDemo':
+      enterIntroDemoSandbox({ fromBoot: false });
+      break;
+    case 'resetMilestones': {
+      resetMilestoneGuides(app.state);
+      app.ui.showToast('已重置阶段微提示！接下来再遇到升本、BOSS关或满仓时会重新弹出提示', 'success');
+      break;
+    }
+    default:
+      break;
+  }
 }
 
 function pulseHudResourceBar(kind) {
@@ -284,7 +398,7 @@ function beginIntroAct1Sequence() {
       }
     }
     syncVillageUiNow();
-  } else if (app.state.tutorialStep === 5) {
+  } else if (app.state.tutorialStep === 6) {
     openNamingCeremonyIfReady();
   }
 }
@@ -492,7 +606,7 @@ function updateIntroRaid(dt) {
 }
 
 function openNamingCeremonyIfReady() {
-  if (!app.state || app.state.tutorialStep !== 5 || app.scene !== 'village' || app.splashOpen) return;
+  if (!app.state || app.state.tutorialStep !== 6 || app.scene !== 'village' || app.splashOpen) return;
   if (app.namingPromptShown) return;
   app.namingPromptShown = true;
   app.ui.closeModal(true);
@@ -502,6 +616,7 @@ function openNamingCeremonyIfReady() {
       app.namingPromptShown = false;
       const nameRes = setVillageName(app.state, chosenName);
       const rewardRes = readResult(claimTutorialReward(app.state));
+      markGuideSeen(app.state, 'v16_old_save_hint');
       audio.play('victory');
       const th = (app.state.buildings || []).find((b) => b.type === 'townhall');
       if (th) {
@@ -512,9 +627,9 @@ function openNamingCeremonyIfReady() {
         app.ui.showLevelUpBanner(xpRes.newLevel, xpRes);
       }
       if (app.state.__isDemoSandbox) {
-        app.ui.showToast(`「${nameRes.villageName || chosenName}」成立！新开场体验完成，点顶部可随时返回你的原存档`, 'success');
+        app.ui.showToast(`「${nameRes.villageName || chosenName}」成立！7 幕新手教程体验完成，点顶部可随时返回你的原存档`, 'success');
       } else {
-        app.ui.showToast(`欢迎首领！「${nameRes.villageName || chosenName}」正式启航，拓荒礼包已入库！`, 'success');
+        app.ui.showToast(`恭喜出师！「${nameRes.villageName || chosenName}」启航！左上波比建议和右上「？」随时为你护航！`, 'success');
       }
       syncVillageUiNow();
     },
@@ -543,6 +658,8 @@ function enterIntroDemoSandbox({ fromBoot = false } = {}) {
   app.introPhase = '';
   app.introRaid = null;
   app.namingPromptShown = false;
+  app.tut6ObsPanned = false;
+  app.ui.hideMilestoneCard();
   app.renderer.clearVillageVisuals();
   app.ui.closeModal(true);
   app.ui.hideOverlay();
@@ -633,10 +750,21 @@ function enterGameFromSplash() {
           app.introTimer = setTimeout(() => {
             beginIntroAct1Sequence();
           }, 520);
-        } else if (app.pendingOfflineSummary && !app.ui.isModalOpen()) {
-          const sum = app.pendingOfflineSummary;
-          app.pendingOfflineSummary = null;
-          app.ui.showOfflineSummary(sum);
+        } else {
+          if (app.pendingOfflineSummary && !app.ui.isModalOpen()) {
+            const sum = app.pendingOfflineSummary;
+            app.pendingOfflineSummary = null;
+            app.ui.showOfflineSummary(sum);
+          }
+          // 老存档首次进城温和告知右上「？」宝典与波比下一步建议（仅弹 1 次，绝不烦人）
+          if (app.state && !app.state.__isDemoSandbox && !isGuideSeen(app.state, 'v16_old_save_hint')) {
+            markGuideSeen(app.state, 'v16_old_save_hint');
+            setTimeout(() => {
+              if (app.scene === 'village' && !app.splashOpen) {
+                app.ui.showToast('波比新整理了全阶段玩法宝典和「下一步建议」，点右上角「？」随时翻看，还能零风险重温新手教程！', 'info');
+              }
+            }, 900);
+          }
         }
       },
     }
@@ -937,6 +1065,9 @@ function confirmPlacement() {
   );
   if (!res.ok) {
     showErrorThrottled(res.reason || '资源或空闲建筑工人不足');
+    if (getBusyBuilders(app.state) >= (app.state.builders || 1)) {
+      maybeTriggerMilestone('first_builder_limit', 250);
+    }
     return;
   }
 
@@ -985,7 +1116,7 @@ function confirmPlacement() {
 
   syncTutorialAutoAdvance(true);
   syncVillageUiNow();
-  if (app.state.tutorialStep === 5) {
+  if (app.state.tutorialStep === 6) {
     setTimeout(() => openNamingCeremonyIfReady(), 450);
   }
 }
@@ -1009,16 +1140,33 @@ function startBattleSession(engineOptions, tipText, tipDurationMs = 3800, transi
       app.battleResultShown = false;
       app.scene = 'battle';
       app.hoverTile = null;
+      app.tutBattleStage = 1;
+      app.tutBattleStage3Until = 0;
+      app.battleForbiddenTaps = 0;
+      app.battleGreenPulseUntil = 0;
 
       const snap = app.battle.getSnapshot();
       app.selectedBattleCard = pickNextAvailableBattleCard(snap);
 
       app.ui.clearToasts();
+      app.ui.hideMilestoneCard();
       app.ui.setSceneMode('battle');
       app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true, { battleView: true });
       app.ui.updateBattleHud(snap, app.selectedBattleCard);
-      app.ui.updateTutorial(app.state, false, false, snap);
-      if (tipText) app.ui.showBattleTip(tipText, tipDurationMs);
+      app.ui.updateTutorial(app.state, false, false, snap, {
+        battleTutStage: app.tutBattleStage,
+        battleTutStage3Until: app.tutBattleStage3Until,
+      });
+      // 首次进入 BOSS 关（3/6/9/12 关）：给出高价值 1 句战前口诀（仅触发 1 次）
+      if (engineOptions.hasBoss && app.state && !isGuideSeen(app.state, 'first_boss_stage')) {
+        markGuideSeen(app.state, 'first_boss_stage');
+        app.ui.showBattleTip(
+          'BOSS关口诀：【熔核守城机甲】挥拳带范围震荡！先派蓝色肉盾顶正面，射手分散在侧面输出，别堆一起吃群伤！',
+          6200
+        );
+      } else if (tipText && app.state?.tutorialStep !== 2) {
+        app.ui.showBattleTip(tipText, tipDurationMs);
+      }
     } finally {
       app._sceneTransitioning = false;
     }
@@ -1293,11 +1441,34 @@ function tryDeployAtScreen(sx, sy) {
 
   if (!res.ok) {
     app.hoverTile = null;
+    if (!validHover && card.kind !== 'spell') {
+      app.battleForbiddenTaps = (app.battleForbiddenTaps || 0) + 1;
+      if (app.battleForbiddenTaps >= 2) {
+        app.battleGreenPulseUntil = Date.now() + 4500;
+        if (app.state && !isGuideSeen(app.state, 'battle_forbidden_tap')) {
+          markGuideSeen(app.state, 'battle_forbidden_tap');
+        }
+        app.ui.showBattleTip('红线里面是敌方领地放不了兵，要点红线外面的绿草地哦！', 4200);
+        audio.play('error');
+        return false;
+      }
+    }
     showErrorThrottled(res.reason || '此处为城防禁区，请点击外圈可派兵草地！');
     return false;
   }
 
+  app.battleForbiddenTaps = 0;
   app.ui.hideBattleTip();
+
+  // 第 3 幕攻城三连微步推进：1(放波比肉盾) -> 2(放金克丝/小兵输出) -> 3(亮 2.4 秒三星法则后收起)
+  if (app.state?.tutorialStep === 2 && app.battle?.isIntroRevenge) {
+    if (app.tutBattleStage === 1) {
+      app.tutBattleStage = 2;
+    } else if (app.tutBattleStage === 2) {
+      app.tutBattleStage = 3;
+      app.tutBattleStage3Until = Date.now() + 2400;
+    }
+  }
 
   const snap = app.battle.getSnapshot();
   app.selectedBattleCard = pickNextAvailableBattleCard(snap, card);
@@ -1867,7 +2038,7 @@ const actions = {
   onIntroAdvanceCta: () => {
     if (!app.state) return;
     audio.play('tap');
-    if (app.state.tutorialStep === 0 && app.introPhase === 'welcome') {
+    if (app.state.tutorialStep === 0 && (!app.introPhase || app.introPhase === 'welcome')) {
       triggerIntroAlarmAct1();
     } else if (app.state.tutorialStep === 0 && app.introPhase === 'alarm') {
       clearIntroTimers();
@@ -1882,7 +2053,35 @@ const actions = {
       app.introRaid = null;
       saveState(app.state);
       syncVillageUiNow();
+    } else if (app.state.tutorialStep === 4 && (app.state.heroBench || []).length >= 2) {
+      // 第 5 幕酒馆凑羁绊教学完成 -> 进入第 6 幕布阵城墙+清障碍赚宝石
+      app.state.tutorialStep = 5;
+      app.tut6ObsPanned = false;
+      saveState(app.state);
+      app.ui.closeModal(true);
+      syncVillageUiNow();
+    } else if (app.state.tutorialStep === 5) {
+      // 第 6 幕清障碍跳过/完成 -> 进入第 7 幕立碑起名
+      app.state.tutorialStep = 6;
+      app.placement = null;
+      app.selectedObstacleId = null;
+      saveState(app.state);
+      syncVillageUiNow();
+      setTimeout(() => openNamingCeremonyIfReady(), 250);
     }
+  },
+  onExecuteGuideAction: (actionId) => executeGuideAction(actionId),
+  onToggleNextStepCollapsed: () => {
+    if (!app.state) return;
+    const cur = Boolean(app.state.guidesSeen?._nextCollapsed);
+    markGuideSeen(app.state, '_nextCollapsed', !cur);
+    audio.play('tap');
+    syncVillageUiNow();
+  },
+  onMarkGuideSeen: (key) => {
+    if (!app.state || !key) return;
+    markGuideSeen(app.state, key, true);
+    if (app.ui.activeModal) app.ui.renderActiveModal(true);
   },
 
   onToggleAudio: () => {
@@ -1981,6 +2180,13 @@ const actions = {
     } else {
       app.ui.showToast(`清理了「${cfg?.name || '障碍物'}」，发现 ${gems} 颗宝石！`, 'success');
     }
+    if (app.state.tutorialStep === 5 && getBuildingCount(app.state, 'wall') >= 2) {
+      app.state.tutorialStep = 6;
+      saveState(app.state);
+      syncVillageUiNow();
+      setTimeout(() => openNamingCeremonyIfReady(), 550);
+      return;
+    }
     syncVillageUiNow();
   },
 
@@ -2075,12 +2281,7 @@ const actions = {
       app.ui.showToast(`已招募「${hCfg ? hCfg.name : '赛博弈子'}」`, 'success');
     }
     syncTutorialAutoAdvance(true);
-    if (app.state.tutorialStep === 5) {
-      app.ui.closeModal(true);
-      setTimeout(() => openNamingCeremonyIfReady(), 450);
-    } else {
-      app.ui.renderActiveModal(true);
-    }
+    app.ui.renderActiveModal(true);
     syncVillageUiNow();
   },
 
@@ -2163,6 +2364,9 @@ const actions = {
     const res = readResult(startUpgrade(app.state, buildingId));
     if (!res.ok) {
       showErrorThrottled(res.reason || '资源不足或建筑工人正忙');
+      if (getBusyBuilders(app.state) >= (app.state.builders || 1)) {
+        maybeTriggerMilestone('first_builder_limit', 250);
+      }
       return;
     }
     saveState(app.state);
@@ -2207,6 +2411,7 @@ const actions = {
       }
       if (b.type === 'townhall' && wasUpgrade) {
         app.ui.showTownhallEvoBanner(b.level);
+        maybeTriggerMilestone(`th${b.level}_unlock`, 2500);
       } else if (leveledUp) {
         app.ui.showLevelUpBanner(xpRes?.newLevel ?? app.state.commanderLevel, xpRes);
       }
@@ -2224,6 +2429,10 @@ const actions = {
     const res = readResult(collectResource(app.state, buildingId));
     if (!res.ok) {
       showErrorThrottled(res.reason || '仓库已满或暂无可收取资源');
+      const caps = getStorageCaps(app.state);
+      if ((app.state.gold || 0) >= caps.gold * 0.96 || (app.state.elixir || 0) >= caps.elixir * 0.96) {
+        maybeTriggerMilestone('first_storage_limit', 250);
+      }
       return;
     }
     saveState(app.state);
@@ -2235,6 +2444,7 @@ const actions = {
     if (gained > 0) {
       launchCollectFlyTokens(b.x + 1, b.y + 1, isGold ? 'gold' : 'elixir', gained);
     }
+    syncTutorialAutoAdvance(true);
     syncVillageUiNow();
   },
 
@@ -2248,6 +2458,7 @@ const actions = {
     const e = Math.floor(res.data?.elixir || 0);
     if (g <= 0 && e <= 0) {
       app.ui.showToast('仓库已满，升级储金罐或圣水瓶提升上限');
+      maybeTriggerMilestone('first_storage_limit', 250);
       return;
     }
     saveState(app.state);
@@ -2267,6 +2478,7 @@ const actions = {
     if (g > 0) parts.push(`金币 +${formatNum(g)}`);
     if (e > 0) parts.push(`圣水 +${formatNum(e)}`);
     app.ui.showToast(`已收取 ${parts.join('，')}`, 'success');
+    syncTutorialAutoAdvance(true);
     syncVillageUiNow();
   },
 
@@ -2537,6 +2749,7 @@ function mainLoop(perfNow) {
               }
               if (b.type === 'townhall' && isUpgrade) {
                 app.ui.showTownhallEvoBanner(b.level);
+                maybeTriggerMilestone(`th${b.level}_unlock`, 2500);
                 shownSpecialBanner = true;
               }
             }
@@ -2599,16 +2812,27 @@ function mainLoop(perfNow) {
       !snap.finished &&
       (snap.phase === 'scout' || Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell'));
 
+    const deployGuideMode =
+      snap.mode === 'attack' && !snap.finished
+        ? (app.state?.tutorialStep === 2 && app.battle?.isIntroRevenge
+            ? (app.tutBattleStage === 1 ? 'tank' : app.tutBattleStage === 2 ? 'dps' : null)
+            : (nowMs < (app.battleGreenPulseUntil || 0) ? 'outerPulse' : null))
+        : null;
+
     app.renderer.renderBattle(snap, {
       selectedCard: app.selectedBattleCard,
       selectedBattleBuildingId: app.selectedBattleBuildingId,
       hoverTile: app.hoverTile,
       showForbidden,
+      deployGuideMode,
       nowMs,
     });
 
     app.ui.updateBattleHud(snap, app.selectedBattleCard);
-    app.ui.updateTutorial(app.state, false, false, snap);
+    app.ui.updateTutorial(app.state, false, false, snap, {
+      battleTutStage: app.tutBattleStage,
+      battleTutStage3Until: app.tutBattleStage3Until,
+    });
 
     if (snap.finished && !app.battleResultShown && snap.result) {
       handleBattleFinished(snap.result);
