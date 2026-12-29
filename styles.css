@@ -7330,14 +7330,15 @@ body.theme-clan-3 .starup-sub {
   pointer-events: auto;
   padding: 5px 14px;
   border-radius: 10px;
-  background: linear-gradient(180deg, #fbf0d2 0%, #e4c88c 100%);
-  border: 2px solid #78481d;
-  border-bottom: 3.5px solid #4d2c0e;
-  color: #422209;
+  background: linear-gradient(180deg, #5f3715 0%, #3d2109 100%);
+  border: 2px solid #f4c45d;
+  border-bottom: 3.5px solid #241104;
+  color: #fff7df;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
   font-size: 12px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 5px 14px rgba(24, 12, 4, 0.36);
+  box-shadow: 0 5px 14px rgba(15, 8, 2, 0.48), inset 0 1px 0 rgba(255, 240, 195, 0.28);
   transition: transform 0.14s ease, filter 0.14s ease;
 }
 .tutorial-skip-floating:hover {
@@ -9212,6 +9213,9 @@ html.force-landscape body.theme-clan-3 .traits-strip {
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   scrollbar-width: none !important;
+  padding-right: 28px !important;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 78%, rgba(0, 0, 0, 0.3) 91%, transparent 100%) !important;
+  mask-image: linear-gradient(to right, #000 0%, #000 78%, rgba(0, 0, 0, 0.3) 91%, transparent 100%) !important;
 }
 html.force-landscape body.theme-clan-3 .traits-strip::-webkit-scrollbar,
 html.force-landscape body.theme-clan-3 .codex-filter-row::-webkit-scrollbar,
@@ -9475,9 +9479,9 @@ body.theme-clan-3 .codex-hero-card.is-unlocked {
     display: none !important;
   }
   body.theme-clan-3 .traits-strip {
-    padding-right: 20px !important;
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
-    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
+    padding-right: 28px !important;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 78%, rgba(0, 0, 0, 0.3) 91%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 0%, #000 78%, rgba(0, 0, 0, 0.3) 91%, transparent 100%) !important;
   }
   body.theme-clan-3 .shop-offers-section {
     position: relative;
@@ -9679,13 +9683,12 @@ html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .settings-re
    v16 全阶段新手教程与防迷茫引导系统（右上「？」宝典 + 左上波比下一步胶囊 + 里程碑轻卡）
    ========================================================================== */
 
+/* 右上「？」宝典按钮与旁边音效/设置键统一深棕圆角方形外观，开场引导期间自动隐藏 */
 body.theme-clan-3 .icon-btn-guide {
-  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
-  border-color: rgba(186, 230, 253, 0.72) !important;
-  box-shadow: 0 3px 0 #0c4a6e, 0 5px 12px rgba(2, 132, 199, 0.34) !important;
+  border-radius: 11px !important;
 }
-body.theme-clan-3 .icon-btn-guide:active {
-  transform: translateY(2px);
+body.is-tutorial-active #btn-guide {
+  display: none !important;
 }
 
 /* 左上可折叠「波比下一步建议」极简一行胶囊（位于首领徽章正下方，不挡草坪） */
@@ -9985,11 +9988,21 @@ body.theme-clan-3 .icon-btn-guide:active {
 }
 .guide-stage-pop {
   font-size: 10.5px;
-  font-weight: 800;
-  padding: 1px 6px;
+  font-weight: 900;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.2);
-  color: #92400e;
+  background: rgba(245, 158, 11, 0.28);
+  border: 1px solid rgba(180, 83, 9, 0.34);
+  color: #6b2f06;
+}
+.guide-done-pill {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #dcfce7;
+  border: 1px solid #4ade80;
+  color: #166534;
 }
 .guide-now-pill {
   font-size: 10px;

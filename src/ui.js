@@ -1400,14 +1400,15 @@ export class UIController {
       this.el.btnTutorialSkip?.classList.add('hidden');
       this.el.tutorialHole?.classList.add('hidden');
       this.el.tutorialPointer?.classList.add('hidden');
-      document.body.classList.remove('has-tutorial-modal-bar', 'has-tutorial-modal-cta', 'has-tutorial-top-bar');
+      document.body.classList.remove('is-tutorial-active', 'has-tutorial-modal-bar', 'has-tutorial-modal-cta', 'has-tutorial-top-bar');
       this._syncToastPosition();
       return;
     }
 
-    // 只要引导未结束，右上角常驻「跳过引导」按钮始终可用
+    // 只要引导未结束：正常新号在右上角显示「跳过引导」；沙盒试玩左上已有绿色「返回原档」，隐藏重复退出键
+    document.body.classList.add('is-tutorial-active');
     layer.classList.remove('hidden');
-    this.el.btnTutorialSkip?.classList.remove('hidden');
+    this.el.btnTutorialSkip?.classList.toggle('hidden', Boolean(state.__isDemoSandbox));
 
     if (overlayOpen) {
       this.el.tutorialBanner.classList.add('hidden');
@@ -3431,19 +3432,20 @@ export class UIController {
       `;
     } else {
       const stages = [
-        { lv: 1, name: '1级·赛博前哨', pop: '2位英雄', focus: '建金矿、圣水井、兵营、酒馆和加农炮；先推第 1~2 关攒够金币升 2 本。', comp: '波比 + 贾克斯（2重装壁垒）或 波比 + 维迦（2赛博老大）' },
-        { lv: 2, name: '2级·合金要塞', pop: '3位英雄', focus: '解锁狂暴/治疗法术、爆破拆墙兵和激光箭塔；推第 3 关 BOSS 拿首通宝石！', comp: '波比 + 金克丝 + 薇恩（2火力狂徒）' },
-        { lv: 3, name: '3级·能源堡垒', pop: '4位英雄', focus: '必建「奥术科技所」升级士兵等级；迫击炮摆大本营内圈防盲区。', comp: '蕾欧娜 + 薇恩 + 萨勒芬妮 + 阿萝拉（幻灵）或 4源计划 / 4重装' },
-        { lv: 4, name: '4级·鎏金晶堡', pop: '5位英雄', focus: '建奥术法师塔克制兵海；善用酒馆「锁定商店」追 4 费强力主力 2★！', comp: '瑟庄妮 + 泽丽 + 贾克斯 + 蕾欧娜 + 劫 / 厄斐琉斯' },
-        { lv: 5, name: '5级·霓虹王城', pop: '6位满编', focus: '满编 6 位王牌英雄同台，解锁双 5 费传说与全部科技上限，冲刺 12 关满星！', comp: '盖伦 + 佛耶戈 + 阿萝拉 + 可酷伯 + 瑟庄妮 + 蕾欧娜（全明星）' },
+        { lv: 1, name: '1级·赛博前哨', pop: '2 位英雄', focus: '建金矿、圣水井、兵营、酒馆和加农炮；先推第 1~2 关攒够金币升 2 本。', comp: '波比 + 贾克斯（2重装壁垒）或 波比 + 维迦（2赛博老大）' },
+        { lv: 2, name: '2级·合金要塞', pop: '3 位英雄', focus: '解锁狂暴/治疗法术、爆破拆墙兵和激光箭塔；推第 3 关 BOSS 拿首通宝石！', comp: '波比 + 金克丝 + 薇恩（2火力狂徒）' },
+        { lv: 3, name: '3级·能源堡垒', pop: '4 位英雄', focus: '必建「奥术科技所」升级士兵等级；迫击炮摆大本营内圈防盲区。', comp: '蕾欧娜 + 薇恩 + 萨勒芬妮 + 阿萝拉（幻灵）或 4源计划 / 4重装' },
+        { lv: 4, name: '4级·鎏金晶堡', pop: '5 位英雄', focus: '建奥术法师塔克制兵海；善用酒馆「锁定商店」追 4 费强力主力 2★！', comp: '瑟庄妮 + 泽丽 + 贾克斯 + 蕾欧娜 + 劫 / 厄斐琉斯' },
+        { lv: 5, name: '5级·霓虹王城', pop: '6 位满编', focus: '满编 6 位王牌英雄同台，解锁双 5 费传说与全部科技上限，冲刺 12 关满星！', comp: '盖伦 + 佛耶戈 + 阿萝拉 + 可酷伯 + 瑟庄妮 + 蕾欧娜（全明星）' },
       ];
       bodyHtml = `
         <div class="guide-roadmap-list">
           ${stages.map((s) => `
-            <div class="p-card guide-stage-row ${th === s.lv ? 'is-current-th' : ''}">
+            <div class="p-card guide-stage-row ${th === s.lv ? 'is-current-th' : ''} ${s.lv < th ? 'is-done-th' : ''}">
               <div class="guide-stage-head">
                 <span class="guide-stage-badge">${s.name}</span>
                 <span class="guide-stage-pop">出战 ${s.pop}</span>
+                ${s.lv < th ? '<span class="guide-done-pill">✓ 已达成</span>' : ''}
                 ${th === s.lv ? '<span class="guide-now-pill">你当前在这里</span>' : ''}
               </div>
               <div class="item-desc"><b>核心目标：</b>${s.focus}</div>
@@ -3459,7 +3461,7 @@ export class UIController {
     this.el.modalFooter.innerHTML = `
       <div class="guide-modal-footer">
         <button type="button" class="game-btn btn-amber btn-sm" data-action="guideJump" data-jump="startIntroDemo">重温完整 7 幕新手教程（安全试玩）</button>
-        <button type="button" class="game-btn btn-slate btn-sm" data-action="guideJump" data-jump="resetMilestones">重置阶段微提示</button>
+        <button type="button" class="game-btn btn-slate btn-sm" data-action="guideJump" data-jump="resetMilestones">重开新手小提示</button>
       </div>
     `;
   }
