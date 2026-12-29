@@ -9274,3 +9274,378 @@ html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card .card-n
   font-size: 9.5px !important;
   letter-spacing: 0 !important;
 }
+
+/* ==========================================================================
+   v15 冲刺真 10 分三端 UI 最终收口补丁
+   1. 电脑酒馆 5 选 1 一屏完整全显 + 手机横屏第 4 卡露头 35% + 羁绊渐隐 + 底栏同侧分组
+   2. 手机竖握弹软键盘（390x360）临时解除 90° 侧躺，正向竖排居中在键盘上方（不用歪头打字！）
+   3. 20 英雄图鉴：未招募去色压暗拉大反差 + 手机 5 列不挤撞 + 电脑第 3 行露头 + 详情右上 × 与亮金星标
+   4. 攻城：单行左上 5 羁绊不换行 + 手机 11 卡底安全距与小兵顶标舒展
+   ========================================================================== */
+
+/* 1. 酒馆底栏对齐与职业筛选明确归属 */
+.role-filter-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #6b4e31;
+  white-space: nowrap;
+  flex-shrink: 0;
+  align-self: center;
+}
+body.theme-clan-3 .modal-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+.tavern-roll-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+body.theme-clan-3 .btn-tavern-lock {
+  min-width: 96px !important;
+  flex: 0 0 auto !important;
+}
+
+/* 桌面宽屏（>= 620px 高）：酒馆 5 选 1 一屏 100% 完整全显 + 左侧编队不裁底 + 图鉴第 3 行露头 */
+@media (min-height: 600px) and (min-width: 900px) {
+  body.theme-clan-3 .modal-panel {
+    max-height: min(94vh, 692px) !important;
+  }
+  body.theme-clan-3 .modal-header {
+    padding: 8px 14px !important;
+    min-height: 40px !important;
+  }
+  body.theme-clan-3 .modal-tabs {
+    padding: 4px 14px !important;
+    min-height: 32px !important;
+  }
+  body.theme-clan-3 .modal-body {
+    padding: 8px 14px !important;
+  }
+  body.theme-clan-3 .modal-footer {
+    padding: 7px 14px !important;
+  }
+  body.theme-clan-3 .tavern-compact-head {
+    padding: 4px 8px !important;
+    margin-bottom: 5px !important;
+    gap: 3px !important;
+  }
+  body.theme-clan-3 .tavern-section-title {
+    margin-bottom: 4px !important;
+    font-size: 11.5px !important;
+  }
+  body.theme-clan-3 .shop-offers-list {
+    gap: 4px !important;
+  }
+  body.theme-clan-3 .shop-offer-card {
+    padding: 4px 8px !important;
+    gap: 8px !important;
+    min-height: 0 !important;
+  }
+  body.theme-clan-3 .offer-portrait-box {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  body.theme-clan-3 .offer-head {
+    gap: 4px !important;
+    line-height: 1.15 !important;
+  }
+  body.theme-clan-3 .offer-traits {
+    gap: 4px !important;
+    margin-top: 1px !important;
+  }
+  body.theme-clan-3 .offer-stats-row {
+    margin-top: 1px !important;
+    line-height: 1.1 !important;
+  }
+  body.theme-clan-3 .offer-skill {
+    -webkit-line-clamp: 1 !important;
+    font-size: 10.5px !important;
+    line-height: 1.2 !important;
+    margin-top: 1px !important;
+  }
+  body.theme-clan-3 .tavern-col-left .bench-grid {
+    gap: 5px !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
+    height: 52px !important;
+  }
+  /* 桌面图鉴筛选区适度收紧，确保第 3 行英雄卡片顶部明确露头提示可滚动 */
+  body.theme-clan-3 .codex-header-bar {
+    padding: 4px 10px !important;
+    margin-bottom: 5px !important;
+  }
+  body.theme-clan-3 .codex-filter-row,
+  body.theme-clan-3 .codex-trait-row {
+    margin-bottom: 5px !important;
+    gap: 4px !important;
+  }
+  body.theme-clan-3 .codex-filter-chip,
+  body.theme-clan-3 .codex-trait-chip {
+    padding: 2px 7px !important;
+    font-size: 10.5px !important;
+  }
+  body.theme-clan-3 .codex-hero-grid {
+    gap: 6px !important;
+  }
+  body.theme-clan-3 .codex-hero-card {
+    padding: 5px 4px 6px !important;
+    gap: 3px !important;
+  }
+  body.theme-clan-3 .codex-portrait-box {
+    width: 66px !important;
+    height: 66px !important;
+  }
+}
+
+/* 2. 20 英雄图鉴：未招募卡片清晰去色压暗 + 详情大卡右上角 × 与亮金星标 */
+.codex-inline-progress {
+  display: none;
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #0369a1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+}
+body.theme-clan-3 .codex-hero-card.is-locked {
+  opacity: 0.78 !important;
+  border-color: #94a3b8 !important;
+  background: linear-gradient(180deg, #f1f5f9 0%, #dbe2ea 100%) !important;
+  box-shadow: none !important;
+}
+body.theme-clan-3 .codex-hero-card.is-locked .codex-portrait-box {
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+}
+body.theme-clan-3 .codex-hero-card.is-locked .codex-portrait-box img {
+  filter: grayscale(0.78) brightness(0.70) contrast(0.92) !important;
+}
+body.theme-clan-3 .codex-hero-card.is-unlocked {
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28) !important;
+}
+.codex-detail-card {
+  position: relative;
+}
+.codex-detail-x {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid #fca5a5;
+  background: linear-gradient(180deg, #ef4444, #dc2626);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+  z-index: 4;
+}
+.codex-detail-x:hover { filter: brightness(1.08); }
+.codex-trait-thresh {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 11px;
+  color: #0369a1;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #e0f2fe;
+}
+.star-gold-cell,
+.star-gold-inline {
+  color: #f59e0b !important;
+  text-shadow: 0 0 2px rgba(245, 158, 11, 0.45);
+}
+
+/* 3. 手机横屏（844x390）：酒馆第 4 卡露头 35% + 羁绊右缘渐隐 + 图鉴 5 列舒展 + 进度合入筛选行 */
+@media (orientation: landscape) and (max-height: 460px) {
+  .role-filter-label {
+    display: none !important;
+  }
+  body.theme-clan-3 .traits-strip {
+    padding-right: 20px !important;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
+  }
+  body.theme-clan-3 .shop-offers-section {
+    position: relative;
+  }
+  body.theme-clan-3 .shop-offers-list {
+    gap: 3px !important;
+  }
+  body.theme-clan-3 .shop-offer-card {
+    padding: 2px 6px !important;
+    gap: 6px !important;
+    min-height: 48px !important;
+  }
+  body.theme-clan-3 .offer-portrait-box {
+    width: 38px !important;
+    height: 38px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body.theme-clan-3 .offer-portrait-box img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+  }
+  body.theme-clan-3 .offer-head {
+    line-height: 1.12 !important;
+  }
+  body.theme-clan-3 .offer-skill {
+    -webkit-line-clamp: 1 !important;
+    font-size: 9.5px !important;
+    line-height: 1.15 !important;
+  }
+  body.theme-clan-3 .tavern-col-left .hero-unit-portrait {
+    height: 40px !important;
+  }
+  /* 手机横屏图鉴：隐藏独立进度大栏，将进度胶囊合并进费用筛选行，网格改为 5 列彻底告别顶栏文字撞车！ */
+  body.theme-clan-3 .codex-header-bar {
+    display: none !important;
+  }
+  body.theme-clan-3 .codex-inline-progress {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
+  body.theme-clan-3 .codex-trait-row {
+    padding-right: 20px !important;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%) !important;
+  }
+  body.theme-clan-3 .codex-hero-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  body.theme-clan-3 .codex-hero-card {
+    padding: 5px 5px 6px !important;
+  }
+  body.theme-clan-3 .codex-portrait-box {
+    width: 62px !important;
+    height: 62px !important;
+  }
+  /* 手机横屏攻城 11 卡：底部严格保留安全距 + 总高<=80px + 选中态波比角标不切圆角 */
+  body.theme-clan-3 .battle-bottom {
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 6px)) !important;
+  }
+  body.theme-clan-3 .deploy-bar-wrap {
+    max-height: 73px !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card {
+    height: 62px !important;
+    min-height: 62px !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card:not(.card-hero) .card-avatar {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    margin-top: 8px !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card .card-role-tag {
+    top: 3px !important;
+    left: 3px !important;
+  }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card .card-count {
+    top: 3px !important;
+    right: 3px !important;
+  }
+}
+
+/* 4. 攻城左上 5 枚激活羁绊条单行紧凑排布，绝不 4+1 孤立换行 */
+body.theme-clan-3 .battle-traits-bar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  max-width: calc(100% - 20px) !important;
+  overflow-x: auto !important;
+  gap: 4px !important;
+  scrollbar-width: none !important;
+}
+body.theme-clan-3 .battle-traits-bar::-webkit-scrollbar {
+  display: none !important;
+}
+body.theme-clan-3 .battle-traits-bar .trait-chip-mini {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  padding: 2px 6px !important;
+  font-size: 10px !important;
+}
+
+/* 5. 手机竖握弹软键盘（390x360 kb-compact-input）：临时解除改名弹窗 90° 侧躺，正向竖排居中在键盘上方！ */
+html.force-landscape.kb-compact-input body.theme-clan-3 .toast-container,
+html.force-landscape.kb-compact-input body.theme-clan-3 .rotate-hint-bar {
+  display: none !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-backdrop {
+  position: fixed !important;
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: var(--kb-visible-vw, 100vw) !important;
+  height: var(--kb-visible-h, 360px) !important;
+  transform: translate(-50%, -50%) rotate(-90deg) !important;
+  transform-origin: center center !important;
+  padding: 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  background: rgba(8, 16, 30, 0.78) !important;
+  z-index: 95 !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-panel {
+  width: 100% !important;
+  max-width: 370px !important;
+  height: auto !important;
+  max-height: calc(var(--kb-visible-h, 360px) - 20px) !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-header {
+  padding: 8px 12px !important;
+  min-height: 40px !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body {
+  padding: 10px 12px !important;
+  overflow-y: auto !important;
+}
+/* 弹键盘时仅聚焦呈现当前输入卡片，彻底清除边缘被切半的音效开关、核心玩法说明与多余提示文字 */
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .p-card:not(:has(:focus)),
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .info-box,
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .section-summary-bar,
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .pwa-install-tip {
+  display: none !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .p-card:has(:focus) {
+  margin: 0 !important;
+  padding: 12px 12px !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .p-card:has(:focus) .item-desc {
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+  letter-spacing: 0.04em !important;
+  margin-bottom: 8px !important;
+  border-bottom: none !important;
+  text-decoration: none !important;
+}
+html.force-landscape.kb-compact-input body.theme-clan-3 .modal-body .settings-rename-row {
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}

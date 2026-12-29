@@ -1907,9 +1907,19 @@ export class GameRenderer {
       this._drawConstructionOverlay(ctx, center.wx, center.wy, drawW, drawY, opts.busyInfo);
     }
 
-    // 战斗中：建筑受伤血条 + EMP 瘫痪电弧
+    // 战斗中：建筑受伤血条 + EMP 瘫痪电弧（城墙压低微血条噪点，仅受击瞬间或重伤短显）
     if (opts.isBattle && b.hp < b.maxHp && b.hp > 0) {
-      this._drawHpBar(ctx, center.wx, drawY - 7, Math.max(36, drawW * 0.42), b.hp / Math.max(1, b.maxHp), '#f43f5e');
+      if (b.type === 'wall') {
+        const ratio = b.hp / Math.max(1, b.maxHp);
+        if ((b.hitFlash || 0) > 0.05 || ratio < 0.55) {
+          ctx.save();
+          ctx.globalAlpha = (b.hitFlash || 0) > 0.05 ? 0.72 : 0.42;
+          this._drawHpBar(ctx, center.wx, drawY - 4, 18, ratio, '#fb7185');
+          ctx.restore();
+        }
+      } else {
+        this._drawHpBar(ctx, center.wx, drawY - 7, Math.max(36, drawW * 0.42), b.hp / Math.max(1, b.maxHp), '#f43f5e');
+      }
     }
     if (opts.isBattle && (b.empStunTimer || 0) > 0) {
       ctx.save();
@@ -2549,11 +2559,26 @@ export class GameRenderer {
 
     const pos = gridToWorld(u.x, u.y);
     const pScale = getPerspectiveScale(u.x, u.y);
-    const drawH = baseH * pScale;
+    // 攻城战场中轻微放大英雄体量（+12%）并配柔和脚底职业光环，混战时一眼看清每位英雄
+    const battleHeroBoost = !isVillagePatrol && u.isHero ? 1.12 : 1.0;
+    const drawH = baseH * pScale * battleHeroBoost;
     const aspectW = hasSheet
       ? (sheet.meta.cellWidth / Math.max(1, sheet.meta.cellHeight))
       : (res?.ok ? res.w / Math.max(1, res.h) : 0.75);
     const drawW = drawH * aspectW;
+
+    if (!isVillagePatrol && u.isHero && !u.isClone) {
+      ctx.save();
+      ctx.strokeStyle = roleColor;
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = 2.0;
+      ctx.shadowColor = roleColor;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.ellipse(pos.wx, pos.wy + 1, drawW * 0.28, drawW * 0.13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 键隔离：按唯一 u.id 维护渲染平滑态（严禁再压扁 scaleX 假装翻面）
     const fAng = u.facing || 0;
@@ -4223,14 +4248,18 @@ export class GameRenderer {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    // 柔和半透警戒红晕边（告别生硬细粉红折线）
-    ctx.strokeStyle = `rgba(220, 38, 38, ${(0.22 * pulse).toFixed(3)})`;
-    ctx.lineWidth = 7.5;
+    // 柔和半透警戒红晕边 + 清晰内芯红线，手机小屏准备期一眼看清外圈可放兵红线
+    ctx.strokeStyle = `rgba(220, 38, 38, ${(0.30 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 8.5;
     ctx.beginPath();
     for (const [a, b] of edges) {
       ctx.moveTo(a.wx, a.wy);
       ctx.lineTo(b.wx, b.wy);
     }
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(239, 68, 68, ${(0.76 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     // 精致柔和虚线警戒外缘
@@ -4351,21 +4380,23 @@ export class GameRenderer {
         ctx.lineTo(pos.wx, pos.wy - 26);
         ctx.stroke();
       } else if (ef.kind === 'orbitalBeam' || ef.kind === 'animaStrike') {
-        // 柔和径向冲击波，绝不画生硬方块柱且不过曝洗白英雄
-        const r = Math.max(20, baseR * (0.42 + p * 0.82));
-        const flashGrad = ctx.createRadialGradient(pos.wx, pos.wy - 14, 2, pos.wx, pos.wy - 14, r * 0.62);
+        // 柔和径向冲击波，绝不画生硬方块柱且不过曝洗白英雄，v15 提亮大招地面光环可见度
+        const r = Math.max(22, baseR * (0.44 + p * 0.86));
+        const flashGrad = ctx.createRadialGradient(pos.wx, pos.wy - 14, 2, pos.wx, pos.wy - 14, r * 0.66);
         flashGrad.addColorStop(0, '#ffffff');
         flashGrad.addColorStop(0.45, col);
         flashGrad.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.44;
+        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.56;
         ctx.fillStyle = flashGrad;
         ctx.beginPath();
-        ctx.arc(pos.wx, pos.wy - 14, r * 0.62, 0, Math.PI * 2);
+        ctx.arc(pos.wx, pos.wy - 14, r * 0.66, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.strokeStyle = col;
-        ctx.lineWidth = 3.2 * alpha + 1;
-        ctx.globalAlpha = alpha * 0.78;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 4.0 * alpha + 1.4;
+        ctx.globalAlpha = alpha * 0.90;
         ctx.beginPath();
         ctx.ellipse(pos.wx, pos.wy, r, r * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -4419,27 +4450,31 @@ export class GameRenderer {
           ctx.fill();
         }
       } else if (ef.kind === 'dataWave') {
-        const r = baseR * (0.3 + p * 0.9);
+        const r = baseR * (0.32 + p * 0.96);
         const ang = ef.angle || 0;
         ctx.strokeStyle = col;
-        ctx.lineWidth = 8 * alpha + 2;
-        ctx.globalAlpha = alpha * 0.9;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 10 * alpha + 2.5;
+        ctx.globalAlpha = alpha * 0.95;
         ctx.beginPath();
-        ctx.arc(pos.wx, pos.wy - 12, r, ang - 0.65, ang + 0.65);
+        ctx.arc(pos.wx, pos.wy - 12, r, ang - 0.72, ang + 0.72);
         ctx.stroke();
       } else {
-        // 精致克制的冲击细环与脆亮火花（严禁在建筑脸上糊厚实心大圆斑！）
-        const r = Math.max(9, baseR * (0.20 + (1 - Math.pow(1 - p, 2.5)) * 0.62));
+        // 精致亮丽的冲击环与火花（提亮大招地面特效，混战清晰醒目）
+        const r = Math.max(10, baseR * (0.22 + (1 - Math.pow(1 - p, 2.5)) * 0.68));
         ctx.strokeStyle = col;
-        ctx.globalAlpha = alpha * 0.68;
-        ctx.lineWidth = (ef.kind === 'hit' ? 1.8 : 3.0) * (1 - p * 0.5);
+        ctx.shadowColor = col;
+        ctx.shadowBlur = ef.kind === 'hit' ? 0 : 10;
+        ctx.globalAlpha = alpha * (ef.kind === 'hit' ? 0.68 : 0.86);
+        ctx.lineWidth = (ef.kind === 'hit' ? 1.8 : 3.8) * (1 - p * 0.45);
         ctx.beginPath();
         ctx.ellipse(pos.wx, pos.wy, r, r * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
 
         if (ef.kind !== 'hit' && ef.kind !== 'deploy') {
           ctx.fillStyle = col;
-          ctx.globalAlpha = alpha * 0.08;
+          ctx.globalAlpha = alpha * 0.14;
           ctx.fill();
 
           ctx.fillStyle = '#ffffff';

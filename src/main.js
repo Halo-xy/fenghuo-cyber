@@ -2597,7 +2597,7 @@ function mainLoop(perfNow) {
     const showForbidden =
       snap.mode === 'attack' &&
       !snap.finished &&
-      Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell');
+      (snap.phase === 'scout' || Boolean(app.selectedBattleCard && app.selectedBattleCard.kind !== 'spell'));
 
     app.renderer.renderBattle(snap, {
       selectedCard: app.selectedBattleCard,

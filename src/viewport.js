@@ -49,13 +49,18 @@ export function syncKeyboardCompactInput() {
   const root = document.documentElement;
   const forced = root.classList.contains('force-landscape');
   const visH = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+  const visW = Math.round(window.visualViewport?.width || window.innerWidth || 0);
   const stageW = parseInt(root.style.getPropertyValue('--stage-w'), 10) || visH;
   const compact = Boolean(forced && isTextInputFocused() && visH > 120 && visH < Math.min(560, stageW - 80));
   root.classList.toggle('kb-compact-input', compact);
   if (compact) {
     root.style.setProperty('--kb-visible-w', `${visH}px`);
+    root.style.setProperty('--kb-visible-h', `${visH}px`);
+    root.style.setProperty('--kb-visible-vw', `${visW}px`);
   } else {
     root.style.removeProperty('--kb-visible-w');
+    root.style.removeProperty('--kb-visible-h');
+    root.style.removeProperty('--kb-visible-vw');
   }
   return compact;
 }

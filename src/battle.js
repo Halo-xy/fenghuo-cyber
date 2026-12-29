@@ -469,6 +469,8 @@ export class BattleEngine {
     this.floatingTexts = [];
     this.skillBanners = [];
     this.pendingSfx = [];
+    this._deployedHeroIds = new Set();
+    this._lastBannerAt = Object.create(null);
 
     // 赛博羁绊与彩绘签名格
     this.activeTraits = [];
@@ -1373,6 +1375,13 @@ export class BattleEngine {
   }
 
   _pushSkillBanner(hero, skillName) {
+    // 残影放技能不刷右上角大横幅，改由轻量战场飘字提示；同时同技能 1.5 秒内防重
+    if (hero?.isClone) return;
+    const nowT = Number(this.elapsed) || 0;
+    const dedupeKey = `${hero.team || 'ally'}:${hero.heroId}:${hero.name}:${skillName}`;
+    const prevT = this._lastBannerAt?.[dedupeKey];
+    if (prevT !== undefined && nowT - prevT < 1.5) return;
+    if (this._lastBannerAt) this._lastBannerAt[dedupeKey] = nowT;
     if (this.skillBanners.length >= 4) {
       this.skillBanners.shift();
     }
@@ -1742,6 +1751,9 @@ export class BattleEngine {
     isClone = false,
     cloneScale = null,
   }) {
+    if (team === 'ally' && !isClone && heroId) {
+      this._deployedHeroIds?.add(heroId);
+    }
     const def = (HEROES && HEROES[heroId]) || {};
     const st = getStarData(def.stars, star);
     const heroTraits = Array.isArray(def.traits) ? def.traits : [];
@@ -2627,7 +2639,11 @@ export class BattleEngine {
     const tx = enemyUnit ? enemyUnit.x : targetBuilding ? targetBuilding.cx : hero.x + Math.cos(hero.facing) * 2;
     const ty = enemyUnit ? enemyUnit.y : targetBuilding ? targetBuilding.cy : hero.y + Math.sin(hero.facing) * 2;
 
-    this._pushSkillBanner(hero, hero.skillName);
+    if (hero.isClone) {
+      this._addFloatingText(hero.x, hero.y - 0.52, `残影·${hero.skillName}`, '#22d3ee', 0.85);
+    } else {
+      this._pushSkillBanner(hero, hero.skillName);
+    }
     this._pushSfx('skillCast', 0.08);
     // 英雄大招统一走右上角专属技能播报队列，不在屏幕正中重复刷同一大招名
 
@@ -4471,6 +4487,8 @@ export class BattleEngine {
   _summonSoulkillerClone(sx, sy, sourceHero = null) {
     if (!this.isBaseAssault) return;
     if (getTraitTierLevel(this.activeTraits, 'soulkiller') <= 0) return;
+    // 必须要求我方佛耶戈本体已真正部署上阵（不能人还在底栏手牌就凭空招残影）
+    if (!this._deployedHeroIds?.has('viego')) return;
     const activeClones = this.troops.filter((u) => u.team === 'ally' && u.isClone && u.hp > 0);
     if (activeClones.length >= 3) return;
     const viego =

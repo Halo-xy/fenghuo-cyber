@@ -2088,7 +2088,10 @@ export class UIController {
             <span class="tavern-res-chip">${getIconSvg('chip', 13)} 芯片 ${formatCompact(state.chips || 0)}</span>
           </div>
         </div>
-        <div class="role-filter-strip">${filterBtnsHtml}</div>
+        <div class="role-filter-strip">
+          <span class="role-filter-label">筛选编队/大厅：</span>
+          ${filterBtnsHtml}
+        </div>
       </div>
     `;
 
@@ -2240,28 +2243,30 @@ export class UIController {
     `;
 
     this.el.modalFooter.classList.remove('hidden');
-    const lockFooterBtn = `<button type="button" class="game-btn ${isLocked ? 'btn-amber' : 'btn-slate'} btn-sm btn-tavern-lock" data-action="toggleShopLock" title="${isLocked ? '点击解锁商店刷新' : '锁定商店防止误刷心仪高费卡'}">${isLocked ? '🔒 解锁商店' : '🔓 锁定商店'}</button>`;
+    const lockFooterBtn = `<button type="button" class="game-btn ${isLocked ? 'btn-amber' : 'btn-blue'} btn-sm btn-tavern-lock" data-action="toggleShopLock" title="${isLocked ? '点击解锁商店刷新' : '锁定商店防止误刷心仪高费卡'}">${isLocked ? '🔒 解锁商店' : '🔓 锁定商店'}</button>`;
     if (rollCost.freeRerolls > 0) {
       this.el.modalFooter.innerHTML = `
-        <div class="tavern-roll-meta">
-          <span class="tavern-roll-free">免费刷新剩余 <b>${rollCost.freeRerolls}</b> 次</span>
-        </div>
         ${lockFooterBtn}
-        <button type="button" class="game-btn btn-amber btn-sm btn-tavern-roll ${isLocked ? 'is-disabled' : ''}" data-action="rollShop" data-chip="0">
-          ${getIconSvg('reroll', 14)} ${isLocked ? '商店已锁定' : '免费刷新卡池'}
-        </button>
+        <div class="tavern-roll-group">
+          <span class="tavern-roll-free">免费刷新剩余 <b>${rollCost.freeRerolls}</b> 次</span>
+          <button type="button" class="game-btn btn-amber btn-sm btn-tavern-roll ${isLocked ? 'is-disabled' : ''}" data-action="rollShop" data-chip="0">
+            ${getIconSvg('reroll', 14)} ${isLocked ? '商店已锁定' : '免费刷新卡池'}
+          </button>
+        </div>
       `;
     } else {
       const canGold = !isLocked && (state.gold || 0) >= rollCost.costGold;
       const canChip = !isLocked && (state.chips || 0) >= rollCost.costChips;
       this.el.modalFooter.innerHTML = `
         ${lockFooterBtn}
-        <button type="button" class="game-btn btn-amber btn-sm ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
-          ${getIconSvg('reroll', 14)} 金币刷牌 (${rollCost.costGold})
-        </button>
-        <button type="button" class="game-btn btn-green btn-sm ${canChip ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="1">
-          ${getIconSvg('chip', 14)} 芯片刷牌 (${rollCost.costChips})
-        </button>
+        <div class="tavern-roll-group" style="flex:1;">
+          <button type="button" class="game-btn btn-amber btn-sm ${canGold ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="0">
+            ${getIconSvg('reroll', 14)} 金币刷牌 (${rollCost.costGold})
+          </button>
+          <button type="button" class="game-btn btn-green btn-sm ${canChip ? '' : 'is-disabled'}" style="flex:1;" data-action="rollShop" data-chip="1">
+            ${getIconSvg('chip', 14)} 芯片刷牌 (${rollCost.costChips})
+          </button>
+        </div>
       `;
     }
   }
@@ -2343,7 +2348,7 @@ export class UIController {
         <div class="codex-progress-title">赛博之城全英雄图鉴 · 已点亮 <b>${unlockedCount} / ${HERO_ORDER.length}</b> 位</div>
         <div class="codex-progress-sub">点击任一英雄卡片可查看专属大招、3 档星级属性与羁绊详情</div>
       </div>
-      <div class="codex-filter-row">${costBtns}</div>
+      <div class="codex-filter-row">${costBtns}<span class="codex-inline-progress">已点亮 <b>${unlockedCount}/${HERO_ORDER.length}</b></span></div>
       <div class="codex-trait-row">${traitBtns}</div>
       <div class="codex-hero-grid">${cardsHtml}</div>
     `;
@@ -2361,7 +2366,7 @@ export class UIController {
         if (!td) return '';
         return `
           <div class="codex-detail-trait">
-            <div class="codex-detail-trait-head">${getTraitIconSvg(tid, 15)} <b>${escapeHtml(td.name)}</b> <span>(${td.thresholds.join('/')})</span></div>
+            <div class="codex-detail-trait-head">${getTraitIconSvg(tid, 15)} <b>${escapeHtml(td.name)}</b> <span class="codex-trait-thresh">（${td.thresholds.join('/')}人激活）</span></div>
             <div class="codex-detail-trait-desc">${escapeHtml(td.desc)}</div>
           </div>
         `;
@@ -2372,7 +2377,7 @@ export class UIController {
       .map(
         (s) => `
         <tr class="${bestStar === s.star ? 'is-best-star' : ''}">
-          <td><b>${starString(s.star)}</b></td>
+          <td class="star-gold-cell"><b>${starString(s.star)}</b></td>
           <td>${s.hp}</td>
           <td>${s.dps}</td>
           <td>${s.skillPower}</td>
@@ -2385,6 +2390,7 @@ export class UIController {
     this.el.overlayCard.classList.remove('is-naming-stele');
     this.el.overlayCard.innerHTML = `
       <div class="codex-detail-card cost-${cfg.cost}">
+        <button type="button" class="codex-detail-x" id="btn-codex-detail-x" aria-label="关闭详情">✕</button>
         <div class="codex-detail-head">
           <div class="codex-detail-avatar">${getHeroPortraitSvg(heroId, 96)}</div>
           <div class="codex-detail-meta">
@@ -2393,7 +2399,7 @@ export class UIController {
               <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}66;">${cfg.cost}费</span>
               ${getRoleBadgeHtml(cfg.roleClass, false)}
             </div>
-            <div class="codex-detail-sub">${escapeHtml(cfg.role || cfg.title || '')} · 射程 ${cfg.range} · 蓝条 ${cfg.startMana}/${cfg.maxMana} · ${bestStar > 0 ? `最高 ${starString(bestStar)}` : '尚未招募'}</div>
+            <div class="codex-detail-sub">${escapeHtml(cfg.role || cfg.title || '')} · 射程 ${cfg.range} · 蓝条 ${cfg.startMana}/${cfg.maxMana} · ${bestStar > 0 ? `最高 <span class="star-gold-inline">${starString(bestStar)}</span>` : '尚未招募'}</div>
             ${quotes[0] ? `<div class="codex-detail-quote">“${escapeHtml(quotes[0])}”</div>` : ''}
           </div>
         </div>
@@ -2419,10 +2425,12 @@ export class UIController {
         this.hideOverlay();
       }
     };
-    document.getElementById('btn-codex-detail-close')?.addEventListener('click', () => {
+    const closeDetail = () => {
       this.actions.onUiTap?.();
       this.hideOverlay();
-    });
+    };
+    document.getElementById('btn-codex-detail-close')?.addEventListener('click', closeDetail);
+    document.getElementById('btn-codex-detail-x')?.addEventListener('click', closeDetail);
   }
 
   // ---- 1. 建造商店 ----
