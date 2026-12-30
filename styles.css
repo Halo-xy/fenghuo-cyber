@@ -10107,3 +10107,690 @@ html.force-landscape .milestone-guide-card {
   padding: 7px 10px;
   width: min(420px, calc(var(--stage-w, 844px) * 0.84));
 }
+
+
+/* ==========================================================================
+   v17 冲真 10 分巅峰大升级样式（零调试框 / 高对比守城 / 深海赛博酒馆 / 升星仪式 / BOSS大血条 / 雷达图）
+   ========================================================================== */
+
+/* 1. 封面 Logo 适度下移摆脱贴死屏幕上沿，副按钮精致化 */
+.splash-logo-plaque {
+  margin-top: clamp(22px, 5.5vh, 52px) !important;
+}
+.splash-sub-btn {
+  padding: 5px 14px !important;
+  font-size: 12px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.58) !important;
+  border: 1px solid rgba(251, 191, 36, 0.55) !important;
+  color: #fef3c7 !important;
+  backdrop-filter: blur(4px);
+}
+
+/* 2. 修复攻城左上角资源 4~5 位数增长时折行顶动羁绊栏 */
+body.theme-clan-3 .battle-loot-box {
+  min-width: 162px !important;
+  flex-shrink: 0 !important;
+}
+body.theme-clan-3 .battle-loot-nums {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+}
+body.theme-clan-3 .bloot-item {
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+  font-size: 12.5px !important;
+}
+
+/* 3. 修复 BOSS 关口诀暗底条过短右侧溢出 + 位置移至底栏上方避免与顶部 BOSS 大血条重叠！ */
+body.theme-clan-3 .battle-tip {
+  top: auto !important;
+  bottom: 104px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  max-width: min(640px, 88vw) !important;
+  width: auto !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  line-height: 1.44 !important;
+  padding: 7px 16px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  background: rgba(9, 17, 34, 0.92) !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.72) !important;
+  color: #fef9c3 !important;
+  z-index: 44 !important;
+}
+
+/* 4. 顶部 BOSS 专属压迫感大血条 */
+.battle-boss-bar {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(440px, 68vw);
+  padding: 6px 12px 6px 8px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(28, 8, 16, 0.94), rgba(15, 23, 42, 0.92));
+  border: 2px solid #f59e0b;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(220, 38, 38, 0.35);
+  z-index: 42;
+  pointer-events: none;
+}
+.boss-bar-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #ef4444;
+  background: #450a0a;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.boss-bar-body { flex: 1; min-width: 0; }
+.boss-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.boss-bar-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #dc2626;
+  color: #fef2f2;
+  flex-shrink: 0;
+}
+.boss-bar-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fef3c7;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.boss-bar-hp-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fca5a5;
+  font-variant-numeric: tabular-nums;
+}
+.boss-bar-track {
+  position: relative;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  overflow: hidden;
+}
+.boss-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #991b1b, #dc2626 55%, #f97316);
+  transition: width 0.14s ease;
+}
+.boss-bar-ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent 24%, rgba(0, 0, 0, 0.35) 24%, rgba(0, 0, 0, 0.35) 25%);
+}
+.boss-slam-warn {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fde047;
+}
+.boss-slam-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.boss-slam-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
+/* 5. 家园守城底栏彻底重做：高对比度深海蓝黑赛博玻璃 + 驻守英雄卡 + 3 主动技能（严守 .hidden！） */
+body.theme-clan-3 .defense-status-bar.hidden,
+.defense-status-bar.hidden,
+.battle-boss-bar.hidden,
+.starup-ceremony.hidden,
+.deploy-bar-wrap.hidden {
+  display: none !important;
+}
+body.theme-clan-3 .defense-status-bar {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: min(920px, 96vw) !important;
+  padding: 8px 12px !important;
+  background: linear-gradient(180deg, rgba(10, 20, 42, 0.94), rgba(6, 12, 26, 0.96)) !important;
+  border: 1.8px solid rgba(56, 189, 248, 0.65) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(125, 211, 252, 0.25) !important;
+  color: #f8fafc !important;
+  text-align: left !important;
+  backdrop-filter: blur(8px);
+}
+.defense-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+body.theme-clan-3 .defense-wave-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.theme-clan-3 .defense-badge {
+  background: #0284c7 !important;
+  color: #f0f9ff !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+}
+body.theme-clan-3 .defense-status-text {
+  color: #fde68a !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.defense-heroes-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 9px;
+  padding-bottom: 2px;
+}
+.def-hero-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  width: 48px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #475569;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.def-hero-card.is-ready {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+  animation: v17UltPulse 0.9s infinite alternate;
+}
+.def-hero-card.is-dead {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.def-hero-pic {
+  width: 38px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.def-hero-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
+.def-hero-bars { width: 100%; display: flex; flex-direction: column; gap: 1.5px; }
+.dh-track { display: block; width: 100%; height: 3.5px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.dh-hp { display: block; height: 100%; background: #22c55e; }
+.dh-mp { display: block; height: 100%; background: #38bdf8; }
+.def-ult-tag {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 900;
+  border-radius: 99px;
+  background: #f59e0b;
+  color: #0f172a;
+}
+.def-no-hero { color: #cbd5e1; font-size: 11px; }
+.defense-skills-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.defense-skills-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.def-skill-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #1e3a5f, #0f172a);
+  border: 1.6px solid #38bdf8;
+  color: #f0f9ff;
+  font-family: inherit;
+  cursor: pointer;
+}
+.def-skill-btn .dsk-ico { font-size: 15px; line-height: 1.1; }
+.def-skill-btn .dsk-name { font-size: 9.5px; font-weight: 800; white-space: nowrap; }
+.def-skill-btn.is-active { border-color: #fde047; box-shadow: 0 0 12px rgba(56, 189, 248, 0.85); }
+.def-skill-btn.is-cd { opacity: 0.62; border-color: #475569; }
+.def-skill-btn .dsk-cd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.78);
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 900;
+}
+.def-auto-btn {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #64748b;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.def-auto-btn.is-on {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.85);
+  color: #dcfce7;
+}
+body.theme-clan-3 .defense-bars-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  white-space: nowrap !important;
+}
+body.theme-clan-3 .def-meter-lbl,
+body.theme-clan-3 .def-meter-val {
+  color: #f1f5f9 !important;
+  font-weight: 800 !important;
+  font-size: 10.5px !important;
+  white-space: nowrap !important;
+}
+
+/* 6. 已上阵英雄实时怒气卡 & 大招 Cut-in 横幅 */
+body.theme-clan-3 .deploy-card.is-live-deployed {
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: #38bdf8 !important;
+}
+body.theme-clan-3 .deploy-card.is-ult-pulse {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.9) !important;
+  animation: v17UltPulse 0.85s infinite alternate;
+}
+.live-hero-bars {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+  background: rgba(2, 6, 23, 0.72);
+  padding: 1.5px;
+  border-radius: 3px;
+}
+.lhb-hp { display: block; height: 3.5px; background: #22c55e; border-radius: 2px; }
+.lhb-mp { display: block; height: 3.5px; background: #38bdf8; border-radius: 2px; }
+body.theme-clan-3 .skill-banner-item.is-cutin {
+  padding: 5px 12px 5px 6px !important;
+  background: linear-gradient(90deg, rgba(10, 18, 38, 0.92), rgba(15, 23, 42, 0.65)) !important;
+  border-left: 4px solid #22d3ee !important;
+  border-radius: 10px !important;
+  backdrop-filter: blur(4px);
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.cutin-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 2px solid #22d3ee;
+  flex-shrink: 0;
+}
+.cutin-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
+.cutin-hero-row { font-size: 11px; color: #e2e8f0; font-weight: 800; }
+
+/* 7. 深海蓝黑赛博英雄酒馆 + 1~5 费发光边框 + 可合成呼吸高亮 + 修复头像裁半脸 */
+body.theme-clan-3 .modal-panel.is-tavern-cyber {
+  background: linear-gradient(180deg, #0c172c 0%, #091224 100%) !important;
+  border: 2px solid rgba(56, 189, 248, 0.62) !important;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(125, 211, 252, 0.25) !important;
+  color: #f1f5f9 !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .modal-header {
+  background: linear-gradient(90deg, rgba(14, 30, 58, 0.96), rgba(30, 27, 75, 0.92)) !important;
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.4) !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .modal-title {
+  color: #f8fafc !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-section-title,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-name,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-unit-name {
+  color: #f8fafc !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-sec-sub,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-skill,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-stat-mini {
+  color: #e2e8f0 !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .modal-body,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-dual-layout,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-col-left,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-col-right,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offers-section {
+  background: rgba(8, 16, 32, 0.65) !important;
+  border-color: rgba(56, 189, 248, 0.30) !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .modal-footer {
+  background: linear-gradient(180deg, rgba(12, 23, 44, 0.96), rgba(8, 15, 30, 0.98)) !important;
+  border-top: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .tavern-compact-head {
+  background: rgba(15, 28, 52, 0.85) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-trait-tag {
+  background: rgba(30, 41, 59, 0.92) !important;
+  border-color: rgba(125, 211, 252, 0.38) !important;
+  color: #e0f2fe !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-portrait-box {
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-unit-card {
+  background: linear-gradient(135deg, rgba(17, 30, 54, 0.95), rgba(11, 20, 38, 0.95)) !important;
+  color: #f1f5f9 !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.cost-1 { border: 2px solid #94a3b8 !important; }
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.cost-2 { border: 2px solid #34d399 !important; box-shadow: inset 0 0 10px rgba(52, 211, 153, 0.16); }
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.cost-3 { border: 2px solid #38bdf8 !important; box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.22); }
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.cost-4 { border: 2px solid #c084fc !important; box-shadow: inset 0 0 14px rgba(192, 132, 252, 0.26); }
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.cost-5 {
+  border: 2px solid #fbbf24 !important;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35), inset 0 0 16px rgba(251, 191, 36, 0.22);
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card.is-merge-glow {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.78), inset 0 0 14px rgba(250, 204, 21, 0.25) !important;
+  animation: v17MergeGlow 1.05s infinite alternate;
+}
+.own-pair-tag {
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.merge-hint-tag.is-hot {
+  background: #f59e0b !important;
+  color: #0f172a !important;
+  font-weight: 900 !important;
+  border-radius: 99px;
+  padding: 1px 6px;
+}
+.merge-hint-tag.is-tier3 {
+  background: linear-gradient(90deg, #fde047, #f472b6, #38bdf8) !important;
+  color: #0f172a !important;
+  font-weight: 900 !important;
+  border-radius: 99px;
+  padding: 1px 6px;
+}
+body.theme-clan-3 .offer-portrait-box img,
+body.theme-clan-3 .hero-unit-portrait img,
+body.theme-clan-3 .banner-hero-dot img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  display: block !important;
+  object-fit: cover !important;
+  object-position: center 12% !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .shop-offer-card .offer-skill-name {
+  color: #fde047 !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .offer-info {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+/* 8. 高多巴胺三合一升星全屏高光仪式 */
+.starup-ceremony {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(2, 6, 23, 0.86) 66%);
+  cursor: pointer;
+}
+.suc-burst {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 32px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(18, 28, 56, 0.96), rgba(9, 16, 34, 0.98));
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.55);
+  animation: v17PopIn 0.34s cubic-bezier(0.2, 1.45, 0.35, 1);
+}
+.suc-burst.is-tier3 {
+  border-color: #fde047;
+  box-shadow: 0 0 58px rgba(251, 191, 36, 0.85), 0 0 28px rgba(192, 132, 252, 0.65);
+}
+.suc-badge { font-size: 13px; font-weight: 900; color: #fde047; letter-spacing: 0.06em; }
+.suc-portrait-wrap {
+  width: 132px;
+  height: 132px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 3px solid #fbbf24;
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.65);
+}
+.suc-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
+.suc-stars {
+  font-size: 32px;
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(250, 204, 21, 0.95);
+  letter-spacing: 6px;
+  animation: v17StarSlam 0.42s cubic-bezier(0.18, 1.6, 0.35, 1);
+}
+.suc-name { font-size: 18px; font-weight: 900; color: #f8fafc; }
+.suc-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.suc-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+.suc-arrow { color: #38bdf8; }
+.suc-new { color: #fde047; font-size: 15px; }
+.suc-gain { font-style: normal; font-size: 11px; font-weight: 900; color: #4ade80; }
+.suc-skip-hint { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+
+/* 9. 随机掠夺敌城微型雷达侦察图 + 兵力不足强预警 + 守城准备英雄列 */
+.army-check-banner.is-low-army {
+  background: linear-gradient(90deg, rgba(254, 243, 199, 0.98), rgba(254, 215, 170, 0.95)) !important;
+  border-color: #ea580c !important;
+}
+.low-army-num { color: #dc2626 !important; }
+.low-army-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+  background: #ea580c;
+  padding: 1px 5px;
+  border-radius: 99px;
+  margin-left: 3px;
+}
+.raid-head-flex {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.raid-radar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #0b1220;
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
+  flex-shrink: 0;
+}
+.raid-radar-legend {
+  display: flex;
+  gap: 7px;
+  font-size: 9.5px;
+  color: #cbd5e1;
+}
+.raid-radar-legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 2px;
+}
+.raid-head-meta { flex: 1; min-width: 180px; }
+.raid-title-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.raid-power-badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+.raid-power-badge.is-rich { background: #fef08a; color: #854d0e; border: 1px solid #d97706; }
+.raid-power-badge.is-even { background: #e0f2fe; color: #075985; border: 1px solid #0284c7; }
+.raid-power-badge.is-hard { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
+.def-prep-section { margin: 8px 0; text-align: left; }
+.def-prep-lbl { font-size: 11px; font-weight: 800; color: #475569; margin-bottom: 4px; }
+.def-prep-heroes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.def-prep-hero {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #0284c7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.def-prep-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
+.def-prep-hero em {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-style: normal;
+  font-size: 8.5px;
+  text-align: center;
+  background: rgba(2, 6, 23, 0.72);
+  color: #fde047;
+}
+
+@keyframes v17UltPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+@keyframes v17MergeGlow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.12); }
+}
+@keyframes v17PopIn {
+  from { transform: scale(0.72); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes v17StarSlam {
+  from { transform: scale(2.1); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* 手机横屏紧凑适配 v17 */
+@media (orientation: landscape) and (max-height: 460px) {
+  .battle-boss-bar { top: 52px; width: min(360px, 60vw); padding: 4px 8px; }
+  .boss-bar-avatar { width: 30px; height: 30px; }
+  body.theme-clan-3 .battle-tip { bottom: 86px !important; padding: 5px 12px !important; font-size: 11px !important; }
+  body.theme-clan-3 .defense-status-bar { padding: 5px 8px !important; gap: 6px !important; }
+  .def-hero-card { width: 40px; }
+  .def-hero-pic { width: 32px; height: 28px; }
+  .def-skill-btn { min-width: 48px; padding: 3px 4px; }
+}
+html.force-landscape .battle-boss-bar { top: 52px; width: min(360px, 56%); padding: 4px 8px; }
+html.force-landscape .boss-bar-avatar { width: 30px; height: 30px; }
+html.force-landscape body.theme-clan-3 .battle-tip { bottom: 86px !important; max-width: min(560px, 84%) !important; padding: 5px 12px !important; font-size: 11px !important; }
+html.force-landscape body.theme-clan-3 .defense-status-bar { width: min(780px, 95%) !important; padding: 5px 8px !important; gap: 6px !important; }
+html.force-landscape .def-hero-card { width: 40px; }
+html.force-landscape .def-hero-pic { width: 32px; height: 28px; }
+html.force-landscape .def-skill-btn { min-width: 48px; padding: 3px 4px; }

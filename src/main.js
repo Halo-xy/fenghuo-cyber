@@ -59,6 +59,7 @@ import {
   trainTroop,
   cancelTrain,
   quickTrainPreset,
+  instantFillArmyTroops,
   brewSpell,
   upgradeTroop,
   getSquadHeroes,
@@ -278,7 +279,7 @@ function executeGuideAction(actionId) {
       app.ui.openModal('attack', 'raid');
       break;
     case 'startIntroDemo':
-      enterIntroDemoSandbox({ fromBoot: false });
+      enterIntroDemoSandbox({ fromBoot: false, skipSplash: true });
       break;
     case 'resetMilestones': {
       resetMilestoneGuides(app.state);
@@ -638,7 +639,7 @@ function openNamingCeremonyIfReady() {
 
 // ==================== 零覆写老存档：体验新开场剧情沙盒模式 ====================
 
-function enterIntroDemoSandbox({ fromBoot = false } = {}) {
+function enterIntroDemoSandbox({ fromBoot = false, skipSplash = false } = {}) {
   clearIntroTimers();
   app.splashReady = false;
   if (!app.state?.__isDemoSandbox && app.state) {
@@ -666,6 +667,16 @@ function enterIntroDemoSandbox({ fromBoot = false } = {}) {
   app.ui.setSceneMode('village');
   app.renderer.centerOnGrid(GRID_SIZE * 0.5, GRID_SIZE * 0.5, undefined, true);
   syncVillageUiNow();
+  if (skipSplash) {
+    // v17 重温新手教程直接无缝进入沙盒第 1 幕，不再踢回静态封面让人多点一次！
+    app.splashOpen = false;
+    app.ui.hideSplashCover?.();
+    app.ui.setDemoSandboxBar?.(true);
+    app.renderer.playIntroCameraDrop?.(GRID_SIZE * 0.5, GRID_SIZE * 0.5, 1.0);
+    app.ui.showToast('已进入新手教程安全试玩，点右上「返回原档」随时恢复进度', 'info');
+    syncVillageUiNow();
+    return;
+  }
   startSplashSequence({ forceManualEnter: true, isDemo: true, instantReady: !fromBoot });
 }
 
@@ -1157,13 +1168,17 @@ function startBattleSession(engineOptions, tipText, tipDurationMs = 3800, transi
         battleTutStage: app.tutBattleStage,
         battleTutStage3Until: app.tutBattleStage3Until,
       });
-      // 首次进入 BOSS 关（3/6/9/12 关）：给出高价值 1 句战前口诀（仅触发 1 次）
-      if (engineOptions.hasBoss && app.state && !isGuideSeen(app.state, 'first_boss_stage')) {
-        markGuideSeen(app.state, 'first_boss_stage');
-        app.ui.showBattleTip(
-          'BOSS关口诀：【熔核守城机甲】挥拳带范围震荡！先派蓝色肉盾顶正面，射手分散在侧面输出，别堆一起吃群伤！',
-          6200
-        );
+      // 首次进入 BOSS 关（3/6/9/12 关）：动态读取真实 bossName + 低沉战鼓警报音
+      if (engineOptions.hasBoss) {
+        audio.play('bossRoar');
+        if (app.state && !isGuideSeen(app.state, 'first_boss_stage')) {
+          markGuideSeen(app.state, 'first_boss_stage');
+          const realBossName = engineOptions.bossName || '熔核首领';
+          app.ui.showBattleTip(
+            `BOSS关口诀：【${realBossName}】挥拳带范围震荡！先派蓝色肉盾顶正面，射手分散在侧面输出，别堆一起吃群伤！`,
+            6200
+          );
+        }
       } else if (tipText && app.state?.tutorialStep !== 2) {
         app.ui.showBattleTip(tipText, tipDurationMs);
       }
@@ -1335,6 +1350,7 @@ function startDefenseBattle() {
     {
       mode: 'defense',
       buildings: myBuildings,
+      playerHeroes: getSquadHeroes(app.state),
       enemyWave: preview.enemyWave,
       lootGold: preview.rewardGold,
       lootElixir: preview.rewardElixir,
@@ -1344,8 +1360,8 @@ function startDefenseBattle() {
       opponentName: preview.title || '家园防线演练',
       thLevel: getTHLevel(app.state),
     },
-    '敌军即将从四周突袭！观察赛博加农炮与防线火力迎敌',
-    2500
+    '驻守英雄已就位！满怒点英雄卡放大招，或点右下 3 大应急城防技能救场！',
+    3600
   );
 }
 
@@ -1470,6 +1486,11 @@ function tryDeployAtScreen(sx, sy) {
     }
   }
 
+  const hadDeployedBefore = Boolean(app.battle._v17FocusNudged);
+  if (!hadDeployedBefore) {
+    app.battle._v17FocusNudged = true;
+    app.renderer.nudgeBattleFocus?.(gx, gy, 1.18, 0.7);
+  }
   const snap = app.battle.getSnapshot();
   app.selectedBattleCard = pickNextAvailableBattleCard(snap, card);
   app.ui.updateBattleHud(snap, app.selectedBattleCard);
@@ -2529,6 +2550,19 @@ const actions = {
     syncVillageUiNow();
   },
 
+  onInstantFillArmy: () => {
+    const res = readResult(instantFillArmyTroops(app.state));
+    if (!res.ok) {
+      showErrorThrottled(res.reason || '无法补满常规兵');
+      return;
+    }
+    saveState(app.state);
+    audio.play('build');
+    app.ui.showToast(`已火速补满 ${res.data?.addedCount || 0} 名常规兵，花费圣水 ${formatNum(res.data?.totalCost || 0)}！`, 'success');
+    app.ui.renderActiveModal(true);
+    syncVillageUiNow();
+  },
+
   onBrewSpell: (spellId) => {
     const res = readResult(brewSpell(app.state, spellId));
     if (!res.ok) {
@@ -2703,6 +2737,46 @@ const actions = {
   },
 
   onReturnVillage: () => returnToVillage(),
+
+  // v17 守城主动城防应急技能 & 英雄手点大招 & 自动放大招开关
+  onCastDefenseSkill: (skillId, gx = null, gy = null) => {
+    if (!app.battle || app.battle.mode !== 'defense' || app.battle.finished) return;
+    const res = app.battle.castDefenseSkill(skillId, gx, gy);
+    if (!res.ok) {
+      showErrorThrottled(res.reason || '技能冷却中');
+      return;
+    }
+    if (skillId === 'emp') app.renderer.triggerImpactVfx(5.2, 0.24, true);
+    else if (skillId === 'overclock') app.renderer.triggerImpactVfx(3.2, 0.16, false);
+    for (const sfx of app.battle.consumeSfx()) audio.play(sfx);
+    app.ui.updateBattleHud(app.battle.getSnapshot(), app.selectedBattleCard);
+  },
+
+  onTriggerDefenseHeroUlt: (uid) => {
+    if (!app.battle || app.battle.mode !== 'defense' || app.battle.finished) return;
+    const res = app.battle.triggerDefenseHeroUlt(uid);
+    if (!res.ok) {
+      showErrorThrottled(res.reason || '怒气未满');
+      return;
+    }
+    app.renderer.triggerImpactVfx(4.8, 0.22, true);
+    audio.play('ultImpact');
+    for (const sfx of app.battle.consumeSfx()) audio.play(sfx);
+    app.ui.updateBattleHud(app.battle.getSnapshot(), app.selectedBattleCard);
+  },
+
+  onToggleDefenseAutoUlt: () => {
+    if (!app.battle || app.battle.mode !== 'defense') return;
+    const next = app.battle.toggleDefenseAutoUlt();
+    audio.play('tap');
+    app.ui.showToast(next ? '已开启满怒 2.5s 自动兜底释放大招' : '已切换为纯手动释放英雄大招', 'info');
+    app.ui.updateBattleHud(app.battle.getSnapshot(), app.selectedBattleCard);
+  },
+
+  onHeroUltBurst: (isHighTier = false) => {
+    app.renderer.triggerImpactVfx(isHighTier ? 5.4 : 3.8, 0.20, true);
+    audio.play('ultImpact');
+  },
 };
 
 // ==================== 主循环 ====================

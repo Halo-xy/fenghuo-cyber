@@ -535,7 +535,18 @@ export class BattleEngine {
     this._arenaAllyRoster = [];
 
     if (this.mode === 'defense') {
+      // v17 家园守城重做：英雄驻防 + 3 大主动城防应急技能 + 自动兜底大招开关
+      this.defenseAutoUlt = options.defenseAutoUlt !== undefined ? Boolean(options.defenseAutoUlt) : true;
+      this.overclockTimer = 0;
+      this.defenseSkills = {
+        overclock: { cd: 0, maxCd: 18, active: 0, dur: 5 },
+        emp: { cd: 0, maxCd: 22 },
+        repair: { cd: 0, maxCd: 20 },
+      };
+      this.incomingWarnings = [];
+      this._defenseHeroesInitList = Array.isArray(options.playerHeroes) ? options.playerHeroes : [];
       this._initDefenseWaves(options.enemyWave);
+      this._initDefenseHeroes(this._defenseHeroesInitList);
     } else if (this.mode === 'arena') {
       this._initArenaBattle(options);
     } else {
@@ -1079,6 +1090,7 @@ export class BattleEngine {
           spawnAt: baseDelay + i * stagger,
           troopId: wave.troopId,
           level,
+          edge,
           gx,
           gy,
         });
@@ -1088,6 +1100,183 @@ export class BattleEngine {
     events.sort((a, b) => a.spawnAt - b.spawnAt);
     this._pendingSpawns = events;
     this.totalWaveTroops = events.length;
+    this._refreshIncomingWarnings();
+  }
+
+  _initDefenseHeroes(heroList = []) {
+    const valid = heroList
+      .filter((h) => h && HEROES && HEROES[h.heroId || h.id])
+      .slice(0, 6);
+    if (valid.length === 0) return;
+
+    this.activeTraits = safeComputeTraits(valid);
+    const th = this.buildings.find((b) => b.type === 'townhall') || { cx: GRID_SIZE * 0.5, cy: GRID_SIZE * 0.5 };
+    const count = valid.length;
+    valid.forEach((slot, idx) => {
+      const hid = slot.heroId || slot.id;
+      const ang = (idx / count) * Math.PI * 2 + Math.PI * 0.25;
+      const r = 2.6 + (idx % 2) * 0.7;
+      const gx = clamp(th.cx + Math.cos(ang) * r, 1.5, GRID_SIZE - 1.5);
+      const gy = clamp(th.cy + Math.sin(ang) * r, 1.5, GRID_SIZE - 1.5);
+      const h = this._spawnHeroEntity({
+        uid: slot.uid || `def_h_${idx}`,
+        heroId: hid,
+        star: clamp(Math.floor(Number(slot.star) || 1), 1, 3),
+        gx,
+        gy,
+        team: 'ally',
+        traitsList: this.activeTraits,
+      });
+      h.isDefenderHero = true;
+      h.homeX = gx;
+      h.homeY = gy;
+      h._fullManaTimer = 0;
+      h.patrolAngle = ang;
+    });
+  }
+
+  _refreshIncomingWarnings() {
+    if (this.mode !== 'defense') {
+      this.incomingWarnings = [];
+      return;
+    }
+    const horizon = this.elapsedSec + 2.6;
+    const byEdge = new Map();
+    for (const ev of this._pendingSpawns) {
+      if (ev.spawnAt > horizon) break;
+      const edge = ev.edge || 'top';
+      const prev = byEdge.get(edge);
+      if (!prev) {
+        byEdge.set(edge, {
+          edge,
+          gx: ev.gx,
+          gy: ev.gy,
+          count: 1,
+          inSec: Math.max(0, ev.spawnAt - this.elapsedSec),
+        });
+      } else {
+        prev.count += 1;
+        prev.inSec = Math.min(prev.inSec, Math.max(0, ev.spawnAt - this.elapsedSec));
+      }
+    }
+    this.incomingWarnings = Array.from(byEdge.values());
+  }
+
+  // v17 守城主动应急技能（零消耗、每波带 CD）
+  castDefenseSkill(skillId, gx = null, gy = null) {
+    if (this.mode !== 'defense' || this.finished || !this.defenseSkills?.[skillId]) {
+      return { ok: false, reason: '当前无法使用城防技能' };
+    }
+    const sk = this.defenseSkills[skillId];
+    if (sk.cd > 0.05) {
+      return { ok: false, reason: `冷却中（${Math.ceil(sk.cd)}秒）` };
+    }
+
+    if (skillId === 'overclock') {
+      sk.cd = sk.maxCd;
+      sk.active = sk.dur;
+      this.overclockTimer = sk.dur;
+      for (const b of this.buildings) {
+        if (!b.destroyed && b.isDefense) {
+          this._addEffect('emp', b.cx, b.cy, '#38bdf8', 0.45, 1.3);
+        }
+      }
+      this._addFloatingText(GRID_SIZE * 0.5, GRID_SIZE * 0.5 - 1.8, '⚡ 全塔超频！攻速 +55%', '#38bdf8', 1.45);
+      this._pushSfx('overclock', 0);
+      return { ok: true, skillId };
+    }
+
+    if (skillId === 'emp') {
+      let tx = gx;
+      let ty = gy;
+      const enemies = this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0);
+      if (tx === null || ty === null || !Number.isFinite(tx) || !Number.isFinite(ty)) {
+        if (enemies.length > 0) {
+          // 自动锁定敌军最密集位置
+          let best = enemies[0];
+          let bestCnt = -1;
+          for (const e of enemies) {
+            let c = 0;
+            for (const o of enemies) {
+              if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 <= 16) c++;
+            }
+            if (c > bestCnt) { bestCnt = c; best = e; }
+          }
+          tx = best.x;
+          ty = best.y;
+        } else {
+          tx = GRID_SIZE * 0.5;
+          ty = GRID_SIZE * 0.5;
+        }
+      }
+      sk.cd = sk.maxCd;
+      const radius = 4.4;
+      const rSq = radius * radius;
+      let hitCount = 0;
+      for (const e of enemies) {
+        if ((e.x - tx) ** 2 + (e.y - ty) ** 2 <= rSq) {
+          e.stunTimer = Math.max(e.stunTimer || 0, 2.2);
+          e.slowTimer = Math.max(e.slowTimer || 0, 3.8);
+          this._damageTroop(e, 32 + this.thLevel * 12, null);
+          hitCount++;
+        }
+      }
+      this._addEffect('emp', tx, ty, '#22d3ee', 0.85, radius);
+      this._addFloatingText(tx, ty - 0.8, hitCount > 0 ? `EMP 电磁震慑 ×${hitCount}` : 'EMP 电磁脉冲！', '#22d3ee', 1.35);
+      this._pushSfx('empBlast', 0);
+      return { ok: true, skillId, x: tx, y: ty, hitCount };
+    }
+
+    if (skillId === 'repair') {
+      sk.cd = sk.maxCd;
+      let repaired = 0;
+      for (const b of this.buildings) {
+        if (b.destroyed) continue;
+        const healAmt = Math.round(b.maxHp * 0.18);
+        if (b.hp < b.maxHp) {
+          b.hp = Math.min(b.maxHp, b.hp + healAmt);
+          repaired++;
+        }
+        b.shield = Math.max(b.shield || 0, Math.round(b.maxHp * 0.16));
+        b.shieldTimer = Math.max(b.shieldTimer || 0, 4.0);
+        this._addEffect('heal', b.cx, b.cy, '#4ade80', 0.55, b.size * 0.72);
+      }
+      this._addFloatingText(
+        GRID_SIZE * 0.5,
+        GRID_SIZE * 0.5 - 1.5,
+        repaired > 0 ? `🛡 纳米急修 (${repaired}座) + 能量护盾！` : '🛡 全城能量护盾已激活！',
+        '#4ade80',
+        1.4
+      );
+      this._pushSfx('nanoRepair', 0);
+      return { ok: true, skillId, repaired };
+    }
+
+    return { ok: false, reason: '未知城防技能' };
+  }
+
+  triggerDefenseHeroUlt(uid) {
+    if (this.mode !== 'defense' || this.finished) return { ok: false, reason: '非守城模式' };
+    const h = this.troops.find((u) => u.isDefenderHero && u.uid === uid && u.state !== 'dead' && u.hp > 0);
+    if (!h) return { ok: false, reason: '英雄未上阵或已退场' };
+    if ((h.mana || 0) < (h.maxMana || 1)) return { ok: false, reason: '怒气尚未蓄满' };
+    const enemies = this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0);
+    let target = null;
+    let bestD = Infinity;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - h.x, e.y - h.y);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+    if (!target) return { ok: false, reason: '暂无来袭敌军' };
+    h._fullManaTimer = 0;
+    const { dmgMult } = this._getUnitCombatMultipliers(h);
+    this._castHeroUltimate(h, target, null, dmgMult);
+    return { ok: true, uid, heroId: h.heroId };
+  }
+
+  toggleDefenseAutoUlt() {
+    this.defenseAutoUlt = !this.defenseAutoUlt;
+    return this.defenseAutoUlt;
   }
 
   _initArenaBattle(options) {
@@ -2077,9 +2266,19 @@ export class BattleEngine {
       return;
     }
 
-    // 1. 防守模式：按时刷出敌军波次
-    if (this.mode === 'defense' && this._pendingSpawns.length > 0) {
-      this._updateDefenseSpawns();
+    // 1. 防守模式：推进城防技能冷却、超频计时、边缘预警、刷出敌军波次
+    if (this.mode === 'defense') {
+      if (this.overclockTimer > 0) this.overclockTimer = Math.max(0, this.overclockTimer - dt);
+      if (this.defenseSkills) {
+        for (const sk of Object.values(this.defenseSkills)) {
+          if (sk.cd > 0) sk.cd = Math.max(0, sk.cd - dt);
+          if (sk.active > 0) sk.active = Math.max(0, sk.active - dt);
+        }
+      }
+      if (this._pendingSpawns.length > 0) {
+        this._updateDefenseSpawns();
+      }
+      this._refreshIncomingWarnings();
     }
 
     // 2. 更新建筑视觉衰减与眩晕计时
@@ -3362,6 +3561,10 @@ export class BattleEngine {
       if (b.muzzleFlash > 0) b.muzzleFlash = Math.max(0, b.muzzleFlash - dt * 7.5);
       if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 5.2);
       if (b.stunTimer > 0) b.stunTimer = Math.max(0, b.stunTimer - dt);
+      if (b.shieldTimer > 0) {
+        b.shieldTimer = Math.max(0, b.shieldTimer - dt);
+        if (b.shieldTimer <= 0) b.shield = 0;
+      }
       if (b._lootTextTimer > 0) {
         b._lootTextTimer -= dt;
         if (b._lootTextTimer <= 0) {
@@ -3867,7 +4070,20 @@ export class BattleEngine {
       m.state = 'attack';
       m._vx = 0;
       m._vy = 0;
+      // v17 BOSS 重击前 0.9s 展开地面醒目红圈预警！
+      if (m.isBoss && m._splash > 0 && m.attackTimer > 0 && m.attackTimer <= 0.92) {
+        m._slamTelegraph = {
+          active: true,
+          x: target.x,
+          y: target.y,
+          radius: m._splash,
+          progress: clamp(1 - m.attackTimer / 0.92, 0, 1),
+        };
+      } else {
+        m._slamTelegraph = null;
+      }
       if (m.attackTimer <= 0) {
+        m._slamTelegraph = null;
         m.attackTimer = m._attackInterval;
         m.attackAnim = 1.0;
         const dmg = m._damagePerHit * dmgMult;
@@ -3880,7 +4096,7 @@ export class BattleEngine {
               this._damageTroop(ally, dmg, m);
             }
           }
-          this._addEffect('explosion', target.x, target.y, '#fb923c', 0.42, m._splash);
+          this._addEffect('explosion', target.x, target.y, '#fb923c', 0.46, m._splash * 1.15);
           this._pushSfx('explosion', 0.14);
         } else {
           this._damageTroop(target, dmg, m);
@@ -3888,6 +4104,7 @@ export class BattleEngine {
         }
       }
     } else {
+      m._slamTelegraph = null;
       m.state = 'move';
       const effSpeed = m._speed * speedMult;
       const step = Math.min(bestDist - m._range * 0.6, effSpeed * dt);
@@ -3987,6 +4204,45 @@ export class BattleEngine {
       if (this.isBaseAssault && t.team === 'enemy' && t.isMonster) {
         this._updateMonsterUnit(t, dt);
         continue;
+      }
+
+      // v17 家园守城：驻守英雄主动巡逻迎敌、满怒手点优先/2.5s自动兜底放大招！
+      if (this.mode === 'defense' && t.isDefenderHero) {
+        this._updateDefenseHeroUnit(t, dt);
+        continue;
+      }
+
+      // v17 家园守城：敌军接近驻守英雄时主动还击，不无脑绕过
+      if (this.mode === 'defense' && t.team === 'enemy') {
+        const nearestHero = this._findNearestDefenderHero(t, 2.2);
+        if (nearestHero && t.troopId !== 'wallbreaker') {
+          this._tickUnitTimers(t, dt);
+          if (t.stunTimer > 0) { t._vx = 0; t._vy = 0; continue; }
+          const { speedMult, atkSpeedMult, dmgMult } = this._getUnitCombatMultipliers(t);
+          if (t.attackTimer > 0) t.attackTimer = Math.max(0, t.attackTimer - dt * atkSpeedMult);
+          const hd = Math.hypot(nearestHero.x - t.x, nearestHero.y - t.y);
+          t.facing = Math.atan2(nearestHero.y - t.y, nearestHero.x - t.x);
+          if (hd <= t._range + nearestHero.radius + 0.22) {
+            t.state = 'attack';
+            t._vx = 0;
+            t._vy = 0;
+            if (t.attackTimer <= 0) {
+              t.attackTimer = t._attackInterval;
+              t.attackAnim = 1.0;
+              this._damageTroop(nearestHero, t._damagePerHit * dmgMult, t);
+              this._addEffect('hit', nearestHero.x, nearestHero.y, '#fb7185', 0.22, 0.35);
+            }
+            continue;
+          }
+          t.state = 'move';
+          const step = Math.min(hd, t._speed * speedMult * dt);
+          if (hd > 1e-4) {
+            t.x += ((nearestHero.x - t.x) / hd) * step;
+            t.y += ((nearestHero.y - t.y) / hd) * step;
+            t.walkPhase += dt * t._speed * speedMult * 4.2;
+          }
+          continue;
+        }
       }
 
       this._tickUnitTimers(t, dt);
@@ -4518,7 +4774,17 @@ export class BattleEngine {
     if (!b || b.destroyed || rawDamage <= 0) return;
 
     const shredMult = (b.armorShredTimer || 0) > 0 ? 1.32 : 1.0;
-    const dmg = Math.max(1, rawDamage * shredMult);
+    let dmg = Math.max(1, rawDamage * shredMult);
+    // v17 纳米急修能量护盾优先吸收伤害
+    if ((b.shield || 0) > 0 && (b.shieldTimer || 0) > 0) {
+      const absorb = Math.min(b.shield, dmg);
+      b.shield -= absorb;
+      dmg -= absorb;
+      if (dmg <= 0) {
+        b.hitFlash = 0.55;
+        return;
+      }
+    }
     b.hp = Math.max(0, b.hp - dmg);
     b.hitFlash = 1.0;
     if (this.isBaseAssault) {
@@ -4636,7 +4902,8 @@ export class BattleEngine {
       if (b.armorShredTimer > 0) b.armorShredTimer = Math.max(0, b.armorShredTimer - dt);
       if (b.cooldown > 0) {
         const slowFactor = b.slowTimer > 0 ? 0.65 : 1.0;
-        b.cooldown = Math.max(0, b.cooldown - dt * slowFactor);
+        const ocFactor = this.mode === 'defense' && this.overclockTimer > 0 ? 1.55 : 1.0;
+        b.cooldown = Math.max(0, b.cooldown - dt * slowFactor * ocFactor);
       }
 
       let target = null;
@@ -5175,7 +5442,8 @@ export class BattleEngine {
         this._finishBattle(false);
         return;
       }
-      if (this._pendingSpawns.length === 0 && this.troops.length === 0) {
+      const aliveEnemies = this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0).length;
+      if (this._pendingSpawns.length === 0 && aliveEnemies === 0) {
         this._finishBattle(false);
         return;
       }
@@ -5327,7 +5595,8 @@ export class BattleEngine {
       }
     } else {
       // defense 模式结算
-      const wavesCleared = this._pendingSpawns.length === 0 && this.troops.length === 0;
+      const aliveEnemies = this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0).length;
+      const wavesCleared = this._pendingSpawns.length === 0 && aliveEnemies === 0;
       const survivedTime =
         this.elapsedSec >= this.durationSec && !this.thDestroyed && this.destructionPct < 50;
       victory =
@@ -5490,8 +5759,151 @@ export class BattleEngine {
       finished: this.finished,
       result: this.result,
       totalWaveTroops: this.totalWaveTroops,
-      remainingWaveTroops: this._pendingSpawns.length + this.troops.length,
+      remainingWaveTroops:
+        this.mode === 'defense'
+          ? this._pendingSpawns.length + this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0).length
+          : this._pendingSpawns.length + this.troops.length,
+      // v17 BOSS 大血条、已部署英雄实时怒气卡、守城驻防英雄与主动城防技能快照
+      bossInfo: (() => {
+        const boss = this.troops.find((u) => u.isBoss && u.team === 'enemy' && u.state !== 'dead' && u.hp > 0);
+        if (!boss) return null;
+        return {
+          id: boss.id,
+          name: boss.name || this._bossName || '熔核首领',
+          hp: Math.max(0, Math.round(boss.hp)),
+          maxHp: Math.max(1, Math.round(boss.maxHp)),
+          slamActive: Boolean(boss._slamTelegraph?.active),
+          slamProgress: boss._slamTelegraph?.progress || 0,
+        };
+      })(),
+      deployedHeroesLive: this.troops
+        .filter((u) => u.isHero && u.team === 'ally' && !u.isClone && !u.isDefenderHero)
+        .map((u) => ({
+          uid: u.uid,
+          heroId: u.heroId,
+          star: u.star || 1,
+          hp: Math.max(0, Math.round(u.hp)),
+          maxHp: Math.max(1, Math.round(u.maxHp)),
+          mana: Math.max(0, Math.round(u.mana || 0)),
+          maxMana: Math.max(1, Math.round(u.maxMana || 100)),
+          alive: u.state !== 'dead' && u.hp > 0,
+        })),
+      defenseHeroes: this.mode === 'defense'
+        ? this.troops
+            .filter((u) => u.isDefenderHero)
+            .map((u) => ({
+              uid: u.uid,
+              heroId: u.heroId,
+              name: u.name,
+              star: u.star || 1,
+              cost: u.cost || 1,
+              hp: Math.max(0, Math.round(u.hp)),
+              maxHp: Math.max(1, Math.round(u.maxHp)),
+              mana: Math.max(0, Math.round(u.mana || 0)),
+              maxMana: Math.max(1, Math.round(u.maxMana || 100)),
+              ready: u.state !== 'dead' && u.hp > 0 && (u.mana || 0) >= (u.maxMana || 100),
+              alive: u.state !== 'dead' && u.hp > 0,
+            }))
+        : [],
+      defenseSkills: this.mode === 'defense' && this.defenseSkills
+        ? {
+            overclock: { ...this.defenseSkills.overclock },
+            emp: { ...this.defenseSkills.emp },
+            repair: { ...this.defenseSkills.repair },
+          }
+        : null,
+      defenseAutoUlt: Boolean(this.defenseAutoUlt),
+      overclockTimer: this.overclockTimer || 0,
+      incomingWarnings: this.mode === 'defense' ? (this.incomingWarnings || []) : [],
       isForbiddenTile: (gx, gy) => this.isForbiddenTile(gx, gy),
     };
+  }
+
+  _findNearestDefenderHero(enemy, maxRange = 2.4) {
+    let best = null;
+    let bestD = maxRange;
+    for (let i = 0; i < this.troops.length; i++) {
+      const h = this.troops[i];
+      if (!h.isDefenderHero || h.team !== 'ally' || h.state === 'dead' || h.hp <= 0) continue;
+      const d = Math.hypot(h.x - enemy.x, h.y - enemy.y);
+      if (d < bestD) { bestD = d; best = h; }
+    }
+    return best;
+  }
+
+  _updateDefenseHeroUnit(h, dt) {
+    this._tickUnitTimers(h, dt);
+    if (h.stunTimer > 0) {
+      h._vx = 0;
+      h._vy = 0;
+      return;
+    }
+    const { speedMult, atkSpeedMult, dmgMult } = this._getUnitCombatMultipliers(h);
+    if (h.attackTimer > 0) h.attackTimer = Math.max(0, h.attackTimer - dt * atkSpeedMult);
+    if (h.maxMana > 0) this._gainMana(h, 4.2 * dt);
+
+    let target = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.troops.length; i++) {
+      const e = this.troops[i];
+      if (e.team !== 'enemy' || e.state === 'dead' || e.hp <= 0) continue;
+      const d = Math.hypot(e.x - h.x, e.y - h.y);
+      if (d < bestDist) { bestDist = d; target = e; }
+    }
+
+    // 怒气满：手点优先，超过 2.5s 若开启自动放大招则兜底释放！
+    if (h.maxMana > 0 && h.mana >= h.maxMana && target) {
+      h._fullManaTimer = (h._fullManaTimer || 0) + dt;
+      if (this.defenseAutoUlt && h._fullManaTimer >= 2.5) {
+        h._fullManaTimer = 0;
+        this._castHeroUltimate(h, target, null, dmgMult);
+        return;
+      }
+    } else {
+      h._fullManaTimer = 0;
+    }
+
+    if (!target) {
+      // 在大本营周边温柔巡逻警戒
+      h.state = 'move';
+      h.patrolAngle = (h.patrolAngle || 0) + dt * 0.7;
+      const px = clamp((h.homeX || GRID_SIZE * 0.5) + Math.cos(h.patrolAngle) * 0.85, 1, GRID_SIZE - 1);
+      const py = clamp((h.homeY || GRID_SIZE * 0.5) + Math.sin(h.patrolAngle) * 0.85, 1, GRID_SIZE - 1);
+      const dx = px - h.x;
+      const dy = py - h.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.04) {
+        const step = Math.min(dist, 0.9 * dt);
+        h.x += (dx / dist) * step;
+        h.y += (dy / dist) * step;
+        h.facing = Math.atan2(dy, dx);
+        h.walkPhase += dt * 3.4;
+      }
+      return;
+    }
+
+    h.targetId = target.id;
+    h.facing = Math.atan2(target.y - h.y, target.x - h.x);
+    const engage = h._range + target.radius + 0.18;
+    if (bestDist <= engage) {
+      h.state = 'attack';
+      h._vx = 0;
+      h._vy = 0;
+      if (h.attackTimer <= 0) {
+        this._tryUnitAttackMonster(h, target, dmgMult);
+        this._gainMana(h, 12);
+      }
+    } else {
+      h.state = 'move';
+      const effSpeed = h._speed * speedMult * 1.15;
+      const step = Math.min(bestDist - h._range * 0.65, effSpeed * dt);
+      if (step > 0 && bestDist > 1e-4) {
+        const ux = (target.x - h.x) / bestDist;
+        const uy = (target.y - h.y) / bestDist;
+        h.x = clamp(h.x + ux * step, 0.4, GRID_SIZE - 0.4);
+        h.y = clamp(h.y + uy * step, 0.4, GRID_SIZE - 0.4);
+        h.walkPhase += dt * effSpeed * 4.2;
+      }
+    }
   }
 }

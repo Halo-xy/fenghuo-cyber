@@ -2104,6 +2104,61 @@ export function quickTrainPreset(state) {
   return { ok: true, queuedCount, totalCost, breakdown };
 }
 
+// v17 随机掠夺快捷补兵：扣除对应圣水立即直接补满常规兵力（免去回兵营点十几次）
+export function instantFillArmyTroops(state) {
+  const hasBuiltBarracks = (state.buildings || []).some((b) => b.type === 'barracks' && b.status !== 'building');
+  if (!hasBuiltBarracks) {
+    return { ok: false, reason: '请先建造赛博兵营' };
+  }
+  const cap = getArmyCapacity(state);
+  let freeSpace = cap - getArmyUsed(state);
+  if (freeSpace <= 0) {
+    return { ok: false, reason: '当前兵力已满，直接开战吧！' };
+  }
+  const th = getTHLevel(state);
+  if (!state.army) state.army = { barbarian: 0, archer: 0, wallbreaker: 0 };
+  let addedCount = 0;
+  let totalCost = 0;
+  const breakdown = {};
+
+  const tryAddInstant = (troopId) => {
+    const troop = TROOPS[troopId];
+    if (!troop || th < (troop.unlockTH || 1)) return false;
+    if (freeSpace < troop.housing || (state.elixir || 0) < troop.trainCostElixir) return false;
+    state.elixir -= troop.trainCostElixir;
+    state.army[troopId] = (state.army[troopId] || 0) + 1;
+    state.stats = state.stats || {};
+    state.stats.troopsTrained = (state.stats.troopsTrained || 0) + 1;
+    freeSpace -= troop.housing;
+    addedCount++;
+    totalCost += troop.trainCostElixir;
+    breakdown[troopId] = (breakdown[troopId] || 0) + 1;
+    return true;
+  };
+
+  if (th >= 2) {
+    const targetWB = Math.max(1, Math.min(3, Math.floor(freeSpace / 18)));
+    for (let i = 0; i < targetWB; i++) {
+      if (!tryAddInstant('wallbreaker')) break;
+    }
+  }
+  const cycle = ['barbarian', 'barbarian', 'archer', 'barbarian', 'archer'];
+  let safety = 0;
+  while (freeSpace > 0 && safety < 300) {
+    const tid = cycle[safety % cycle.length];
+    if (!tryAddInstant(tid)) {
+      if (!tryAddInstant('barbarian')) break;
+    }
+    safety++;
+  }
+
+  if (addedCount <= 0) {
+    return { ok: false, reason: '圣水不足，先收菜或打一场再补兵吧' };
+  }
+  saveState(state);
+  return { ok: true, addedCount, totalCost, breakdown };
+}
+
 export function cancelTrain(state, index) {
   if (!Array.isArray(state.trainingQueue) || index < 0 || index >= state.trainingQueue.length) {
     return { ok: false, reason: '无效的训练队列项' };

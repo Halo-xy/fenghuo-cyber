@@ -774,56 +774,71 @@ class SoundEngine {
           this._tone(ctx, { type: 'triangle', f0: 620, f1: 880, start: 0.025, dur: 0.06, gain: 0.08 });
           break;
 
-        // ---- 赛博武器与炮火音效 ----
+        // ---- v17 增厚打击与爆发音效（Sub-bass 48~95Hz + 金属泛音 + 短延迟空间回响） ----
         case 'cannon':
-          this._tone(ctx, { type: 'sine', f0: 185, f1: 46, dur: 0.17, gain: 0.27, attack: 0.003 });
-          this._tone(ctx, { type: 'sawtooth', f0: 520, f1: 120, dur: 0.09, gain: 0.08, filterFreq: 1400 });
-          this._noise(ctx, { dur: 0.11, gain: 0.16, filterType: 'lowpass', freq: 820, freqEnd: 160 });
+          this._tone(ctx, { type: 'sine', f0: 92, f1: 42, dur: 0.24, gain: 0.26, attack: 0.002 });
+          this._tone(ctx, { type: 'sine', f0: 195, f1: 52, dur: 0.17, gain: 0.24, attack: 0.003 });
+          this._tone(ctx, { type: 'sawtooth', f0: 560, f1: 125, dur: 0.085, gain: 0.09, filterFreq: 1650 });
+          this._noise(ctx, { dur: 0.12, gain: 0.17, filterType: 'lowpass', freq: 920, freqEnd: 170 });
+          this._tone(ctx, { type: 'triangle', f0: 110, f1: 52, start: 0.09, dur: 0.16, gain: 0.08, attack: 0.01 });
           break;
 
         case 'arrow':
-          this._tone(ctx, { type: 'sine', f0: 1450, f1: 680, dur: 0.065, gain: 0.11 });
-          this._noise(ctx, { dur: 0.065, gain: 0.09, filterType: 'bandpass', freq: 2800, freqEnd: 1400, q: 2.5 });
+          this._tone(ctx, { type: 'sine', f0: 1550, f1: 720, dur: 0.065, gain: 0.11 });
+          this._noise(ctx, { dur: 0.065, gain: 0.09, filterType: 'bandpass', freq: 3000, freqEnd: 1450, q: 2.4 });
           break;
 
         case 'mortar':
-          this._tone(ctx, { type: 'sine', f0: 210, f1: 68, dur: 0.26, gain: 0.28, attack: 0.006 });
-          this._tone(ctx, { type: 'triangle', f0: 360, f1: 95, start: 0.015, dur: 0.19, gain: 0.12 });
+          this._tone(ctx, { type: 'sine', f0: 78, f1: 38, dur: 0.34, gain: 0.28, attack: 0.004 });
+          this._tone(ctx, { type: 'sine', f0: 215, f1: 68, dur: 0.26, gain: 0.24, attack: 0.006 });
+          this._tone(ctx, { type: 'triangle', f0: 380, f1: 98, start: 0.015, dur: 0.19, gain: 0.13 });
+          this._noise(ctx, { start: 0.01, dur: 0.18, gain: 0.12, filterType: 'lowpass', freq: 580, freqEnd: 130 });
           break;
 
         case 'wizard':
-          this._tone(ctx, { type: 'sine', f0: 620, f1: 1320, dur: 0.13, gain: 0.14 });
-          this._tone(ctx, { type: 'sawtooth', f0: 960, f1: 440, start: 0.03, dur: 0.14, gain: 0.08, filterFreq: 2200 });
+          this._tone(ctx, { type: 'sine', f0: 620, f1: 1380, dur: 0.13, gain: 0.14 });
+          this._tone(ctx, { type: 'sawtooth', f0: 980, f1: 460, start: 0.03, dur: 0.14, gain: 0.08, filterFreq: 2350 });
+          this._tone(ctx, { type: 'sine', f0: 88, f1: 62, start: 0.02, dur: 0.14, gain: 0.09 });
           break;
 
         case 'explosion':
-          this._tone(ctx, { type: 'sine', f0: 125, f1: 32, dur: 0.34, gain: 0.3, attack: 0.004 });
-          this._noise(ctx, { dur: 0.32, gain: 0.23, filterType: 'lowpass', freq: 620, freqEnd: 95 });
+          this._tone(ctx, { type: 'sine', f0: 68, f1: 28, dur: 0.44, gain: 0.34, attack: 0.003 });
+          this._tone(ctx, { type: 'sine', f0: 140, f1: 36, dur: 0.34, gain: 0.24, attack: 0.004 });
+          this._noise(ctx, { dur: 0.36, gain: 0.24, filterType: 'lowpass', freq: 720, freqEnd: 90 });
+          this._noise(ctx, { start: 0.02, dur: 0.09, gain: 0.12, filterType: 'bandpass', freq: 2400, freqEnd: 900, q: 1.8 });
+          this._noise(ctx, { start: 0.14, dur: 0.28, gain: 0.09, filterType: 'lowpass', freq: 380, freqEnd: 85 });
           break;
 
         case 'wallBreak':
-          this._noise(ctx, { start: 0, dur: 0.14, gain: 0.2, filterType: 'bandpass', freq: 1500, freqEnd: 360, q: 1.4 });
-          this._tone(ctx, { type: 'sawtooth', f0: 420, f1: 90, start: 0, dur: 0.18, gain: 0.14, filterFreq: 1200 });
-          this._tone(ctx, { type: 'sine', f0: 160, f1: 52, start: 0.02, dur: 0.2, gain: 0.2 });
+          this._tone(ctx, { type: 'sine', f0: 82, f1: 36, dur: 0.28, gain: 0.26, attack: 0.003 });
+          this._noise(ctx, { start: 0, dur: 0.16, gain: 0.22, filterType: 'bandpass', freq: 1650, freqEnd: 340, q: 1.5 });
+          this._tone(ctx, { type: 'sawtooth', f0: 440, f1: 92, start: 0, dur: 0.18, gain: 0.14, filterFreq: 1350 });
+          this._tone(ctx, { type: 'triangle', f0: 1200, f1: 420, start: 0.01, dur: 0.08, gain: 0.07 });
+          this._noise(ctx, { start: 0.11, dur: 0.18, gain: 0.08, filterType: 'lowpass', freq: 480, freqEnd: 110 });
           break;
 
         case 'spell':
           this._tone(ctx, { type: 'sine', f0: 523.25, f1: 783.99, start: 0, dur: 0.24, gain: 0.16 });
           this._tone(ctx, { type: 'sine', f0: 783.99, f1: 1174.66, start: 0.06, dur: 0.28, gain: 0.15 });
           this._tone(ctx, { type: 'triangle', f0: 1046.5, f1: 1567.98, start: 0.12, dur: 0.34, gain: 0.12 });
+          this._tone(ctx, { type: 'sine', f0: 130.81, f1: 98, start: 0, dur: 0.32, gain: 0.12 });
           break;
 
         case 'star':
           this._tone(ctx, { type: 'sine', f0: 880, start: 0, dur: 0.22, gain: 0.2 });
           this._tone(ctx, { type: 'triangle', f0: 1318.5, start: 0.065, dur: 0.32, gain: 0.2 });
+          this._tone(ctx, { type: 'sine', f0: 1760, start: 0.12, dur: 0.24, gain: 0.08 });
           break;
 
         case 'victory':
-          this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0, dur: 0.14, gain: 0.19 });
-          this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.11, dur: 0.14, gain: 0.19 });
-          this._tone(ctx, { type: 'triangle', f0: 783.99, start: 0.22, dur: 0.18, gain: 0.21 });
-          this._tone(ctx, { type: 'triangle', f0: 1046.5, start: 0.36, dur: 0.46, gain: 0.23 });
-          this._tone(ctx, { type: 'sine', f0: 523.25, start: 0.36, dur: 0.46, gain: 0.15 });
+          this._tone(ctx, { type: 'sine', f0: 65.41, f1: 65.41, start: 0, dur: 0.55, gain: 0.20, attack: 0.01 });
+          this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0, dur: 0.16, gain: 0.20 });
+          this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.11, dur: 0.16, gain: 0.20 });
+          this._tone(ctx, { type: 'triangle', f0: 783.99, start: 0.22, dur: 0.20, gain: 0.22 });
+          this._tone(ctx, { type: 'sawtooth', f0: 1046.5, start: 0.36, dur: 0.48, gain: 0.09, filterFreq: 2600 });
+          this._tone(ctx, { type: 'triangle', f0: 1046.5, start: 0.36, dur: 0.52, gain: 0.24 });
+          this._tone(ctx, { type: 'sine', f0: 1567.98, start: 0.40, dur: 0.56, gain: 0.13 });
+          this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.54, dur: 0.42, gain: 0.07 });
           break;
 
         case 'defeat':
@@ -851,12 +866,16 @@ class SoundEngine {
           break;
 
         case 'starUp':
-          this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0, dur: 0.16, gain: 0.18 });
-          this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.075, dur: 0.18, gain: 0.19 });
-          this._tone(ctx, { type: 'triangle', f0: 783.99, start: 0.15, dur: 0.22, gain: 0.2 });
-          this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.23, dur: 0.42, gain: 0.23 });
-          this._tone(ctx, { type: 'sine', f0: 1318.5, start: 0.27, dur: 0.4, gain: 0.16 });
-          this._tone(ctx, { type: 'sine', f0: 1567.98, start: 0.31, dur: 0.44, gain: 0.13 });
+          this._tone(ctx, { type: 'sine', f0: 74, f1: 48, start: 0, dur: 0.28, gain: 0.24, attack: 0.004 });
+          this._tone(ctx, { type: 'triangle', f0: 523.25, start: 0, dur: 0.16, gain: 0.19 });
+          this._tone(ctx, { type: 'triangle', f0: 659.25, start: 0.075, dur: 0.18, gain: 0.20 });
+          this._tone(ctx, { type: 'triangle', f0: 783.99, start: 0.15, dur: 0.22, gain: 0.21 });
+          this._tone(ctx, { type: 'sine', f0: 96, f1: 60, start: 0.22, dur: 0.34, gain: 0.22, attack: 0.005 });
+          this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.23, dur: 0.48, gain: 0.25 });
+          this._tone(ctx, { type: 'sine', f0: 1318.5, start: 0.27, dur: 0.46, gain: 0.18 });
+          this._tone(ctx, { type: 'sine', f0: 1567.98, start: 0.31, dur: 0.50, gain: 0.15 });
+          this._tone(ctx, { type: 'sine', f0: 2093, start: 0.36, dur: 0.34, gain: 0.09 });
+          this._tone(ctx, { type: 'sine', f0: 1046.5, start: 0.44, dur: 0.36, gain: 0.08 });
           break;
 
         case 'hackGlitch':
@@ -867,10 +886,47 @@ class SoundEngine {
           break;
 
         case 'skillCast':
-          this._tone(ctx, { type: 'sine', f0: 280, f1: 1120, start: 0, dur: 0.15, gain: 0.17 });
-          this._tone(ctx, { type: 'triangle', f0: 560, f1: 1480, start: 0.02, dur: 0.14, gain: 0.13 });
-          this._tone(ctx, { type: 'sine', f0: 170, f1: 52, start: 0.12, dur: 0.24, gain: 0.25 });
-          this._noise(ctx, { start: 0.11, dur: 0.16, gain: 0.15, filterType: 'bandpass', freq: 1800, freqEnd: 520, q: 1.5 });
+          this._tone(ctx, { type: 'sine', f0: 76, f1: 44, start: 0.04, dur: 0.30, gain: 0.28, attack: 0.004 });
+          this._tone(ctx, { type: 'sine', f0: 280, f1: 1180, start: 0, dur: 0.15, gain: 0.18 });
+          this._tone(ctx, { type: 'triangle', f0: 560, f1: 1560, start: 0.02, dur: 0.14, gain: 0.14 });
+          this._tone(ctx, { type: 'sine', f0: 170, f1: 52, start: 0.12, dur: 0.26, gain: 0.24 });
+          this._noise(ctx, { start: 0.11, dur: 0.18, gain: 0.16, filterType: 'bandpass', freq: 1950, freqEnd: 520, q: 1.5 });
+          this._tone(ctx, { type: 'sine', f0: 880, f1: 1320, start: 0.18, dur: 0.16, gain: 0.06 });
+          break;
+
+        // ---- v17 新增专属音效 ----
+        case 'bossRoar':
+          this._tone(ctx, { type: 'sawtooth', f0: 92, f1: 48, start: 0, dur: 0.65, gain: 0.22, attack: 0.04, filterFreq: 380 });
+          this._tone(ctx, { type: 'sine', f0: 58, f1: 38, start: 0, dur: 0.72, gain: 0.32, attack: 0.02 });
+          this._tone(ctx, { type: 'triangle', f0: 184, f1: 146, start: 0.14, dur: 0.42, gain: 0.14 });
+          this._noise(ctx, { start: 0.05, dur: 0.36, gain: 0.12, filterType: 'lowpass', freq: 420, freqEnd: 110 });
+          break;
+
+        case 'ultImpact':
+          this._tone(ctx, { type: 'sine', f0: 88, f1: 32, start: 0, dur: 0.36, gain: 0.32, attack: 0.003 });
+          this._noise(ctx, { start: 0, dur: 0.22, gain: 0.20, filterType: 'bandpass', freq: 1800, freqEnd: 240, q: 1.2 });
+          this._tone(ctx, { type: 'sawtooth', f0: 1320, f1: 220, start: 0, dur: 0.16, gain: 0.10, filterFreq: 2800 });
+          this._tone(ctx, { type: 'sine', f0: 110, f1: 48, start: 0.14, dur: 0.24, gain: 0.10 });
+          break;
+
+        case 'overclock':
+          this._tone(ctx, { type: 'sawtooth', f0: 320, f1: 1480, start: 0, dur: 0.26, gain: 0.13, filterFreq: 3200 });
+          this._tone(ctx, { type: 'sine', f0: 640, f1: 1920, start: 0.05, dur: 0.28, gain: 0.14 });
+          this._tone(ctx, { type: 'sine', f0: 88, f1: 140, start: 0, dur: 0.24, gain: 0.16 });
+          this._noise(ctx, { start: 0.02, dur: 0.14, gain: 0.09, filterType: 'highpass', freq: 2800 });
+          break;
+
+        case 'empBlast':
+          this._tone(ctx, { type: 'sine', f0: 95, f1: 34, start: 0, dur: 0.42, gain: 0.32, attack: 0.003 });
+          this._tone(ctx, { type: 'sawtooth', f0: 1850, f1: 120, start: 0, dur: 0.32, gain: 0.14, filterFreq: 3600 });
+          this._noise(ctx, { start: 0, dur: 0.28, gain: 0.18, filterType: 'bandpass', freq: 2200, freqEnd: 280, q: 1.8 });
+          this._tone(ctx, { type: 'square', f0: 720, f1: 180, start: 0.12, dur: 0.14, gain: 0.07, filterFreq: 1600 });
+          break;
+
+        case 'nanoRepair':
+          this._tone(ctx, { type: 'sine', f0: 440, f1: 880, start: 0, dur: 0.18, gain: 0.14 });
+          this._tone(ctx, { type: 'triangle', f0: 659.25, f1: 1318.5, start: 0.07, dur: 0.24, gain: 0.13 });
+          this._tone(ctx, { type: 'sine', f0: 987.77, f1: 1479.98, start: 0.15, dur: 0.28, gain: 0.11 });
           break;
 
         case 'laser':

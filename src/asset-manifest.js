@@ -101,6 +101,40 @@ export const TURRET_PART_ASSETS = {
   },
 };
 
+// v17 高阶真 3D 独立跨代建筑外观（全部按需懒加载，严禁塞进 Stage 1 首屏！）
+export const TIERED_BUILDING_URLS = {
+  wall: {
+    2: './assets/buildings/wall_t2.webp',
+    3: './assets/buildings/wall_t3.webp',
+  },
+  goldmine: {
+    2: './assets/buildings/goldmine_t2.webp',
+  },
+  collector: {
+    2: './assets/buildings/collector_t2.webp',
+  },
+};
+
+// v17 4 座防御塔 tier2(Lv3~4 赛博紫晶重装) / tier3(Lv5 鎏金终极满阶) 独立底座与四向炮头横条
+export const TIERED_TURRET_PART_ASSETS = {
+  cannon: {
+    2: { base: './assets/buildings/cannon_base_t2.webp', turretDirs: './assets/buildings/cannon_t2_turret_dirs.webp', pivotYRatio: 0.36, headScale: 0.94, recoilPx: 5.6, muzzleRadius: 0.36 },
+    3: { base: './assets/buildings/cannon_base_t3.webp', turretDirs: './assets/buildings/cannon_t3_turret_dirs.webp', pivotYRatio: 0.36, headScale: 0.98, recoilPx: 6.2, muzzleRadius: 0.38 },
+  },
+  archertower: {
+    2: { base: './assets/buildings/archertower_base_t2.webp', turretDirs: './assets/buildings/archertower_t2_turret_dirs.webp', pivotYRatio: 0.18, headScale: 0.66, recoilPx: 3.4, muzzleRadius: 0.29 },
+    3: { base: './assets/buildings/archertower_base_t3.webp', turretDirs: './assets/buildings/archertower_t3_turret_dirs.webp', pivotYRatio: 0.18, headScale: 0.72, recoilPx: 3.8, muzzleRadius: 0.30 },
+  },
+  mortar: {
+    2: { base: './assets/buildings/mortar_base_t2.webp', turretDirs: './assets/buildings/mortar_t2_turret_dirs.webp', pivotYRatio: 0.35, headScale: 0.80, recoilPx: 4.8, muzzleRadius: 0.28 },
+    3: { base: './assets/buildings/mortar_base_t3.webp', turretDirs: './assets/buildings/mortar_t3_turret_dirs.webp', pivotYRatio: 0.35, headScale: 0.84, recoilPx: 5.4, muzzleRadius: 0.30 },
+  },
+  wizardtower: {
+    2: { base: './assets/buildings/wizardtower_base_t2.webp', turretDirs: './assets/buildings/wizardtower_t2_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.68, recoilPx: 3.0, muzzleRadius: 0.26, muzzleYOffsetRatio: 0.02 },
+    3: { base: './assets/buildings/wizardtower_base_t3.webp', turretDirs: './assets/buildings/wizardtower_t3_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.72, recoilPx: 3.4, muzzleRadius: 0.28, muzzleYOffsetRatio: 0.02 },
+  },
+};
+
 export const HERO_URLS = {
   poppy: './assets/heroes/poppy.webp',
   seraphine: './assets/heroes/seraphine.webp',
@@ -222,7 +256,7 @@ export const ASSET_MANIFEST = {
   map: {
     village_base: {
       src: '../assets/map/village_base.png',
-      label: '《部落冲突》阳光绿野大地图',
+      label: '赛博之城阳光绿野大地图',
       worldWidth: 1920,
       worldHeight: 1080,
       offsetX: 0,

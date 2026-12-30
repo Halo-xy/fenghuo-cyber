@@ -80,7 +80,7 @@
           </div>
           <div id="splash-actions" class="splash-actions hidden">
             <button id="btn-splash-enter" class="game-btn btn-amber splash-enter-btn" type="button">进入部落</button>
-            <button id="btn-splash-replay-intro" class="splash-sub-btn hidden" type="button">体验新开场剧情（不覆盖原存档）</button>
+            <button id="btn-splash-replay-intro" class="splash-sub-btn hidden" type="button">重温序章（安全试玩）</button>
           </div>
         </div>
       </div>
@@ -126,6 +126,9 @@
 
     <!-- 升星突破祝贺横幅 -->
     <div id="starup-banner" class="starup-banner hidden" aria-live="assertive"></div>
+
+    <!-- v17 高多巴胺三合一升星全屏高光仪式层（点任意处秒跳） -->
+    <div id="starup-ceremony" class="starup-ceremony hidden" role="dialog" aria-label="英雄升星突破"></div>
 
     <!-- 建造 / 移动放置确认浮条 -->
     <div id="placement-bar" class="placement-bar hidden" role="region" aria-label="建筑部署操作">
@@ -341,6 +344,26 @@
       <!-- 激活羁绊状态条 -->
       <div id="battle-traits-bar" class="battle-traits-bar hidden"></div>
 
+      <!-- v17 BOSS 专属顶部压迫感大血条 -->
+      <div id="battle-boss-bar" class="battle-boss-bar hidden" aria-live="polite">
+        <div class="boss-bar-avatar" id="boss-bar-avatar"></div>
+        <div class="boss-bar-body">
+          <div class="boss-bar-head">
+            <span class="boss-bar-badge">首领</span>
+            <span id="boss-bar-name" class="boss-bar-name">熔核首领</span>
+            <span id="boss-bar-hp-text" class="boss-bar-hp-text">0/0</span>
+          </div>
+          <div class="boss-bar-track">
+            <div id="boss-bar-fill" class="boss-bar-fill" style="width:100%"></div>
+            <div class="boss-bar-ticks" aria-hidden="true"></div>
+          </div>
+          <div id="boss-slam-warn" class="boss-slam-warn hidden">
+            <span>⚠ 范围震荡蓄力！</span>
+            <div class="boss-slam-track"><div id="boss-slam-fill" class="boss-slam-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
       <!-- 英雄大招侧滑播报队列 -->
       <div id="skill-banner-stack" class="skill-banner-stack" aria-live="polite"></div>
 
@@ -356,20 +379,43 @@
         </div>
 
         <div id="battle-defense-bar" class="defense-status-bar hidden">
-          <div class="defense-wave-info">
-            <span class="defense-badge">家园守城防线</span>
-            <span id="defense-status-text" class="defense-status-text">敌军来袭，全线加农炮与箭塔反击中！</span>
-          </div>
-          <div class="defense-bars-row">
-            <div class="def-meter">
-              <span class="def-meter-lbl">防线耐久</span>
-              <div class="def-meter-track"><div id="defense-base-fill" class="def-meter-fill is-base" style="width:100%"></div></div>
-              <span id="defense-base-pct" class="def-meter-val">100%</span>
+          <div class="defense-left-col">
+            <div class="defense-wave-info">
+              <span class="defense-badge">英雄驻防</span>
+              <span id="defense-status-text" class="defense-status-text">敌军来袭，全线反击中！</span>
             </div>
-            <div class="def-meter">
-              <span class="def-meter-lbl">歼敌进度</span>
-              <div class="def-meter-track"><div id="defense-wave-fill" class="def-meter-fill is-wave" style="width:0%"></div></div>
-              <span id="defense-wave-pct" class="def-meter-val">0%</span>
+            <div id="defense-heroes-row" class="defense-heroes-row"></div>
+          </div>
+          <div class="defense-skills-col">
+            <div class="defense-skills-row">
+              <button type="button" id="btn-def-skill-overclock" class="def-skill-btn" data-def-skill="overclock" title="全城防御塔 5s 攻速 +55%">
+                <span class="dsk-ico">⚡</span>
+                <span class="dsk-name">全塔超频</span>
+                <span class="dsk-cd hidden" id="def-cd-overclock"></span>
+              </button>
+              <button type="button" id="btn-def-skill-emp" class="def-skill-btn" data-def-skill="emp" title="电磁震荡眩晕敌军 2.2s 并减速">
+                <span class="dsk-ico">🌀</span>
+                <span class="dsk-name">EMP脉冲</span>
+                <span class="dsk-cd hidden" id="def-cd-emp"></span>
+              </button>
+              <button type="button" id="btn-def-skill-repair" class="def-skill-btn" data-def-skill="repair" title="全场建筑急修 18% 并加 4s 护盾">
+                <span class="dsk-ico">🛡</span>
+                <span class="dsk-name">纳米急修</span>
+                <span class="dsk-cd hidden" id="def-cd-repair"></span>
+              </button>
+              <button type="button" id="btn-def-auto-ult" class="def-auto-btn is-on" title="切换自动释放英雄大招">自动大招</button>
+            </div>
+            <div class="defense-bars-row">
+              <div class="def-meter">
+                <span class="def-meter-lbl">防线</span>
+                <div class="def-meter-track"><div id="defense-base-fill" class="def-meter-fill is-base" style="width:100%"></div></div>
+                <span id="defense-base-pct" class="def-meter-val">100%</span>
+              </div>
+              <div class="def-meter">
+                <span class="def-meter-lbl">歼敌</span>
+                <div class="def-meter-track"><div id="defense-wave-fill" class="def-meter-fill is-wave" style="width:0%"></div></div>
+                <span id="defense-wave-pct" class="def-meter-val">0%</span>
+              </div>
             </div>
           </div>
         </div>

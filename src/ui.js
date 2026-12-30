@@ -4,6 +4,7 @@
  */
 
 import {
+  GRID_SIZE,
   BUILDINGS,
   OBSTACLES,
   TOWNHALL_TIERS,
@@ -365,10 +366,27 @@ export class UIController {
       btnDeployScrollR: document.getElementById('btn-deploy-scroll-r'),
       battleDefenseBar: document.getElementById('battle-defense-bar'),
       defenseStatusText: document.getElementById('defense-status-text'),
+      defenseHeroesRow: document.getElementById('defense-heroes-row'),
+      btnDefSkillOverclock: document.getElementById('btn-def-skill-overclock'),
+      btnDefSkillEmp: document.getElementById('btn-def-skill-emp'),
+      btnDefSkillRepair: document.getElementById('btn-def-skill-repair'),
+      defCdOverclock: document.getElementById('def-cd-overclock'),
+      defCdEmp: document.getElementById('def-cd-emp'),
+      defCdRepair: document.getElementById('def-cd-repair'),
+      btnDefAutoUlt: document.getElementById('btn-def-auto-ult'),
       defenseBaseFill: document.getElementById('defense-base-fill'),
       defenseBasePct: document.getElementById('defense-base-pct'),
       defenseWaveFill: document.getElementById('defense-wave-fill'),
       defenseWavePct: document.getElementById('defense-wave-pct'),
+
+      battleBossBar: document.getElementById('battle-boss-bar'),
+      bossBarAvatar: document.getElementById('boss-bar-avatar'),
+      bossBarName: document.getElementById('boss-bar-name'),
+      bossBarHpText: document.getElementById('boss-bar-hp-text'),
+      bossBarFill: document.getElementById('boss-bar-fill'),
+      bossSlamWarn: document.getElementById('boss-slam-warn'),
+      bossSlamFill: document.getElementById('boss-slam-fill'),
+      starupCeremony: document.getElementById('starup-ceremony'),
 
       modalBackdrop: document.getElementById('modal-backdrop'),
       modalPanel: document.getElementById('modal-panel'),
@@ -558,6 +576,22 @@ export class UIController {
     });
 
     on(this.el.battleDeployCards, 'scroll', () => this._syncDeployScrollHints());
+
+    // v17 守城驻守英雄点击放大招 + 3 主动城防应急技能 + 自动大招切换 + 升星仪式点击秒跳
+    on(this.el.defenseHeroesRow, 'click', (e) => {
+      const btn = e.target.closest('[data-def-hero-uid]');
+      if (!btn) return;
+      this.actions.onTriggerDefenseHeroUlt?.(btn.getAttribute('data-def-hero-uid'));
+    });
+    on(this.el.btnDefSkillOverclock, 'click', () => this.actions.onCastDefenseSkill?.('overclock'));
+    on(this.el.btnDefSkillEmp, 'click', () => this.actions.onCastDefenseSkill?.('emp'));
+    on(this.el.btnDefSkillRepair, 'click', () => this.actions.onCastDefenseSkill?.('repair'));
+    on(this.el.btnDefAutoUlt, 'click', () => this.actions.onToggleDefenseAutoUlt?.());
+    on(this.el.starupCeremony, 'click', () => {
+      if (this._starupTimer) { clearTimeout(this._starupTimer); this._starupTimer = null; }
+      this.el.starupCeremony?.classList.add('hidden');
+      if (this.el.starupCeremony) this.el.starupCeremony.innerHTML = '';
+    });
     on(this.el.btnDeployScrollL, 'click', () => {
       this.el.battleDeployCards?.scrollBy({ left: -170, behavior: 'smooth' });
     });
@@ -670,18 +704,46 @@ export class UIController {
   showStarUpBanner(heroId, newStar) {
     const h = HEROES[heroId];
     if (!h) return;
-    this._enqueueBanner(
-      `
-      <div style="width:48px;height:48px;border-radius:7px;overflow:hidden;border:2px solid #f59e0b;flex-shrink:0;">
-        ${getHeroPortraitSvg(heroId, 48)}
-      </div>
-      <div>
-        <div class="starup-title">三合一升星突破 · ${starString(newStar)}！</div>
-        <div class="starup-sub">${escapeHtml(h.title)}·${escapeHtml(h.name)} 进化至 ${newStar}星 战力暴涨！</div>
-      </div>
-    `,
-      2800
-    );
+    const oldStar = Math.max(1, (Number(newStar) || 2) - 1);
+    const oldSt = h.stars?.[oldStar - 1] || h.stars?.[0] || { hp: 500, dps: 45 };
+    const newSt = h.stars?.[Math.min(2, (Number(newStar) || 2) - 1)] || oldSt;
+    const hpPct = oldSt.hp > 0 ? Math.round(((newSt.hp - oldSt.hp) / oldSt.hp) * 100) : 80;
+    const dpsPct = oldSt.dps > 0 ? Math.round(((newSt.dps - oldSt.dps) / oldSt.dps) * 100) : 80;
+    const isMax = Number(newStar) >= 3;
+
+    // v17 1.1s 全屏高多巴胺升星高光仪式（点任意处秒跳）
+    if (this.el.starupCeremony) {
+      if (this._starupTimer) clearTimeout(this._starupTimer);
+      this.el.starupCeremony.innerHTML = `
+        <div class="suc-burst ${isMax ? 'is-tier3' : ''}">
+          <div class="suc-shockwave"></div>
+          <div class="suc-badge">${isMax ? '👑 终极三星觉醒！' : '⚡ 三合一升星突破！'}</div>
+          <div class="suc-portrait-wrap cost-${h.cost || 1} ${isMax ? 'is-crown' : ''}">
+            ${getHeroPortraitSvg(heroId, 132)}
+          </div>
+          <div class="suc-stars">${'★'.repeat(Math.min(3, Math.max(1, Number(newStar) || 2)))}</div>
+          <div class="suc-name">${escapeHtml(h.name)}</div>
+          <div class="suc-stats">
+            <div class="suc-stat-row"><span>生命</span><b>${oldSt.hp}</b><span class="suc-arrow">→</span><strong class="suc-new">${newSt.hp}</strong><em class="suc-gain">+${hpPct}%</em></div>
+            <div class="suc-stat-row"><span>攻击</span><b>${oldSt.dps}</b><span class="suc-arrow">→</span><strong class="suc-new">${newSt.dps}</strong><em class="suc-gain">+${dpsPct}%</em></div>
+          </div>
+          <div class="suc-skip-hint">点击任意处继续</div>
+        </div>
+      `;
+      this.el.starupCeremony.classList.remove('hidden');
+      this._starupTimer = setTimeout(() => {
+        this.el.starupCeremony?.classList.add('hidden');
+        if (this.el.starupCeremony) this.el.starupCeremony.innerHTML = '';
+        this._starupTimer = null;
+      }, 1650);
+    } else {
+      this._enqueueBanner(
+        `<div style="width:48px;height:48px;border-radius:7px;overflow:hidden;border:2px solid #f59e0b;flex-shrink:0;">${getHeroPortraitSvg(heroId, 48)}</div>
+         <div><div class="starup-title">三合一升星突破 · ${starString(newStar)}！</div>
+         <div class="starup-sub">${escapeHtml(h.name)} 生命 ${oldSt.hp}→${newSt.hp} (+${hpPct}%)</div></div>`,
+        2600
+      );
+    }
   }
 
   showLevelUpBanner(newLevel, reward = null) {
@@ -1148,7 +1210,7 @@ export class UIController {
       return `耐久 ${lvCfg.hp} · 驻扎 1 名建筑小工人，施工时自动前往工地焊接建造`;
     }
     if (b.type === 'tavern') {
-      return `耐久 ${lvCfg.hp} · 解锁金铲铲赛博英雄招募，上阵英雄驻守周边巡逻`;
+      return `耐久 ${lvCfg.hp} · 解锁赛博自走棋英雄招募，上阵英雄驻守周边巡逻`;
     }
     const parts = [`耐久 ${lvCfg.hp}`];
     if (lvCfg.prodPerHour) {
@@ -1162,6 +1224,14 @@ export class UIController {
       const dps = lvCfg.fireRate ? Math.round(lvCfg.damage * lvCfg.fireRate) : lvCfg.damage;
       parts.push(`秒伤 ${dps}`);
       if (lvCfg.range) parts.push(`射程 ${lvCfg.range}`);
+    }
+    // v17 真 3D 跨代外观解锁期待提示
+    const lvNow = b.level || 1;
+    if (['cannon', 'archertower', 'mortar', 'wizardtower', 'wall'].includes(b.type)) {
+      if (lvNow < 3) parts.push('★3级解锁紫晶重装外观');
+      else if (lvNow < 5) parts.push('★5级解锁鎏金满阶外观');
+    } else if (['goldmine', 'collector'].includes(b.type) && lvNow < 4) {
+      parts.push('★4级解锁满溢精炼外观');
     }
     return parts.join(' · ');
   }
@@ -1221,6 +1291,12 @@ export class UIController {
     if (this.el.splashActions) {
       this.el.splashActions.classList.remove('hidden');
     }
+  }
+
+  setDemoSandboxBar(show) {
+    if (!this.el.demoSandboxBar) return;
+    this.el.demoSandboxBar.classList.toggle('hidden', !show);
+    document.body.classList.toggle('has-demo-sandbox', Boolean(show));
   }
 
   hideSplashCover() {
@@ -1636,7 +1712,7 @@ export class UIController {
       if (tavernCount >= 1 && !tavernReady) {
         stepTag = '第5幕 · 1/4';
         dynamicTitle = '小工人正在加急搭建英雄酒馆…';
-        dynamicDesc = '2 秒后酒馆落成，即可体验《金铲铲》赛博英雄招募与羁绊搭配！';
+        dynamicDesc = '2 秒后酒馆落成，即可体验赛博自走棋英雄招募与羁绊搭配！';
         this.el.tutorialBanner.classList.add('is-top-compact');
       } else if (!tavernReady) {
         stepTag = '第5幕 · 1/4';
@@ -1883,9 +1959,31 @@ export class UIController {
       this.el.btnSurrender.textContent = '撤退';
     }
 
-    // 羁绊栏与英雄大招播报横幅
+    // 羁绊栏与英雄大招播报横幅 + v17 顶部 BOSS 专属压迫感大血条
     this._renderBattleTraitsBar(snapshot.activeTraits || []);
     this._syncSkillBanners(snapshot.skillBanners || []);
+    if (this.el.battleBossBar) {
+      const bi = snapshot.bossInfo;
+      if (bi && !isDefense) {
+        this.el.battleBossBar.classList.remove('hidden');
+        if (this.el.bossBarAvatar && !this.el.bossBarAvatar.dataset.init) {
+          this.el.bossBarAvatar.innerHTML = getMonsterPortraitSvg('boss_mech', 38);
+          this.el.bossBarAvatar.dataset.init = '1';
+        }
+        if (this.el.bossBarName) this.el.bossBarName.textContent = bi.name || '熔核首领';
+        if (this.el.bossBarHpText) this.el.bossBarHpText.textContent = `${formatNum(bi.hp)}/${formatNum(bi.maxHp)}`;
+        const pct = Math.max(0, Math.min(100, (bi.hp / Math.max(1, bi.maxHp)) * 100));
+        if (this.el.bossBarFill) this.el.bossBarFill.style.width = `${pct.toFixed(1)}%`;
+        if (this.el.bossSlamWarn) {
+          this.el.bossSlamWarn.classList.toggle('hidden', !bi.slamActive);
+          if (bi.slamActive && this.el.bossSlamFill) {
+            this.el.bossSlamFill.style.width = `${Math.round((bi.slamProgress || 0) * 100)}%`;
+          }
+        }
+      } else {
+        this.el.battleBossBar.classList.add('hidden');
+      }
+    }
     if (!isDefense) {
       const curState = this.actions.getState?.();
       if (curState && curState.tutorialStep === 2) {
@@ -1898,7 +1996,7 @@ export class UIController {
     this.el.battleDefenseBar.classList.toggle('hidden', !isDefense);
 
     if (isDefense) {
-      const aliveEnemies = (snapshot.troops || []).filter((t) => t.state !== 'dead' && t.hp > 0).length;
+      const aliveEnemies = (snapshot.troops || []).filter((t) => t.team === 'enemy' && t.state !== 'dead' && t.hp > 0).length;
       const totalWave = Math.max(1, snapshot.totalWaveTroops || aliveEnemies || 1);
       const remWave = snapshot.remainingWaveTroops ?? aliveEnemies;
       const pending = Math.max(0, remWave - aliveEnemies);
@@ -1910,8 +2008,58 @@ export class UIController {
       if (this.el.defenseWavePct) this.el.defenseWavePct.textContent = `${waveElimPct}%`;
       this.el.defenseStatusText.textContent =
         pending > 0
-          ? `场上敌军 ${aliveEnemies} · 后续增援 ${pending}（剩余 ${remWave}/${totalWave}）`
-          : `剩余敌军 ${aliveEnemies} 名，全歼即告捷！`;
+          ? `场上敌军 ${aliveEnemies} · 增援 ${pending}（余 ${remWave}/${totalWave}）`
+          : `余敌 ${aliveEnemies} 名 · 全歼告捷！`;
+
+      // v17 守城驻守英雄实时头像/血条/怒气条（满怒脉冲亮金框可手点秒放！）
+      if (this.el.defenseHeroesRow) {
+        const dHeroes = snapshot.defenseHeroes || [];
+        const hSig = dHeroes.map((h) => `${h.uid}:${Math.round(h.hp/10)}:${Math.round(h.mana/5)}:${h.ready?1:0}:${h.alive?1:0}`).join(',');
+        if (hSig !== this._lastDefHeroSig) {
+          this._lastDefHeroSig = hSig;
+          this.el.defenseHeroesRow.innerHTML = dHeroes.length
+            ? dHeroes
+                .map((h) => {
+                  const hpPct = Math.max(0, Math.min(100, (h.hp / Math.max(1, h.maxHp)) * 100));
+                  const mpPct = Math.max(0, Math.min(100, (h.mana / Math.max(1, h.maxMana)) * 100));
+                  return `
+                    <button type="button" class="def-hero-card cost-${h.cost || 1} ${h.ready ? 'is-ready' : ''} ${h.alive ? '' : 'is-dead'}" data-def-hero-uid="${h.uid}" title="${escapeHtml(h.name || '')}（满怒点击放大招）">
+                      <span class="def-hero-pic">${getHeroPortraitSvg(h.heroId, 34)}</span>
+                      <span class="def-hero-bars">
+                        <span class="dh-track"><i class="dh-hp" style="width:${hpPct.toFixed(0)}%"></i></span>
+                        <span class="dh-track"><i class="dh-mp" style="width:${mpPct.toFixed(0)}%"></i></span>
+                      </span>
+                      ${h.ready ? '<span class="def-ult-tag">大招!</span>' : ''}
+                    </button>
+                  `;
+                })
+                .join('')
+            : `<span class="def-no-hero">未编入驻守英雄 · 仅防御塔迎敌</span>`;
+        }
+      }
+      // 3 大主动城防技能 CD 同步
+      const dSkills = snapshot.defenseSkills || {};
+      const syncSk = (btn, cdEl, key) => {
+        if (!btn || !cdEl) return;
+        const sk = dSkills[key];
+        const cd = sk?.cd || 0;
+        const active = sk?.active || 0;
+        btn.classList.toggle('is-cd', cd > 0.05);
+        btn.classList.toggle('is-active', active > 0.05);
+        if (cd > 0.05) {
+          cdEl.textContent = `${Math.ceil(cd)}s`;
+          cdEl.classList.remove('hidden');
+        } else {
+          cdEl.classList.add('hidden');
+        }
+      };
+      syncSk(this.el.btnDefSkillOverclock, this.el.defCdOverclock, 'overclock');
+      syncSk(this.el.btnDefSkillEmp, this.el.defCdEmp, 'emp');
+      syncSk(this.el.btnDefSkillRepair, this.el.defCdRepair, 'repair');
+      if (this.el.btnDefAutoUlt) {
+        this.el.btnDefAutoUlt.classList.toggle('is-on', Boolean(snapshot.defenseAutoUlt));
+        this.el.btnDefAutoUlt.textContent = snapshot.defenseAutoUlt ? '自动大招:开' : '自动大招:关';
+      }
       return;
     }
 
@@ -1969,7 +2117,9 @@ export class UIController {
       }
     }
 
-    const sig = `${selKey}|${entries.map((e) => `${e.kind}:${e.uid || e.id}:${e.count}`).join(',')}`;
+    const liveMap = new Map((snapshot.deployedHeroesLive || []).map((lh) => [lh.uid || lh.heroId, lh]));
+    const liveSig = (snapshot.deployedHeroesLive || []).map((lh) => `${lh.uid}:${Math.round(lh.hp/20)}:${Math.round(lh.mana/10)}:${lh.alive?1:0}`).join(',');
+    const sig = `${selKey}|${entries.map((e) => `${e.kind}:${e.uid || e.id}:${e.count}`).join(',')}|${liveSig}`;
     if (sig === this.lastBattleCardSig) return;
     this.lastBattleCardSig = sig;
 
@@ -2001,19 +2151,24 @@ export class UIController {
         const label = shortDeployName(e);
         if (e.kind === 'hero') {
           const hRole = HEROES[e.id]?.roleClass || 'assassin';
+          const live = e.count <= 0 ? (liveMap.get(e.uid) || liveMap.get(e.id) || null) : null;
+          const hpPct = live ? Math.max(0, Math.min(100, (live.hp / Math.max(1, live.maxHp)) * 100)) : 100;
+          const mpPct = live ? Math.max(0, Math.min(100, (live.mana / Math.max(1, live.maxMana)) * 100)) : 0;
+          const isDead = Boolean(live && !live.alive);
+          const isUltNear = Boolean(live && live.alive && mpPct >= 82);
           return `
             <button
               type="button"
-              class="deploy-card card-hero cost-${e.cost} role-card-${hRole} ${isSel ? 'is-selected' : ''} ${e.count <= 0 ? 'is-empty' : ''}"
+              class="deploy-card card-hero cost-${e.cost} role-card-${hRole} ${isSel ? 'is-selected' : ''} ${live ? (isDead ? 'is-empty is-dead' : 'is-live-deployed') : ''} ${isUltNear ? 'is-ult-pulse' : ''}"
               data-card-kind="hero"
               data-card-id="${e.id}"
               data-card-uid="${e.uid}"
               title="${escapeHtml(e.name)}"
             >
               <span class="card-role-tag">${getRoleBadgeHtml(hRole, true)}</span>
-              <span class="card-count">${e.count > 0 ? starString(e.star) : '已派'}</span>
+              <span class="card-count">${e.count > 0 ? starString(e.star) : (isDead ? '阵亡' : '在战')}</span>
               <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
-              ${e.count <= 0 ? '<span class="hero-deployed-ribbon">已上阵</span>' : ''}
+              ${live ? `<span class="live-hero-bars"><i class="lhb-hp" style="width:${hpPct.toFixed(0)}%"></i><i class="lhb-mp" style="width:${mpPct.toFixed(0)}%"></i></span>` : ''}
               <span class="card-name">${escapeHtml(label)}</span>
             </button>
           `;
@@ -2086,14 +2241,20 @@ export class UIController {
       if (!b || !b.id || this.seenSkillBannerIds.has(b.id)) continue;
       this.seenSkillBannerIds.add(b.id);
       this.hideBattleTip();
+      const hCfg = HEROES[b.heroId];
+      const isHighTier = Boolean((hCfg?.cost || 1) >= 4);
+      if (b.team === 'ally') this.actions.onHeroUltBurst?.(isHighTier);
+      const themeCol = hCfg?.color || (b.team === 'enemy' ? '#fb7185' : '#22d3ee');
       const node = document.createElement('div');
-      node.className = `skill-banner-item ${b.team === 'enemy' ? 'is-enemy' : ''}`;
+      node.className = `skill-banner-item is-cutin ${b.team === 'enemy' ? 'is-enemy' : ''}`;
+      node.style.borderLeftColor = themeCol;
       node.innerHTML = `
-        <div style="width:24px;height:24px;border-radius:4px;overflow:hidden;border:1px solid ${b.team === 'enemy' ? '#fb7185' : '#22d3ee'};flex-shrink:0;">
-          ${getHeroPortraitSvg(b.heroId, 24)}
+        <div class="cutin-avatar" style="border-color:${themeCol};">
+          ${getHeroPortraitSvg(b.heroId, 38)}
         </div>
         <div class="skill-banner-text">
-          ${b.team === 'enemy' ? '<span style="color:#fda4af;margin-right:3px;">[敌]</span>' : ''}${escapeHtml(b.heroName || '')} <span class="skill-banner-skill">【${escapeHtml(b.skillName || '终极技能')}】</span>
+          <div class="cutin-hero-row">${b.team === 'enemy' ? '<span style="color:#fda4af;margin-right:3px;">[敌]</span>' : ''}${escapeHtml(b.heroName || '')}</div>
+          <div class="skill-banner-skill" style="color:${themeCol};">【${escapeHtml(b.skillName || '终极技能')}】</div>
         </div>
       `;
       this.el.skillBannerStack.appendChild(node);
@@ -2122,6 +2283,7 @@ export class UIController {
     if (kind === 'settings') this._saveImportOpen = false;
     this.clearToasts();
     this.el.modalBackdrop.classList.remove('hidden');
+    this.el.modalPanel?.classList.toggle('is-tavern-cyber', kind === 'tavern');
     document.body.classList.add('is-modal-open');
     this.syncRotateHint();
     this._syncToastPosition();
@@ -2155,6 +2317,7 @@ export class UIController {
     if (!this.activeModal) return;
     this.activeModal = null;
     this.el.modalBackdrop.classList.add('hidden');
+    this.el.modalPanel?.classList.remove('is-tavern-cyber');
     document.body.classList.toggle('is-modal-open', this.isModalOpen());
     this.syncRotateHint();
     this._syncToastPosition();
@@ -2380,22 +2543,32 @@ export class UIController {
         const meta = COST_META[cfg.cost] || COST_META[1];
         const lv1 = cfg.stars?.[0] || { hp: 400, dps: 40 };
         const own1Count = bench.filter((h) => h.heroId === offer.heroId && h.star === 1).length;
-        const willMerge = !offer.purchased && own1Count >= 2;
+        const own2Count = bench.filter((h) => h.heroId === offer.heroId && h.star === 2).length;
+        const willMerge2 = !offer.purchased && own1Count >= 2;
+        const willMerge3 = !offer.purchased && own1Count >= 2 && own2Count >= 2;
+        const willMerge = willMerge2 || willMerge3;
         const canAfford = (state.gold || 0) >= offer.costGold && (state.chips || 0) >= (offer.costChips || 0);
         const isDiscount = offer.originalCostGold > offer.costGold;
         const traitTags = (cfg.traits || [])
           .map((tid) => `<span class="offer-trait-tag">${getTraitIconSvg(tid, 11)} ${escapeHtml(TRAITS[tid]?.name || tid)}</span>`)
           .join('');
+        const pairBadge = willMerge3
+          ? '<span class="merge-hint-tag is-tier3">👑 再买直冲3★!</span>'
+          : willMerge2
+            ? '<span class="merge-hint-tag is-hot">⚡ 再买即升2★!</span>'
+            : own1Count === 1 && !offer.purchased
+              ? '<span class="own-pair-tag">已有 1/3</span>'
+              : '';
 
         return `
-          <div class="shop-offer-card cost-${cfg.cost} ${offer.purchased ? 'is-sold' : ''} ${isDiscount ? 'is-discount' : ''} ${dimByFilter ? 'is-role-dim' : ''}">
-            <div class="offer-portrait-box">${getHeroPortraitSvg(offer.heroId, 62)}</div>
+          <div class="shop-offer-card cost-${cfg.cost} ${offer.purchased ? 'is-sold' : ''} ${isDiscount ? 'is-discount' : ''} ${willMerge ? 'is-merge-glow' : ''} ${dimByFilter ? 'is-role-dim' : ''}">
+            <div class="offer-portrait-box">${getHeroPortraitSvg(offer.heroId, 68)}</div>
             <div class="offer-info">
               <div class="offer-head">
                 <span class="offer-name">${escapeHtml(cfg.name)}</span>
                 ${getRoleBadgeHtml(cfg.roleClass, true)}
-                ${willMerge ? '<span class="merge-hint-tag">可升2★↑</span>' : ''}
-                <span class="cost-pill" style="color:${meta.color};border-color:${meta.color}55;">${cfg.cost}费</span>
+                ${pairBadge}
+                <span class="cost-pill cost-pill-${cfg.cost}" style="color:${meta.color};border-color:${meta.color}88;">${cfg.cost}费</span>
               </div>
               <div class="offer-traits">
                 ${traitTags}
@@ -2965,11 +3138,16 @@ export class UIController {
     }
   }
 
-  // ---- 3. 出征大厅（精简主线：打怪闯关 / 随机掠夺 / 家园守城） ----
+  // ---- 3. 出征大厅（动态标题：打怪闯关 / 随机掠夺 / 家园守城） ----
   _renderAttackModal(state, tab) {
     const activeTab = tab === 'raid' || tab === 'defense' ? tab : 'campaign';
+    const modalTitles = {
+      campaign: '部落出征大厅 · 打怪闯关',
+      raid: '随机掠夺 · 寻觅肥羊',
+      defense: '家园守城 · 英雄驻防保卫战',
+    };
     this._setModalHeader(
-      '部落出征大厅 · 打怪升级闯关',
+      modalTitles[activeTab],
       'swords',
       [
         { id: 'campaign', label: '打怪闯关' },
@@ -2983,9 +3161,10 @@ export class UIController {
     const armyCap = getArmyCapacity(state);
     const squad = getSquadHeroes(state);
     const hasForces = squad.length > 0 || Object.values(state.army || {}).some((n) => n > 0);
+    const armyLow = armyCap > 0 && armyUsed < armyCap * 0.8;
 
     const squadMiniAvatars = squad
-      .slice(0, 4)
+      .slice(0, 6)
       .map(
         (h) =>
           `<span class="banner-hero-dot cost-${HEROES[h.heroId]?.cost || 1}">${getHeroPortraitSvg(h.heroId, 24)}</span>`
@@ -2994,12 +3173,13 @@ export class UIController {
 
     const forcesBanner = hasForces
       ? `
-        <div class="army-check-banner">
+        <div class="army-check-banner ${armyLow ? 'is-low-army' : ''}">
           <div class="banner-forces-left">
             <div class="banner-hero-row">${squadMiniAvatars}</div>
-            <span><b>${squad.length}</b> 英雄 · <b>${armyUsed}/${armyCap}</b> 兵力</span>
+            <span><b>${squad.length}</b> 英雄 · <b class="${armyLow ? 'low-army-num' : ''}">${armyUsed}/${armyCap}</b> 兵力${armyLow ? ' <em class="low-army-tag">兵力不足!</em>' : ''}</span>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
+            ${armyLow ? '<button type="button" class="game-btn btn-amber btn-xs" data-action="instantFillArmy">⚡ 一键补满常规兵</button>' : ''}
             <button type="button" class="game-btn btn-amber btn-xs" data-action="gotoTavern">换英雄</button>
             <button type="button" class="game-btn btn-green btn-xs" data-action="gotoArmy">补兵</button>
           </div>
@@ -3116,28 +3296,51 @@ export class UIController {
       const rerollCost = this.actions.getRaidRerollCost();
       const league = getLeague(state.trophies || 0);
       const winTrophies = target.trophyGain || 24;
+      const raidDefCnt = target.buildings.filter((b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall').length;
+      const raidTag =
+        (target.rewardGold || 0) >= 2600 && raidDefCnt <= 4
+          ? { text: '💰 满仓大肥羊', cls: 'is-rich' }
+          : raidDefCnt >= 7
+            ? { text: '🛡 铜墙铁壁', cls: 'is-hard' }
+            : { text: '⚔ 势均力敌', cls: 'is-even' };
 
       this.el.modalBody.innerHTML = `
         ${campGuideBanner}
         ${forcesBanner}
         <div class="raid-preview-box">
-          <div class="raid-target-name">${escapeHtml(target.name)}</div>
-          <div class="raid-target-sub">${escapeHtml(target.subtitle || '野外敌对部落')} · ${target.thLevel}级大本营 · 防御塔 ${target.buildings.filter((b) => BUILDINGS[b.type]?.category === 'defense' && b.type !== 'wall').length} 座</div>
-          <div class="raid-loot-grid">
-            <div class="raid-stat-tile">
-              <div class="raid-stat-label">可掠夺金币</div>
-              <div class="raid-stat-val">${getIconSvg('gold', 14)} ${formatNum(target.rewardGold)}</div>
+          <div class="raid-head-flex">
+            <div class="raid-radar-wrap">
+              <canvas id="raid-radar-canvas" width="180" height="120" aria-label="敌城微型战术侦察图"></canvas>
+              <div class="raid-radar-legend">
+                <span><i style="background:#f59e0b"></i>大本</span>
+                <span><i style="background:#ef4444"></i>防塔</span>
+                <span><i style="background:#22d3ee"></i>资源</span>
+                <span><i style="background:#94a3b8"></i>城墙</span>
+              </div>
             </div>
-            <div class="raid-stat-tile">
-              <div class="raid-stat-label">可掠夺圣水</div>
-              <div class="raid-stat-val">${getIconSvg('elixir', 14)} ${formatNum(target.rewardElixir)}</div>
-            </div>
-            <div class="raid-stat-tile">
-              <div class="raid-stat-label">获胜奖杯</div>
-              <div class="raid-stat-val">${getIconSvg('trophy', 14)} +${winTrophies}</div>
+            <div class="raid-head-meta">
+              <div class="raid-title-line">
+                <span class="raid-target-name">${escapeHtml(target.name)}</span>
+                <span class="raid-power-badge ${raidTag.cls}">${raidTag.text}</span>
+              </div>
+              <div class="raid-target-sub">${escapeHtml(target.subtitle || '野外敌对部落')} · ${target.thLevel}级大本营 · 防御塔 ${raidDefCnt} 座</div>
+              <div class="raid-loot-grid">
+                <div class="raid-stat-tile">
+                  <div class="raid-stat-label">可掠金币</div>
+                  <div class="raid-stat-val">${getIconSvg('gold', 13)} ${formatNum(target.rewardGold)}</div>
+                </div>
+                <div class="raid-stat-tile">
+                  <div class="raid-stat-label">可掠圣水</div>
+                  <div class="raid-stat-val">${getIconSvg('elixir', 13)} ${formatNum(target.rewardElixir)}</div>
+                </div>
+                <div class="raid-stat-tile">
+                  <div class="raid-stat-label">获胜奖杯</div>
+                  <div class="raid-stat-val">${getIconSvg('trophy', 13)} +${winTrophies}</div>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="info-box" style="margin-bottom:10px;text-align:left;">
+          <div class="info-box" style="margin:8px 0 10px;text-align:left;">
             当前段位 <b>${escapeHtml(league.name)}</b>：获胜额外奖励 ${getIconSvg('gold', 13)} ${formatNum(league.bonusGold || 0)} 金币、${getIconSvg('elixir', 13)} ${formatNum(league.bonusElixir || 0)} 圣水与赛博芯片！
           </div>
           <div style="display:flex;gap:9px;">
@@ -3150,6 +3353,7 @@ export class UIController {
           </div>
         </div>
       `;
+      requestAnimationFrame(() => this._drawRaidRadar(target));
       return;
     }
 
@@ -3173,10 +3377,20 @@ export class UIController {
       )
       .join('');
 
+    const defSquadHtml = squad.length
+      ? squad.slice(0, 6).map((h) => `<span class="def-prep-hero cost-${HEROES[h.heroId]?.cost || 1}">${getHeroPortraitSvg(h.heroId, 38)}<em>${starString(h.star)}</em></span>`).join('')
+      : '<span style="font-size:11px;color:#94a3b8;">暂未上阵英雄，可在酒馆编入驻防！</span>';
+    const edgeNames = { top: '北', bottom: '南', left: '西', right: '东' };
+    const atkDirs = Array.from(new Set((preview.enemyWave || []).map((w) => edgeNames[w.edge] || '四周'))).join(' · ') || '四周';
+
     this.el.modalBody.innerHTML = `
-      <div class="raid-preview-box">
+      <div class="raid-preview-box is-def-prep">
         <div class="raid-target-name">${escapeHtml(preview.title || `第 ${(state.defenseWins || 0) + 1} 波入侵演练`)}</div>
-        <div class="raid-target-sub">${escapeHtml(preview.subtitle || '敌军将从四周突袭你的主城防线')}（演练不扣仓库资源）</div>
+        <div class="raid-target-sub">敌军主攻方向：<b>${escapeHtml(atkDirs)}</b> · 驻守英雄可手点放大招 + 3大城防应急技能</div>
+        <div class="def-prep-section">
+          <div class="def-prep-lbl">当前驻守英雄（${squad.length} 位）</div>
+          <div class="def-prep-heroes">${defSquadHtml}</div>
+        </div>
         <div class="wave-chip-list">${waveChips}</div>
         <div class="raid-loot-grid">
           <div class="raid-stat-tile">
@@ -3193,14 +3407,71 @@ export class UIController {
           </div>
         </div>
         <div class="info-box" style="margin-bottom:10px;text-align:left;">
-          当前防线：<b>${thLevel}级大本营</b> · 防御塔 <b>${defCount}</b> 座 · 赛博城墙 <b>${wallCount}</b> 段 · 守胜 <b>${state.defenseWins || 0}</b> 次。
+          当前城防：<b>${thLevel}级大本营</b> · 防御塔 <b>${defCount}</b> 座 · 城墙 <b>${wallCount}</b> 段 · 已连胜 <b>${state.defenseWins || 0}</b> 场（连胜奖励加成持续提升，演练零损失！）
         </div>
         <div style="display:flex;gap:9px;">
           <button type="button" class="game-btn btn-slate" style="flex:1;" data-action="closeModal">调整布防</button>
-          <button type="button" class="game-btn btn-red" style="flex:1;" data-action="startDefense">迎接挑战！</button>
+          <button type="button" class="game-btn btn-red" style="flex:1;" data-action="startDefense">迎敌保卫家园！</button>
         </div>
       </div>
     `;
+  }
+
+  // v17 Canvas 实时绘制随机掠夺敌城微型战术雷达图
+  _drawRaidRadar(target) {
+    const cv = document.getElementById('raid-radar-canvas');
+    if (!cv || !target) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+
+    // 淡绿雷达网格线
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= w; x += 20) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y <= h; y += 20) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // 菱形草坪轮廓（与 36x36 等距坐标对应）
+    const padX = 14, padY = 10;
+    const toPt = (gx, gy) => {
+      const u = gx / GRID_SIZE, v = gy / GRID_SIZE;
+      const sx = w * 0.5 + (u - v) * (w * 0.5 - padX);
+      const sy = padY + (u + v) * (h * 0.5 - padY);
+      return [sx, sy];
+    };
+    const [tx, ty] = toPt(0, 0), [rx, ry] = toPt(GRID_SIZE, 0), [bx, by] = toPt(GRID_SIZE, GRID_SIZE), [lx, ly] = toPt(0, GRID_SIZE);
+    ctx.fillStyle = 'rgba(22, 101, 52, 0.36)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(rx, ry); ctx.lineTo(bx, by); ctx.lineTo(lx, ly); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    for (const b of target.buildings || []) {
+      const sz = BUILDINGS[b.type]?.size || 2;
+      const [px, py] = toPt(b.x + sz * 0.5, b.y + sz * 0.5);
+      if (b.type === 'townhall') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(px - 5, py - 4, 10, 8);
+      } else if (b.type === 'wall') {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+      } else if (BUILDINGS[b.type]?.category === 'defense') {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (BUILDINGS[b.type]?.category === 'resource') {
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(px - 2.6, py - 2.6, 5.2, 5.2);
+      } else {
+        ctx.fillStyle = '#a78bfa';
+        ctx.fillRect(px - 2.2, py - 2.2, 4.4, 4.4);
+      }
+    }
   }
 
   // ---- 4. 成长任务 ----
@@ -3338,22 +3609,22 @@ export class UIController {
           <div class="guide-hero-pic">${getGuidePortraitSvg(54)}</div>
           <div>
             <div class="guide-hero-title">30 秒看懂《烽火部落》怎么玩！</div>
-            <div class="guide-hero-sub">就算从来没玩过《部落冲突》和《金铲铲》，照着下面 3 步循环走就能轻松玩转 5 级霓虹王城！</div>
+            <div class="guide-hero-sub">就算从来没玩过建城攻防或自走棋羁绊，照着下面 3 步循环走就能轻松玩转 5 级霓虹王城！</div>
           </div>
         </div>
         <div class="guide-loop-grid">
           <div class="p-card guide-step-card">
-            <div class="guide-step-num">第 1 步 · 建家产资源</div>
+            <div class="guide-step-num">${getIconSvg('gold', 15)} 第 1 步 · 建家产资源</div>
             <div class="item-desc">建起<b>金矿</b>和<b>圣水收集井</b>，平时上线点泡泡一键收菜；攒够金币就升级中央<b>大本营</b>解锁新炮塔和更多英雄上阵位。</div>
             <button type="button" class="game-btn btn-green btn-xs" data-action="guideJump" data-jump="openShopResource">打开建造商店</button>
           </div>
           <div class="p-card guide-step-card">
-            <div class="guide-step-num">第 2 步 · 练兵招英雄</div>
+            <div class="guide-step-num">${getIconSvg('tavern', 15)} 第 2 步 · 练兵招英雄</div>
             <div class="item-desc">去<b>兵营</b>一键招满部落小兵；去<b>英雄酒馆</b>刷牌招募 20 位 3D 赛博英雄，凑同羁绊触发特效，3 张同名自动升 2★/3★！</div>
             <button type="button" class="game-btn btn-amber btn-xs" data-action="guideJump" data-jump="openTavern">打开英雄酒馆</button>
           </div>
           <div class="p-card guide-step-card">
-            <div class="guide-step-num">第 3 步 · 攻城抢战利品</div>
+            <div class="guide-step-num">${getIconSvg('swords', 15)} 第 3 步 · 攻城抢战利品</div>
             <div class="item-desc">点左下<b>进攻！</b>打 12 关战役或随机掠夺，抢回大把金币、圣水、芯片与首领经验，回城继续扩建变强！</div>
             <button type="button" class="game-btn btn-red btn-xs" data-action="guideJump" data-jump="openCampaign">打开出征地图</button>
           </div>
@@ -3688,6 +3959,9 @@ export class UIController {
         break;
       case 'quickTrain':
         this.actions.onQuickTrain();
+        break;
+      case 'instantFillArmy':
+        this.actions.onInstantFillArmy?.();
         break;
       case 'trainTroop':
         this.actions.onTrainTroop(btn.getAttribute('data-troop'), Number(btn.getAttribute('data-count') || 1));
