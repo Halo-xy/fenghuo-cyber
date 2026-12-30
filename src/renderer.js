@@ -931,21 +931,27 @@ export class GameRenderer {
     const startSc = this.gridToScreen(fromGx, fromGy);
     const tx = typeof targetSx === 'number' ? targetSx : this.viewW - 140;
     const ty = typeof targetSy === 'number' ? targetSy : 30;
-    const n = Math.max(2, Math.min(10, Math.floor(count || 6)));
+    // v17.2 同屏飘飞金币/圣水上限严格控在 10 颗，电脑与手机一样清透绝不糊战场！
+    const maxTokens = 10;
+    const n = Math.max(1, Math.min(4, Math.floor(count || 4)));
+    if (this._flyTokens.length + n > maxTokens) {
+      const overflow = this._flyTokens.length + n - maxTokens;
+      this._flyTokens.splice(0, Math.min(this._flyTokens.length, overflow));
+    }
     for (let i = 0; i < n; i++) {
       const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
-      const spread = 18 + Math.random() * 24;
+      const spread = 14 + Math.random() * 18;
       this._flyTokens.push({
         kind,
         sx0: startSc.sx,
-        sy0: startSc.sy - 26,
+        sy0: startSc.sy - 24,
         mx: startSc.sx + Math.cos(ang) * spread,
-        my: startSc.sy - 46 + Math.sin(ang) * spread * 0.65,
+        my: startSc.sy - 40 + Math.sin(ang) * spread * 0.65,
         tx,
         ty,
-        delay: i * 0.045,
+        delay: i * 0.04,
         t: 0,
-        dur: 0.62 + Math.random() * 0.14,
+        dur: 0.56 + Math.random() * 0.12,
       });
     }
   }
@@ -968,8 +974,7 @@ export class GameRenderer {
       const x = (1 - flyP) * (tk.sx0 + (tk.mx - tk.sx0) * e) + flyP * tk.tx;
       const y = (1 - flyP) * (tk.sy0 + (tk.my - tk.sy0) * e) + flyP * tk.ty - Math.sin(flyP * Math.PI) * 34;
       const scale = p > 0.85 ? 1 - ((p - 0.85) / 0.15) * 0.4 : 0.75 + 0.35 * Math.sin(Math.min(1, p * 3) * Math.PI * 0.5);
-      const mobileLootScale = this.viewH < 460 ? 0.58 : 1.0;
-      const r = 7.2 * scale * mobileLootScale;
+      const r = (this.viewH < 460 ? 3.8 : 4.6) * scale;
 
       ctx.save();
       ctx.translate(x, y);
@@ -2622,36 +2627,36 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // v17.1 BOSS 霸体旋转红金符文光环（放大加亮，在亮银城墙内一眼压迫感拉满！）+ 地面范围重击红圈预警
+    // v17.2 BOSS 霸体旋转红金符文光环（再度放大提亮，在亮银 5 级城墙内压迫感爆表、绝不被压没！）+ 地面范围重击红圈预警
     if (!isVillagePatrol && u.isBoss) {
-      const bPulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 4.8);
+      const bPulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 5.0);
       ctx.save();
-      const auraG = ctx.createRadialGradient(pos.wx, pos.wy + 2, drawW * 0.12, pos.wx, pos.wy + 2, drawW * 0.74);
-      auraG.addColorStop(0, 'rgba(220, 38, 38, 0.38)');
-      auraG.addColorStop(0.65, 'rgba(245, 158, 11, 0.22)');
+      const auraG = ctx.createRadialGradient(pos.wx, pos.wy + 2, drawW * 0.12, pos.wx, pos.wy + 2, drawW * 0.90);
+      auraG.addColorStop(0, 'rgba(239, 68, 68, 0.48)');
+      auraG.addColorStop(0.55, 'rgba(245, 158, 11, 0.30)');
       auraG.addColorStop(1, 'rgba(220, 38, 38, 0)');
       ctx.fillStyle = auraG;
       ctx.beginPath();
-      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.74, drawW * 0.33, 0, 0, Math.PI * 2);
+      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.90, drawW * 0.40, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#ef4444';
-      ctx.shadowColor = '#dc2626';
-      ctx.shadowBlur = 10;
-      ctx.globalAlpha = 0.78 + 0.20 * bPulse;
-      ctx.lineWidth = 3.8;
-      ctx.setLineDash([12, 6]);
+      ctx.strokeStyle = '#ff2e2e';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 14;
+      ctx.globalAlpha = 0.84 + 0.16 * bPulse;
+      ctx.lineWidth = 4.4;
+      ctx.setLineDash([14, 6]);
       ctx.beginPath();
-      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.70, drawW * 0.31, 0, this._elapsedSec * 1.5, this._elapsedSec * 1.5 + Math.PI * 2);
+      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.86, drawW * 0.38, 0, this._elapsedSec * 1.6, this._elapsedSec * 1.6 + Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = '#fde047';
-      ctx.shadowColor = '#f59e0b';
-      ctx.shadowBlur = 8;
-      ctx.globalAlpha = 0.88;
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#fef08a';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 10;
+      ctx.globalAlpha = 0.94;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.52, drawW * 0.23, 0, -this._elapsedSec * 2.2, -this._elapsedSec * 2.2 + Math.PI * 1.6);
+      ctx.ellipse(pos.wx, pos.wy + 2, drawW * 0.64, drawW * 0.28, 0, -this._elapsedSec * 2.3, -this._elapsedSec * 2.3 + Math.PI * 1.65);
       ctx.stroke();
       ctx.restore();
 
@@ -4368,29 +4373,34 @@ export class GameRenderer {
         ctx.translate(bounce, 0);
         if (isImm) {
           ctx.shadowColor = '#ef4444';
-          ctx.shadowBlur = 14;
-          ctx.fillStyle = `rgba(239, 68, 68, ${(0.84 + 0.16 * wpulse).toFixed(3)})`;
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2.6;
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = `rgba(239, 68, 68, ${(0.88 + 0.12 * wpulse).toFixed(3)})`;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.moveTo(26, 0);
-          ctx.lineTo(-14, -18);
+          ctx.moveTo(28, 0);
+          ctx.lineTo(-14, -19);
           ctx.lineTo(-6, 0);
-          ctx.lineTo(-14, 18);
+          ctx.lineTo(-14, 19);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
         } else {
-          // 下一波待进攻方向虚线预览箭头
-          ctx.strokeStyle = `rgba(251, 146, 60, ${(0.55 + 0.25 * wpulse).toFixed(3)})`;
-          ctx.lineWidth = 2.4;
+          // 下一波待进攻方向虚线预览箭头（白红双色高辨识度）
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 3.2;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
-          ctx.moveTo(20, 0);
-          ctx.lineTo(-10, -13);
+          ctx.moveTo(22, 0);
+          ctx.lineTo(-10, -14);
           ctx.lineTo(-4, 0);
-          ctx.lineTo(-10, 13);
+          ctx.lineTo(-10, 14);
           ctx.closePath();
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${(0.75 + 0.22 * wpulse).toFixed(3)})`;
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 2.0;
           ctx.stroke();
           ctx.setLineDash([]);
         }
@@ -4408,26 +4418,26 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // v17.1 守城暗蓝黄昏警戒氛围 + 四周柔和红警边缘微脉动（与平时晴天建城形成强烈戏剧反差！）
-    if (snapshot.mode === 'defense') {
-      const alertPulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 3.4);
+    // v17.2 守城强沉浸暗蓝黄昏警戒氛围（overlay 0.24~0.28）+ 四周明显红色警戒边缘脉动（0.22~0.34）！
+    if (snapshot.mode === 'defense' && this.viewW > 0 && this.viewH > 0) {
+      const alertPulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 3.8);
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
       const duskGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
-      duskGrad.addColorStop(0, 'rgba(10, 20, 56, 0.34)');
-      duskGrad.addColorStop(0.55, 'rgba(15, 23, 52, 0.22)');
-      duskGrad.addColorStop(1, 'rgba(30, 16, 46, 0.30)');
+      duskGrad.addColorStop(0, 'rgba(8, 18, 54, 0.34)');
+      duskGrad.addColorStop(0.5, 'rgba(12, 22, 56, 0.26)');
+      duskGrad.addColorStop(1, 'rgba(26, 12, 42, 0.32)');
       ctx.fillStyle = duskGrad;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
-      const vg = ctx.createRadialGradient(this.viewW * 0.5, this.viewH * 0.5, this.viewH * 0.26, this.viewW * 0.5, this.viewH * 0.5, this.viewW * 0.66);
+      const vg = ctx.createRadialGradient(this.viewW * 0.5, this.viewH * 0.5, this.viewH * 0.24, this.viewW * 0.5, this.viewH * 0.5, this.viewW * 0.64);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(0.75, `rgba(220, 38, 38, ${(0.07 + 0.06 * alertPulse).toFixed(3)})`);
-      vg.addColorStop(1, `rgba(239, 68, 68, ${(0.18 + 0.11 * alertPulse).toFixed(3)})`);
+      vg.addColorStop(0.70, `rgba(220, 38, 38, ${(0.10 + 0.08 * alertPulse).toFixed(3)})`);
+      vg.addColorStop(1, `rgba(239, 68, 68, ${(0.23 + 0.11 * alertPulse).toFixed(3)})`);
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.restore();
     }
-    if ((this._ultSpotlightTimer || 0) > 0) {
+    if ((this._ultSpotlightTimer || 0) > 0 && this.viewW > 0 && this.viewH > 0) {
       const k = clamp(this._ultSpotlightTimer / 0.20, 0, 1);
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
@@ -4651,11 +4661,13 @@ export class GameRenderer {
 
   _drawBattleEffects(ctx, effects) {
     for (const ef of effects) {
-      const p = clamp((ef.age || 0) / Math.max(0.05, ef.maxAge || 0.5), 0, 1);
+      if (!ef || !Number.isFinite(ef.x) || !Number.isFinite(ef.y)) continue;
+      const p = clamp((ef.age || 0) / Math.max(0.05, Number.isFinite(ef.maxAge) && ef.maxAge > 0 ? ef.maxAge : 0.5), 0, 1);
       const alpha = 1 - p;
       const pos = gridToWorld(ef.x, ef.y);
+      if (!Number.isFinite(pos.wx) || !Number.isFinite(pos.wy)) continue;
       const col = ef.color || '#22d3ee';
-      const baseR = (ef.radius || 1) * 32;
+      const baseR = (Number.isFinite(ef.radius) && ef.radius > 0 ? ef.radius : 1) * 32;
 
       ctx.save();
       if (ef.kind === 'chainLightning' && Array.isArray(ef.points) && ef.points.length >= 2) {
@@ -4720,7 +4732,7 @@ export class GameRenderer {
         // 2. 通透橙金爆炸火球（v17.1 提亮扩焰更有建筑爆破爽感，仍保持中心通透不糊脸）
         if (p < 0.72) {
           const fp = p / 0.72;
-          const fr = r * (0.36 + Math.sin(fp * Math.PI) * 0.44);
+          const fr = Math.max(2, r * (0.36 + Math.sin(fp * Math.PI) * 0.44));
           const fGrad = ctx.createRadialGradient(pos.wx, pos.wy - 8, 1, pos.wx, pos.wy - 8, fr);
           fGrad.addColorStop(0, '#ffffff');
           fGrad.addColorStop(0.38, '#fef08a');

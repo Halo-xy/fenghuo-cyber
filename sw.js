@@ -4,7 +4,7 @@
  * - 静态图片（WebP / PNG / JSON）：缓存优先 + 后台更新（二次点开秒进城）
  * - 激活时自动清理旧版本缓存，绝不污染玩家本地存档
  */
-const CACHE_VERSION = 'fenghuo-cyber-v17.1';
+const CACHE_VERSION = 'fenghuo-cyber-v17.2';
 const CORE_ASSETS = [
   './',
   './index.html',

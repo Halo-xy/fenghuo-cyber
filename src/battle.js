@@ -1479,6 +1479,7 @@ export class BattleEngine {
   }
 
   _addEffect(kind, x, y, color, maxAge, radius, extra = null) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     if (this.effects.length >= 180) {
       this.effects.shift();
     }
@@ -1489,9 +1490,9 @@ export class BattleEngine {
       y,
       color,
       age: 0,
-      maxAge,
+      maxAge: Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 0.5,
     };
-    if (radius !== undefined) eff.radius = radius;
+    if (Number.isFinite(radius) && radius > 0) eff.radius = radius;
     if (extra && typeof extra === 'object') {
       Object.assign(eff, extra);
     }
@@ -2849,10 +2850,13 @@ export class BattleEngine {
     hero.attackTimer = Math.max(hero.attackTimer, 0.28);
 
     const isArena = this.mode === 'arena';
+    const isDefense = this.mode === 'defense';
+    const unitOnlyTarget = isArena || isDefense;
     const power = hero._skillPower * dmgMult;
     const rMult = hero._skillRadiusMult || 1.0;
-    const tx = enemyUnit ? enemyUnit.x : targetBuilding ? targetBuilding.cx : hero.x + Math.cos(hero.facing) * 2;
-    const ty = enemyUnit ? enemyUnit.y : targetBuilding ? targetBuilding.cy : hero.y + Math.sin(hero.facing) * 2;
+    const face = Number.isFinite(hero.facing) ? hero.facing : 0;
+    const tx = enemyUnit ? enemyUnit.x : targetBuilding ? (targetBuilding.cx ?? targetBuilding.x) : hero.x + Math.cos(face) * 2;
+    const ty = enemyUnit ? enemyUnit.y : targetBuilding ? (targetBuilding.cy ?? targetBuilding.y) : hero.y + Math.sin(face) * 2;
 
     if (hero.isClone) {
       this._addFloatingText(hero.x, hero.y - 0.52, `残影·${hero.skillName}`, '#22d3ee', 0.85);
@@ -2864,7 +2868,7 @@ export class BattleEngine {
 
     const applyHitAt = (unitOrBld, dmg, { trueDamage = false, stunSec = 0, slowSec = 0, shredSec = 0 } = {}) => {
       if (!unitOrBld) return;
-      const isUnitTarget = isArena || Boolean(unitOrBld.isMonster || unitOrBld.team === 'enemy');
+      const isUnitTarget = unitOnlyTarget || Boolean(unitOrBld.isMonster || unitOrBld.team === 'enemy');
       if (isUnitTarget) {
         this._damageTroop(unitOrBld, dmg, hero, trueDamage);
         if (stunSec > 0 && unitOrBld.hp > 0) {
@@ -2888,7 +2892,7 @@ export class BattleEngine {
     };
 
     const getTargetsInRadius = (cx, cy, radius) => {
-      if (isArena) {
+      if (unitOnlyTarget) {
         return this.troops.filter(
           (u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0 && Math.hypot(u.x - cx, u.y - cy) <= radius
         );
@@ -2967,7 +2971,7 @@ export class BattleEngine {
 
       case 'vayne': {
         // 【圣银激光弩】：战术侧闪 + 三连穿透圣银激光真伤
-        const perp = hero.facing + (this._nextUid % 2 === 0 ? Math.PI / 2 : -Math.PI / 2);
+        const perp = face + (this._nextUid % 2 === 0 ? Math.PI / 2 : -Math.PI / 2);
         const dashDist = isArena ? 0.55 : 0.72;
         const nx = hero.x + Math.cos(perp) * dashDist;
         const ny = hero.y + Math.sin(perp) * dashDist;
@@ -2983,7 +2987,7 @@ export class BattleEngine {
         for (let bIdx = 0; bIdx < 3; bIdx++) {
           this._scheduleAction(bIdx * 0.11, () => {
             if (hero.state === 'dead' || hero.hp <= 0 || this.finished) return;
-            const curTarget = isArena
+            const curTarget = unitOnlyTarget
               ? this._findAliveTroop(enemyUnit ? enemyUnit.id : '') ||
                 this.troops.find((u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0)
               : (enemyUnit ? this._findAliveTroop(enemyUnit.id) : null) ||
@@ -2991,7 +2995,7 @@ export class BattleEngine {
             if (!curTarget) return;
             const ex = curTarget.cx !== undefined ? curTarget.cx : curTarget.x;
             const ey = curTarget.cy !== undefined ? curTarget.cy : curTarget.y;
-            const bonusTrue = (curTarget.maxHp || 300) * (isArena || curTarget.isMonster ? 0.06 : 0.045);
+            const bonusTrue = (curTarget.maxHp || 300) * (unitOnlyTarget || curTarget.isMonster ? 0.06 : 0.045);
             applyHitAt(curTarget, boltDmg + bonusTrue, { trueDamage: true });
             this._addEffect('silverLaser', ex, ey, '#38bdf8', 0.32, 0.4, {
               startX: hero.x,
@@ -3025,7 +3029,7 @@ export class BattleEngine {
         hero.overchargeTimer = 5.8;
         const jumps = hero.star >= 3 ? 4 : 3;
         const chainDmg = power * 0.85;
-        if (isArena) {
+        if (unitOnlyTarget) {
           this._chainArenaLightning(hero, enemyUnit, chainDmg, jumps);
         } else {
           this._chainBuildingLightning(hero, enemyUnit || targetBuilding, chainDmg, jumps);
@@ -3171,7 +3175,7 @@ export class BattleEngine {
       case 'shaco': {
         // 【故障背刺】：跃墙闪现至最近防御炮台（或主目标）背后爆发高额暴击！
         const defTarget =
-          (!isArena && this.buildings
+          (!unitOnlyTarget && this.buildings
             .filter((b) => !b.destroyed && b.isDefense)
             .sort((a, b) => Math.hypot(a.cx - hero.x, a.cy - hero.y) - Math.hypot(b.cx - hero.x, b.cy - hero.y))[0]) ||
           enemyUnit ||
@@ -3200,7 +3204,7 @@ export class BattleEngine {
       case 'veigar': {
         // 【超频暗黑流星】：锁定高血量防塔/目标连降 3 枚像素流星（对防塔额外 35% 真伤！）
         const highTarget =
-          (!isArena && this.buildings
+          (!unitOnlyTarget && this.buildings
             .filter((b) => !b.destroyed && b.isDefense)
             .sort((a, b) => b.hp - a.hp)[0]) ||
           enemyUnit ||
@@ -3215,7 +3219,7 @@ export class BattleEngine {
             const oy = my + (k === 1 ? -0.35 : 0.25);
             const hits = getTargetsInRadius(ox, oy, rad);
             for (const hObj of hits) {
-              const vsDefBonus = !isArena && hObj.isDefense ? 1.35 : 1.0;
+              const vsDefBonus = !unitOnlyTarget && hObj.isDefense ? 1.35 : 1.0;
               applyHitAt(hObj, power * 0.62 * vsDefBonus, { trueDamage: Boolean(hObj.isDefense) });
             }
             this._addEffect('pixelSlam', ox, oy, '#8b5cf6', 0.55, rad);
@@ -3269,9 +3273,9 @@ export class BattleEngine {
             const proj = dx * ux + dy * uy;
             const perp = Math.abs(-dx * uy + dy * ux);
             if (proj >= -0.4 && proj <= len + 0.6 && perp <= 1.55 * rMult) {
-              const wasAlive = c.isMonster || isArena ? c.hp > 0 : !c.destroyed;
+              const wasAlive = c.isMonster || unitOnlyTarget ? c.hp > 0 : !c.destroyed;
               applyHitAt(c, power * (isReturn ? 0.88 : 0.96));
-              const nowDead = c.isMonster || isArena ? c.hp <= 0 : c.destroyed;
+              const nowDead = c.isMonster || unitOnlyTarget ? c.hp <= 0 : c.destroyed;
               if (wasAlive && nowDead) bountyDrops += 1;
             }
           }
@@ -3323,7 +3327,7 @@ export class BattleEngine {
       case 'zed': {
         // 【全息瞬影斩】：全息影分身切入敌方核心防塔双段十字爆斩并高额吸血！
         const coreTarget =
-          (!isArena && this.buildings
+          (!unitOnlyTarget && this.buildings
             .filter((b) => !b.destroyed && b.isDefense)
             .sort((a, b) => Math.hypot(a.cx - hero.x, a.cy - hero.y) - Math.hypot(b.cx - hero.x, b.cy - hero.y))[0]) ||
           enemyUnit ||
@@ -3356,7 +3360,7 @@ export class BattleEngine {
       case 'aphelios': {
         // 【月影轨道齐射】：发射多枚跟踪星月导弹覆盖打击范围内全部防塔与守军！
         const maxMissiles = 3 + hero.star;
-        const pool = isArena
+        const pool = unitOnlyTarget
           ? this.troops.filter((u) => u.team !== hero.team && u.state !== 'dead' && u.hp > 0)
           : [
               ...this.buildings.filter((b) => !b.destroyed && b.isDefense),
@@ -3420,7 +3424,7 @@ export class BattleEngine {
         // 【次元裂隙穿梭】：瞬移规避炮火并开启裂隙倾泻 5 波紫蓝星光轰炸！
         hero._auroraPhaseTimer = 1.8;
         this._grantShield(hero, hero._baseShieldStat * 0.95);
-        const sideAng = hero.facing + Math.PI * 0.55;
+        const sideAng = face + Math.PI * 0.55;
         const nx = clamp(hero.x + Math.cos(sideAng) * 1.15, isArena ? 0.35 : -0.6, isArena ? ARENA_COLS - 0.35 : GRID_SIZE + 0.6);
         const ny = clamp(hero.y + Math.sin(sideAng) * 1.15, isArena ? 0.35 : -0.6, isArena ? ARENA_ROWS - 0.35 : GRID_SIZE + 0.6);
         if (isArena || !this._isPointInsideSolidBuilding(nx, ny, 0.1)) {
@@ -3467,7 +3471,7 @@ export class BattleEngine {
       if (!cur || cur.state === 'dead' || cur.hp <= 0 || visited.has(cur.id)) {
         // 找下一个最近的未电击敌方英雄
         let nextBest = null;
-        let bestD = 3.2;
+        let bestD = this.mode === 'defense' ? 4.8 : 3.2;
         for (const cand of this.troops) {
           if (cand.team === attacker.team || cand.state === 'dead' || cand.hp <= 0 || visited.has(cand.id)) {
             continue;
@@ -3495,6 +3499,10 @@ export class BattleEngine {
   }
 
   _chainBuildingLightning(attacker, firstTarget, dmg, maxTargets) {
+    if (this.mode === 'defense') {
+      this._chainArenaLightning(attacker, firstTarget, dmg, maxTargets);
+      return;
+    }
     const visited = new Set();
     const points = [{ x: attacker.x, y: attacker.y }];
     let cur = firstTarget;
@@ -3502,10 +3510,11 @@ export class BattleEngine {
     let curY = attacker.y;
 
     for (let step = 0; step < maxTargets; step++) {
+      const curIsUnit = Boolean(cur && (cur.isMonster || cur.team === 'enemy'));
       const invalidCur =
         !cur ||
         visited.has(cur.id) ||
-        (cur.isMonster ? cur.state === 'dead' || cur.hp <= 0 : cur.destroyed);
+        (curIsUnit ? cur.state === 'dead' || cur.hp <= 0 : cur.destroyed);
       if (invalidCur) {
         let nextBest = null;
         let bestD = 4.6;
@@ -3532,7 +3541,7 @@ export class BattleEngine {
       const tx = cur.cx !== undefined ? cur.cx : cur.x;
       const ty = cur.cy !== undefined ? cur.cy : cur.y;
       points.push({ x: tx, y: ty });
-      if (cur.isMonster) {
+      if (cur.isMonster || cur.team === 'enemy') {
         this._damageTroop(cur, dmg * Math.pow(0.85, step), attacker);
       } else {
         this._damageBuilding(cur, dmg * Math.pow(0.85, step), attacker);
@@ -4787,7 +4796,7 @@ export class BattleEngine {
   }
 
   _damageBuilding(b, rawDamage, attacker = null) {
-    if (!b || b.destroyed || rawDamage <= 0) return;
+    if (!b || b.destroyed || rawDamage <= 0 || !Number.isFinite(b.cx) || !Number.isFinite(b.cy)) return;
 
     const shredMult = (b.armorShredTimer || 0) > 0 ? 1.32 : 1.0;
     let dmg = Math.max(1, rawDamage * shredMult);
@@ -5089,20 +5098,22 @@ export class BattleEngine {
       return;
     }
 
-    // 我方远程兵 / 英雄射向建筑或敌方守城怪物的弹道
+    // 我方远程兵 / 英雄射向建筑或敌方守城怪物（或守城模式来袭敌军）的弹道
     if (p._fromTroop) {
       if (p.splash > 0) {
-        for (const b of this.buildings) {
-          if (b.destroyed) continue;
-          if (closestPointOnBuilding(p.targetX, p.targetY, b).dist <= p.splash) {
-            this._damageBuilding(b, p.damage, attacker);
-            if (p._stunSec && b.isDefense && !b.destroyed) {
-              b.stunTimer = Math.max(b.stunTimer, p._stunSec);
+        if (this.mode !== 'defense') {
+          for (const b of this.buildings) {
+            if (b.destroyed) continue;
+            if (closestPointOnBuilding(p.targetX, p.targetY, b).dist <= p.splash) {
+              this._damageBuilding(b, p.damage, attacker);
+              if (p._stunSec && b.isDefense && !b.destroyed) {
+                b.stunTimer = Math.max(b.stunTimer, p._stunSec);
+              }
             }
           }
         }
         for (const m of this.troops) {
-          if (m.team !== 'enemy' || !m.isMonster || m.state === 'dead' || m.hp <= 0) continue;
+          if (m.team !== 'enemy' || (this.mode !== 'defense' && !m.isMonster) || m.state === 'dead' || m.hp <= 0) continue;
           if (Math.hypot(m.x - p.targetX, m.y - p.targetY) <= p.splash) {
             this._damageTroop(m, p.damage, attacker);
             if (p._stunSec && m.hp > 0) {

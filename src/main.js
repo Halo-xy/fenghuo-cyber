@@ -2768,7 +2768,7 @@ const actions = {
     if (!app.battle || app.battle.mode !== 'defense') return;
     const next = app.battle.toggleDefenseAutoUlt();
     audio.play('tap');
-    app.ui.showToast(next ? '已开启满怒 2.5s 自动兜底释放大招' : '已切换为纯手动释放英雄大招', 'info');
+    app.ui.showToast(next ? '已开启满怒 0.9s 自动兜底释放大招' : '已切换为纯手动释放英雄大招', 'info');
     app.ui.updateBattleHud(app.battle.getSnapshot(), app.selectedBattleCard);
   },
 
