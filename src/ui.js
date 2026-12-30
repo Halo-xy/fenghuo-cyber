@@ -716,6 +716,8 @@ export class UIController {
     if (this.el.starupCeremony) {
       if (this._starupTimer) clearTimeout(this._starupTimer);
       this.el.starupCeremony.innerHTML = `
+        <div class="suc-rays" aria-hidden="true"></div>
+        <div class="suc-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="suc-burst ${isMax ? 'is-tier3' : ''}">
           <div class="suc-shockwave"></div>
           <div class="suc-badge">${isMax ? '👑 终极三星觉醒！' : '⚡ 三合一升星突破！'}</div>
@@ -2185,8 +2187,9 @@ export class UIController {
               <span class="card-count">${e.count > 0 ? starString(e.star) : (isDead ? '阵亡' : '在战')}</span>
               ${isUltNear ? '<span class="live-ult-tag">大招!</span>' : ''}
               <span class="card-avatar">${getHeroPortraitSvg(e.id, 46)}</span>
-              ${live ? `<span class="live-hero-bars"><span class="lhb-track"><i class="lhb-hp" style="width:${hpPct.toFixed(0)}%"></i></span><span class="lhb-track"><i class="lhb-mp" style="width:${mpPct.toFixed(0)}%"></i></span></span>` : ''}
-              <span class="card-name">${escapeHtml(label)}</span>
+              ${live
+                ? `<span class="live-card-footer"><span class="card-name">${escapeHtml(label)}</span><span class="live-hero-bars"><span class="lhb-track"><i class="lhb-hp" style="width:${hpPct.toFixed(0)}%"></i></span><span class="lhb-track"><i class="lhb-mp" style="width:${mpPct.toFixed(0)}%"></i></span></span></span>`
+                : `<span class="card-name">${escapeHtml(label)}</span>`}
             </button>
           `;
         }

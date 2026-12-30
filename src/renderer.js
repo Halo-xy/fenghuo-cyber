@@ -4418,21 +4418,21 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // v17.2 守城强沉浸暗蓝黄昏警戒氛围（overlay 0.24~0.28）+ 四周明显红色警戒边缘脉动（0.22~0.34）！
+    // v17.3 守城强沉浸暗蓝黄昏警戒氛围（再提 20% 存在感）+ 四周更醒目红警呼吸边缘！
     if (snapshot.mode === 'defense' && this.viewW > 0 && this.viewH > 0) {
       const alertPulse = 0.5 + 0.5 * Math.sin(this._elapsedSec * 3.8);
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
       const duskGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
-      duskGrad.addColorStop(0, 'rgba(8, 18, 54, 0.34)');
-      duskGrad.addColorStop(0.5, 'rgba(12, 22, 56, 0.26)');
-      duskGrad.addColorStop(1, 'rgba(26, 12, 42, 0.32)');
+      duskGrad.addColorStop(0, 'rgba(6, 15, 48, 0.41)');
+      duskGrad.addColorStop(0.5, 'rgba(10, 19, 52, 0.31)');
+      duskGrad.addColorStop(1, 'rgba(24, 10, 38, 0.38)');
       ctx.fillStyle = duskGrad;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
-      const vg = ctx.createRadialGradient(this.viewW * 0.5, this.viewH * 0.5, this.viewH * 0.24, this.viewW * 0.5, this.viewH * 0.5, this.viewW * 0.64);
+      const vg = ctx.createRadialGradient(this.viewW * 0.5, this.viewH * 0.5, this.viewH * 0.22, this.viewW * 0.5, this.viewH * 0.5, this.viewW * 0.62);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(0.70, `rgba(220, 38, 38, ${(0.10 + 0.08 * alertPulse).toFixed(3)})`);
-      vg.addColorStop(1, `rgba(239, 68, 68, ${(0.23 + 0.11 * alertPulse).toFixed(3)})`);
+      vg.addColorStop(0.66, `rgba(220, 38, 38, ${(0.13 + 0.10 * alertPulse).toFixed(3)})`);
+      vg.addColorStop(1, `rgba(239, 68, 68, ${(0.29 + 0.14 * alertPulse).toFixed(3)})`);
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.restore();
@@ -4449,8 +4449,8 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 屏幕层：重大战报防重叠专属队列（屏幕中上方，同时最多 2 条）+ 战利品飞币粒子
-    this._drawBattleMajorFloatingQueue(ctx, snapshot.floatingTexts || []);
+    // 屏幕层：重大战报防重叠专属队列（屏幕中上方，同时最多 2 条，强制按 dpr 缩放对齐 CSS 居中！）+ 战利品飞币粒子
+    this._drawBattleMajorFloatingQueue(ctx, snapshot.floatingTexts || [], Boolean(snapshot.bossInfo));
     this._updateAndDrawFlyTokens(ctx, dt);
   }
 
@@ -4840,32 +4840,36 @@ export class GameRenderer {
     }
   }
 
-  _drawBattleMajorFloatingQueue(ctx, texts) {
+  _drawBattleMajorFloatingQueue(ctx, texts, hasBossBar = false) {
     // 轨道 2（屏幕空间中上方专属队列）：重大战报（首星/摧毁大本营/英雄大招/击破首领）
-    // 同时最多显示 2 条，垂直严格拉开 36px 间距，彻底告别与地图小数字互相压边！
+    // v17.3 补齐 ctx.scale(this.dpr, this.dpr)，彻底修复高分手机横屏漂移到左上角盖住资源栏！
     const majors = texts.filter((ft) => ft.isMajor).slice(-2);
-    if (majors.length === 0) return;
+    if (majors.length === 0 || this.viewW <= 0 || this.viewH <= 0) return;
 
+    const isCompact = this.viewH < 460;
     const baseX = this.viewW * 0.5;
-    const baseY = this.viewH < 430 ? 74 : 96;
-    const rowGap = 36;
+    const baseY = isCompact ? (hasBossBar ? 108 : 56) : (hasBossBar ? 128 : 94);
+    const rowGap = isCompact ? 28 : 34;
 
     ctx.save();
+    ctx.scale(this.dpr, this.dpr);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.font = isCompact
+      ? '900 12.5px "PingFang SC", "Microsoft YaHei", sans-serif'
+      : '900 14px "PingFang SC", "Microsoft YaHei", sans-serif';
 
     for (let idx = 0; idx < majors.length; idx++) {
       const ft = majors[idx];
       const p = clamp((ft.age || 0) / Math.max(0.1, ft.maxAge || 1.25), 0, 1);
       const enterScale = p < 0.14 ? 0.86 + (p / 0.14) * 0.14 : 1;
       const alpha = p < 0.76 ? 1 : (1 - p) / 0.24;
-      const slideUp = p * 10;
+      const slideUp = p * 8;
       const cy = baseY + idx * rowGap - slideUp;
       const label = ft.text || '';
-      const textW = Math.min(this.viewW * 0.76, ctx.measureText(label).width);
-      const pillW = textW + 28;
-      const pillH = 27;
+      const textW = Math.min(this.viewW * 0.62, ctx.measureText(label).width);
+      const pillW = textW + (isCompact ? 22 : 28);
+      const pillH = isCompact ? 23 : 27;
       const accent = ft.color || '#fbbf24';
 
       ctx.save();

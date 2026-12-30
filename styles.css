@@ -10554,27 +10554,35 @@ body.theme-clan-3 .def-meter-val {
   flex-shrink: 0 !important;
 }
 
-/* 6. v17.2 已上阵英雄 5.5px 粗血怒条下移紧贴名字条绝不挡脸 + 满怒金标留在卡内绝不外溢截断 + 流光斜切大招 Cut-in！ */
-body.theme-clan-3 .deploy-card.is-live-deployed {
+/* 6. v17.3 已上阵英雄卡：头像满占上部 68%~70% 完整人脸 + 名字与紧凑 3.5px 血怒条打包沉底贴牢最下沿（PC+手机横屏零黑洞零挡脸！） */
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed {
   opacity: 1 !important;
   filter: none !important;
   border-color: #38bdf8 !important;
   box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.25);
-  min-height: 82px !important;
-  padding: 16px 4px 26px !important;
-}
-body.theme-clan-3 .deploy-card.is-live-deployed .card-avatar {
-  width: 42px !important;
-  height: 36px !important;
-  margin-top: -1px !important;
-  border-radius: 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  padding: 2px 2px 2px !important;
   overflow: hidden !important;
 }
-body.theme-clan-3 .deploy-card.is-live-deployed .card-avatar img {
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .card-avatar {
+  width: 100% !important;
+  height: 55px !important;
+  min-width: 0 !important;
+  min-height: 55px !important;
+  margin: 0 !important;
+  border-radius: 6px 6px 2px 2px !important;
+  overflow: hidden !important;
+  flex: 0 0 auto !important;
+}
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .card-avatar img {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  object-position: center 6% !important;
+  object-position: center 15% !important;
+  transform: none !important;
 }
 body.theme-clan-3 .deploy-card.is-ult-pulse {
   border-color: #facc15 !important;
@@ -10584,14 +10592,14 @@ body.theme-clan-3 .deploy-card.is-ult-pulse {
 .live-ult-tag {
   position: absolute;
   top: auto !important;
-  bottom: 29px !important;
-  right: 3px !important;
+  bottom: 26px !important;
+  right: 2px !important;
   left: auto !important;
   transform: none !important;
-  z-index: 6;
+  z-index: 8;
   padding: 0 4px;
   font-size: 8.5px;
-  line-height: 1.3;
+  line-height: 1.25;
   font-weight: 900;
   border-radius: 4px;
   background: linear-gradient(90deg, #f59e0b, #fde047);
@@ -10599,26 +10607,52 @@ body.theme-clan-3 .deploy-card.is-ult-pulse {
   box-shadow: 0 1px 6px rgba(250, 204, 21, 0.85);
   white-space: nowrap;
 }
-.live-hero-bars {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 13px;
-  z-index: 4;
+.live-card-footer {
+  margin-top: auto;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 1.5px;
-  background: rgba(2, 6, 23, 0.90);
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  padding: 1.5px;
-  border-radius: 4px;
+  align-items: stretch;
+  gap: 1px;
+  padding: 1px 2px 1px;
+  background: rgba(4, 10, 24, 0.94);
+  border-radius: 0 0 6px 6px;
+  z-index: 6;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .live-card-footer .card-name {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  line-height: 1.15 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: none !important;
+  font-size: 9.5px !important;
+  letter-spacing: -0.2px !important;
+  color: #f8fafc !important;
+  text-align: center !important;
+}
+.live-hero-bars {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
 }
 .lhb-track {
   display: block;
   width: 100%;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.16);
+  height: 3.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
 }
 .lhb-hp { display: block; height: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); border-radius: 3px; }
@@ -10911,9 +10945,16 @@ body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-top-left {
   min-width: 0;
 }
 body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-unit-stars {
-  font-size: 9px !important;
-  letter-spacing: -0.5px;
+  font-size: 10px !important;
+  letter-spacing: -0.3px;
   white-space: nowrap;
+  color: #fef08a !important;
+  text-shadow: 0 0 8px rgba(250, 204, 21, 0.92), 0 1px 2px rgba(0, 0, 0, 0.96) !important;
+}
+body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-unit-card.star-3 .hero-unit-stars,
+body.theme-clan-3 .modal-panel.is-tavern-cyber .is-star-3 .hero-unit-stars {
+  color: #fef9c3 !important;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 1), 0 0 4px rgba(254, 240, 138, 0.95), 0 1px 2px rgba(0, 0, 0, 0.98) !important;
 }
 body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-squad-flag,
 body.theme-clan-3 .modal-panel.is-tavern-cyber .hero-bench-flag {
@@ -10932,7 +10973,7 @@ body.theme-clan-3 .modal-panel.is-tavern-cyber .merge-hint-tag {
   white-space: nowrap !important;
 }
 
-/* 8. 高多巴胺三合一升星全屏高光仪式 */
+/* 8. 高多巴胺三合一升星全屏高光仪式（v17.3 柔和旋转放射金光射线 + 环绕金色微粒） */
 .starup-ceremony {
   position: fixed;
   inset: 0;
@@ -10940,11 +10981,54 @@ body.theme-clan-3 .modal-panel.is-tavern-cyber .merge-hint-tag {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(2, 6, 23, 0.86) 66%);
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.28) 0%, rgba(2, 6, 23, 0.86) 66%);
   cursor: pointer;
+  overflow: hidden;
 }
+.suc-rays {
+  position: absolute;
+  width: min(520px, 92vmin);
+  height: min(520px, 92vmin);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.34) 0deg 7deg,
+    rgba(251, 191, 36, 0) 7deg 22.5deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 48%, transparent 74%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 48%, transparent 74%);
+  filter: blur(1px);
+  animation: v17RaysSpin 14s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+.suc-sparkles {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  pointer-events: none;
+  z-index: 1;
+}
+.suc-sparkles i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #fef08a 50%, rgba(251, 191, 36, 0) 100%);
+  box-shadow: 0 0 10px #fde047, 0 0 18px rgba(251, 191, 36, 0.8);
+  animation: v17SparkleFloat 1.5s ease-in-out infinite alternate;
+}
+.suc-sparkles i:nth-child(1) { top: 8%; left: 18%; width: 7px; height: 7px; animation-delay: 0s; }
+.suc-sparkles i:nth-child(2) { top: 14%; right: 14%; width: 5px; height: 5px; animation-delay: 0.25s; }
+.suc-sparkles i:nth-child(3) { top: 44%; left: 3%; width: 8px; height: 8px; animation-delay: 0.45s; }
+.suc-sparkles i:nth-child(4) { top: 38%; right: 4%; width: 6px; height: 6px; animation-delay: 0.15s; }
+.suc-sparkles i:nth-child(5) { bottom: 20%; left: 10%; width: 5px; height: 5px; animation-delay: 0.6s; }
+.suc-sparkles i:nth-child(6) { bottom: 14%; right: 12%; width: 8px; height: 8px; animation-delay: 0.35s; }
+.suc-sparkles i:nth-child(7) { top: 4%; left: 52%; width: 6px; height: 6px; animation-delay: 0.5s; }
+.suc-sparkles i:nth-child(8) { bottom: 5%; left: 48%; width: 5px; height: 5px; animation-delay: 0.2s; }
 .suc-burst {
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11180,13 +11264,22 @@ body.theme-clan-3 .modal-panel.is-tavern-cyber .merge-hint-tag {
   from { transform: scale(2.1); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+@keyframes v17RaysSpin {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(360deg) scale(1); }
+}
+@keyframes v17SparkleFloat {
+  from { transform: translateY(4px) scale(0.75); opacity: 0.45; }
+  to { transform: translateY(-7px) scale(1.25); opacity: 1; }
+}
 
-/* 手机横屏紧凑适配 v17.2（饱满进度条 + 缩小右侧大招播报卡 + 攻城卡血怒不挡脸不溢出） */
+/* 手机横屏紧凑适配 v17.3（饱满进度条 + 右侧大招播报限单条更清爽 + 攻城卡头像 68% 血怒贴底零挡脸） */
 @media (orientation: landscape) and (max-height: 460px) {
   .battle-boss-bar { top: 50px; width: min(360px, 60vw); padding: 4px 8px; }
   .boss-bar-avatar { width: 30px; height: 30px; }
   body.theme-clan-3 .battle-tip { bottom: 100px !important; padding: 5px 12px !important; font-size: 11px !important; }
   body.theme-clan-3 .skill-banner-stack { transform: scale(0.84); transform-origin: top right; }
+  body.theme-clan-3 .skill-banner-stack .skill-banner-item:nth-child(n+2) { display: none !important; }
   body.theme-clan-3 .defense-status-bar { padding: 4px 8px !important; gap: 8px !important; }
   .defense-skills-col { min-width: 236px; }
   body.theme-clan-3 .def-meter { min-width: 104px !important; }
@@ -11196,17 +11289,19 @@ body.theme-clan-3 .modal-panel.is-tavern-cyber .merge-hint-tag {
   .def-hero-pic { width: 32px; height: 24px; }
   .def-hero-name { font-size: 8px; max-width: 38px; }
   .def-skill-btn { min-width: 50px; padding: 3px 4px; }
-  body.theme-clan-3 .deploy-card.is-live-deployed { min-height: 74px !important; padding: 15px 3px 23px !important; }
-  body.theme-clan-3 .deploy-card.is-live-deployed .card-avatar { width: 36px !important; height: 30px !important; }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed { padding: 1px 2px 1px !important; }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .card-avatar { width: 100% !important; height: 42px !important; min-width: 0 !important; min-height: 42px !important; margin: 0 !important; }
+  body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .live-card-footer .card-name { font-size: 8.5px !important; line-height: 1.1 !important; }
   body.theme-clan-3 .deploy-card .card-role-tag .role-badge { padding: 0 3px !important; font-size: 8px !important; }
   body.theme-clan-3 .deploy-card .card-count { font-size: 8.5px !important; padding: 0 3px !important; }
-  .live-ult-tag { bottom: 26px !important; font-size: 8px !important; }
-  .lhb-track { height: 4.5px; }
+  .live-ult-tag { bottom: 22px !important; right: 2px !important; font-size: 8px !important; }
+  .lhb-track { height: 3.5px; }
 }
 html.force-landscape .battle-boss-bar { top: 50px; width: min(360px, 56%); padding: 4px 8px; }
 html.force-landscape .boss-bar-avatar { width: 30px; height: 30px; }
 html.force-landscape body.theme-clan-3 .battle-tip { bottom: 100px !important; max-width: min(560px, 84%) !important; padding: 5px 12px !important; font-size: 11px !important; }
 html.force-landscape body.theme-clan-3 .skill-banner-stack { transform: scale(0.84); transform-origin: top right; }
+html.force-landscape body.theme-clan-3 .skill-banner-stack .skill-banner-item:nth-child(n+2) { display: none !important; }
 html.force-landscape body.theme-clan-3 .defense-status-bar { width: fit-content !important; max-width: min(760px, 95%) !important; padding: 4px 8px !important; gap: 8px !important; }
 html.force-landscape .defense-skills-col { min-width: 236px; }
 html.force-landscape body.theme-clan-3 .def-meter { min-width: 104px !important; }
@@ -11216,9 +11311,10 @@ html.force-landscape .def-hero-card { width: 42px; padding: 2px; }
 html.force-landscape .def-hero-pic { width: 32px; height: 24px; }
 html.force-landscape .def-hero-name { font-size: 8px; max-width: 38px; }
 html.force-landscape .def-skill-btn { min-width: 50px; padding: 3px 4px; }
-html.force-landscape body.theme-clan-3 .deploy-card.is-live-deployed { min-height: 74px !important; padding: 15px 3px 23px !important; }
-html.force-landscape body.theme-clan-3 .deploy-card.is-live-deployed .card-avatar { width: 36px !important; height: 30px !important; }
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed { padding: 1px 2px 1px !important; }
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .card-avatar { width: 100% !important; height: 42px !important; min-width: 0 !important; min-height: 42px !important; margin: 0 !important; }
+html.force-landscape body.theme-clan-3 #battle-deploy-cards .deploy-card.is-live-deployed .live-card-footer .card-name { font-size: 8.5px !important; line-height: 1.1 !important; }
 html.force-landscape body.theme-clan-3 .deploy-card .card-role-tag .role-badge { padding: 0 3px !important; font-size: 8px !important; }
 html.force-landscape body.theme-clan-3 .deploy-card .card-count { font-size: 8.5px !important; padding: 0 3px !important; }
-html.force-landscape .live-ult-tag { bottom: 26px !important; font-size: 8px !important; }
-html.force-landscape .lhb-track { height: 4.5px; }
+html.force-landscape .live-ult-tag { bottom: 22px !important; right: 2px !important; font-size: 8px !important; }
+html.force-landscape .lhb-track { height: 3.5px; }
