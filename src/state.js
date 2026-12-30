@@ -2104,6 +2104,49 @@ export function quickTrainPreset(state) {
   return { ok: true, queuedCount, totalCost, breakdown };
 }
 
+// v17.1 预估一键补满常规兵所需圣水与补兵数量（按钮直显费用，杜绝盲扣！）
+export function estimateInstantFillArmyCost(state) {
+  const hasBuiltBarracks = (state.buildings || []).some((b) => b.type === 'barracks' && b.status !== 'building');
+  const cap = getArmyCapacity(state);
+  let freeSpace = Math.max(0, cap - getArmyUsed(state));
+  if (!hasBuiltBarracks || freeSpace <= 0) {
+    return { canFill: false, count: 0, totalCost: 0, affordable: false };
+  }
+  const th = getTHLevel(state);
+  let count = 0;
+  let totalCost = 0;
+  const trySim = (troopId) => {
+    const troop = TROOPS[troopId];
+    if (!troop || th < (troop.unlockTH || 1)) return false;
+    if (freeSpace < troop.housing) return false;
+    freeSpace -= troop.housing;
+    count++;
+    totalCost += troop.trainCostElixir;
+    return true;
+  };
+  if (th >= 2) {
+    const targetWB = Math.max(1, Math.min(3, Math.floor(freeSpace / 18)));
+    for (let i = 0; i < targetWB; i++) {
+      if (!trySim('wallbreaker')) break;
+    }
+  }
+  const cycle = ['barbarian', 'barbarian', 'archer', 'barbarian', 'archer'];
+  let safety = 0;
+  while (freeSpace > 0 && safety < 300) {
+    const tid = cycle[safety % cycle.length];
+    if (!trySim(tid)) {
+      if (!trySim('barbarian')) break;
+    }
+    safety++;
+  }
+  return {
+    canFill: count > 0,
+    count,
+    totalCost,
+    affordable: (state.elixir || 0) >= totalCost && count > 0,
+  };
+}
+
 // v17 随机掠夺快捷补兵：扣除对应圣水立即直接补满常规兵力（免去回兵营点十几次）
 export function instantFillArmyTroops(state) {
   const hasBuiltBarracks = (state.buildings || []).some((b) => b.type === 'barracks' && b.status !== 'building');

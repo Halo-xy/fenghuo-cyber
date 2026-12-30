@@ -928,7 +928,11 @@ export class BattleEngine {
     const dpsScale = isFirstStageRookie ? 0.78 : [0, 1.0, 1.32, 1.72, 2.25, 2.9][th];
     const rewardScale = [0, 1.0, 1.4, 2.0, 2.8, 3.8][th];
 
-    const maxHp = Math.max(40, Math.round((Number(cfg.hp) || 130) * hpScale));
+    // v17.1 显著拉高第 3/6/9/12 关首领 BOSS 坦度（3关~1800 / 6关~2800 / 9关~4000 / 12关终极机甲王~5400 HP），彻底告别 3 秒秒融！
+    const bossHpTable = [0, 1100, 1800, 2800, 4000, 5400];
+    const maxHp = cfg.isBoss
+      ? Math.max(900, bossHpTable[th] || Math.round((Number(cfg.hp) || 460) * hpScale * 2.8))
+      : Math.max(40, Math.round((Number(cfg.hp) || 130) * hpScale));
     const dps = Math.max(6, Number(cfg.dps || 14) * dpsScale);
     const attackRate = Math.max(0.35, Number(cfg.attackRate) || 0.85);
     const bountyGold = Math.max(10, Math.round((Number(cfg.bountyGold) || 45) * rewardScale));
@@ -1140,11 +1144,15 @@ export class BattleEngine {
       this.incomingWarnings = [];
       return;
     }
-    const horizon = this.elapsedSec + 2.6;
+    // v17.1 同时采集 2.6s 内即将刷出的强预警（imminent:true）+ 9.5s 内下一波待进攻方向虚线预览（imminent:false）
+    const imminentHorizon = this.elapsedSec + 2.6;
+    const nextHorizon = this.elapsedSec + 9.5;
     const byEdge = new Map();
     for (const ev of this._pendingSpawns) {
-      if (ev.spawnAt > horizon) break;
+      if (ev.spawnAt > nextHorizon) break;
       const edge = ev.edge || 'top';
+      const inSec = Math.max(0, ev.spawnAt - this.elapsedSec);
+      const isImm = ev.spawnAt <= imminentHorizon;
       const prev = byEdge.get(edge);
       if (!prev) {
         byEdge.set(edge, {
@@ -1152,11 +1160,13 @@ export class BattleEngine {
           gx: ev.gx,
           gy: ev.gy,
           count: 1,
-          inSec: Math.max(0, ev.spawnAt - this.elapsedSec),
+          inSec,
+          imminent: isImm,
         });
       } else {
         prev.count += 1;
-        prev.inSec = Math.min(prev.inSec, Math.max(0, ev.spawnAt - this.elapsedSec));
+        prev.inSec = Math.min(prev.inSec, inSec);
+        if (isImm) prev.imminent = true;
       }
     }
     this.incomingWarnings = Array.from(byEdge.values());
@@ -2264,6 +2274,12 @@ export class BattleEngine {
     if (this.mode === 'arena') {
       this._stepArena(dt);
       return;
+    }
+
+    // 0. v17.1 BOSS 击杀后 1.8s 鎏金凯旋条计时推进
+    if (this._bossDefeatedBanner && this._bossDefeatedBanner.timer > 0) {
+      this._bossDefeatedBanner.timer = Math.max(0, this._bossDefeatedBanner.timer - dt);
+      if (this._bossDefeatedBanner.timer <= 0) this._bossDefeatedBanner = null;
     }
 
     // 1. 防守模式：推进城防技能冷却、超频计时、边缘预警、刷出敌军波次
@@ -5261,7 +5277,14 @@ export class BattleEngine {
       if (t.isMonster && t.team === 'enemy' && !t._bountyAwarded) {
         t._bountyAwarded = true;
         this.monstersKilled += 1;
-        if (t.isBoss) this.bossesKilled += 1;
+        if (t.isBoss) {
+          this.bossesKilled += 1;
+          this._bossDefeatedBanner = {
+            name: t.name || this._bossName || '熔核首领',
+            timer: 1.8,
+            maxTimer: 1.8,
+          };
+        }
         const goldMult = this._hackMods.goldLootMult || 1;
         const bounty = Math.max(0, Math.round((t.bountyGold || 0) * goldMult));
         const xp = Math.max(0, Math.round(t.rewardXp || 0));
@@ -5763,18 +5786,33 @@ export class BattleEngine {
         this.mode === 'defense'
           ? this._pendingSpawns.length + this.troops.filter((u) => u.team === 'enemy' && u.state !== 'dead' && u.hp > 0).length
           : this._pendingSpawns.length + this.troops.length,
-      // v17 BOSS 大血条、已部署英雄实时怒气卡、守城驻防英雄与主动城防技能快照
+      // v17.1 BOSS 大血条（含击杀后 1.8s 鎏金凯旋条「👑 首领已被击溃！」）、已部署英雄实时怒气卡、守城驻防英雄与主动城防技能快照
       bossInfo: (() => {
         const boss = this.troops.find((u) => u.isBoss && u.team === 'enemy' && u.state !== 'dead' && u.hp > 0);
-        if (!boss) return null;
-        return {
-          id: boss.id,
-          name: boss.name || this._bossName || '熔核首领',
-          hp: Math.max(0, Math.round(boss.hp)),
-          maxHp: Math.max(1, Math.round(boss.maxHp)),
-          slamActive: Boolean(boss._slamTelegraph?.active),
-          slamProgress: boss._slamTelegraph?.progress || 0,
-        };
+        if (boss) {
+          return {
+            id: boss.id,
+            name: boss.name || this._bossName || '熔核首领',
+            hp: Math.max(0, Math.round(boss.hp)),
+            maxHp: Math.max(1, Math.round(boss.maxHp)),
+            slamActive: Boolean(boss._slamTelegraph?.active),
+            slamProgress: boss._slamTelegraph?.progress || 0,
+            defeated: false,
+          };
+        }
+        if (this._bossDefeatedBanner && this._bossDefeatedBanner.timer > 0) {
+          return {
+            id: 'boss_defeated',
+            name: this._bossDefeatedBanner.name,
+            hp: 0,
+            maxHp: 1,
+            slamActive: false,
+            slamProgress: 0,
+            defeated: true,
+            defeatedProgress: 1 - this._bossDefeatedBanner.timer / Math.max(0.1, this._bossDefeatedBanner.maxTimer),
+          };
+        }
+        return null;
       })(),
       deployedHeroesLive: this.troops
         .filter((u) => u.isHero && u.team === 'ally' && !u.isClone && !u.isDefenderHero)
@@ -5851,10 +5889,10 @@ export class BattleEngine {
       if (d < bestDist) { bestDist = d; target = e; }
     }
 
-    // 怒气满：手点优先，超过 2.5s 若开启自动放大招则兜底释放！
+    // v17.1 怒气满：手点优先，超过 0.9s 若开启自动放大招则爽快自动释放！
     if (h.maxMana > 0 && h.mana >= h.maxMana && target) {
       h._fullManaTimer = (h._fullManaTimer || 0) + dt;
-      if (this.defenseAutoUlt && h._fullManaTimer >= 2.5) {
+      if (this.defenseAutoUlt && h._fullManaTimer >= 0.9) {
         h._fullManaTimer = 0;
         this._castHeroUltimate(h, target, null, dmgMult);
         return;

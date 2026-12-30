@@ -673,7 +673,7 @@ function enterIntroDemoSandbox({ fromBoot = false, skipSplash = false } = {}) {
     app.ui.hideSplashCover?.();
     app.ui.setDemoSandboxBar?.(true);
     app.renderer.playIntroCameraDrop?.(GRID_SIZE * 0.5, GRID_SIZE * 0.5, 1.0);
-    app.ui.showToast('已进入新手教程安全试玩，点右上「返回原档」随时恢复进度', 'info');
+    app.ui.showToast('已进入新手教程安全试玩，点左上角绿色「返回原档」随时恢复进度', 'info');
     syncVillageUiNow();
     return;
   }
@@ -1464,8 +1464,7 @@ function tryDeployAtScreen(sx, sy) {
         if (app.state && !isGuideSeen(app.state, 'battle_forbidden_tap')) {
           markGuideSeen(app.state, 'battle_forbidden_tap');
         }
-        app.ui.showBattleTip('红线里面是敌方领地放不了兵，要点红线外面的绿草地哦！', 4200);
-        audio.play('error');
+        showErrorThrottled('红线里面是敌方领地放不了兵，请点红线外面的绿草地！');
         return false;
       }
     }

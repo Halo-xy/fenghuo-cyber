@@ -118,20 +118,20 @@ export const TIERED_BUILDING_URLS = {
 // v17 4 座防御塔 tier2(Lv3~4 赛博紫晶重装) / tier3(Lv5 鎏金终极满阶) 独立底座与四向炮头横条
 export const TIERED_TURRET_PART_ASSETS = {
   cannon: {
-    2: { base: './assets/buildings/cannon_base_t2.webp', turretDirs: './assets/buildings/cannon_t2_turret_dirs.webp', pivotYRatio: 0.36, headScale: 0.94, recoilPx: 5.6, muzzleRadius: 0.36 },
-    3: { base: './assets/buildings/cannon_base_t3.webp', turretDirs: './assets/buildings/cannon_t3_turret_dirs.webp', pivotYRatio: 0.36, headScale: 0.98, recoilPx: 6.2, muzzleRadius: 0.38 },
+    2: { base: './assets/buildings/cannon_base_t2.webp', turretDirs: './assets/buildings/cannon_t2_turret_dirs.webp', pivotYRatio: 0.34, headScale: 0.80, recoilPx: 5.6, muzzleRadius: 0.36 },
+    3: { base: './assets/buildings/cannon_base_t3.webp', turretDirs: './assets/buildings/cannon_t3_turret_dirs.webp', pivotYRatio: 0.34, headScale: 0.84, recoilPx: 6.2, muzzleRadius: 0.38 },
   },
   archertower: {
-    2: { base: './assets/buildings/archertower_base_t2.webp', turretDirs: './assets/buildings/archertower_t2_turret_dirs.webp', pivotYRatio: 0.18, headScale: 0.66, recoilPx: 3.4, muzzleRadius: 0.29 },
-    3: { base: './assets/buildings/archertower_base_t3.webp', turretDirs: './assets/buildings/archertower_t3_turret_dirs.webp', pivotYRatio: 0.18, headScale: 0.72, recoilPx: 3.8, muzzleRadius: 0.30 },
+    2: { base: './assets/buildings/archertower_base_t2.webp', turretDirs: './assets/buildings/archertower_t2_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.64, recoilPx: 3.4, muzzleRadius: 0.29 },
+    3: { base: './assets/buildings/archertower_base_t3.webp', turretDirs: './assets/buildings/archertower_t3_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.70, recoilPx: 3.8, muzzleRadius: 0.30 },
   },
   mortar: {
-    2: { base: './assets/buildings/mortar_base_t2.webp', turretDirs: './assets/buildings/mortar_t2_turret_dirs.webp', pivotYRatio: 0.35, headScale: 0.80, recoilPx: 4.8, muzzleRadius: 0.28 },
-    3: { base: './assets/buildings/mortar_base_t3.webp', turretDirs: './assets/buildings/mortar_t3_turret_dirs.webp', pivotYRatio: 0.35, headScale: 0.84, recoilPx: 5.4, muzzleRadius: 0.30 },
+    2: { base: './assets/buildings/mortar_base_t2.webp', turretDirs: './assets/buildings/mortar_t2_turret_dirs.webp', pivotYRatio: 0.33, headScale: 0.72, recoilPx: 4.8, muzzleRadius: 0.28 },
+    3: { base: './assets/buildings/mortar_base_t3.webp', turretDirs: './assets/buildings/mortar_t3_turret_dirs.webp', pivotYRatio: 0.32, headScale: 0.76, recoilPx: 5.4, muzzleRadius: 0.30 },
   },
   wizardtower: {
-    2: { base: './assets/buildings/wizardtower_base_t2.webp', turretDirs: './assets/buildings/wizardtower_t2_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.68, recoilPx: 3.0, muzzleRadius: 0.26, muzzleYOffsetRatio: 0.02 },
-    3: { base: './assets/buildings/wizardtower_base_t3.webp', turretDirs: './assets/buildings/wizardtower_t3_turret_dirs.webp', pivotYRatio: 0.16, headScale: 0.72, recoilPx: 3.4, muzzleRadius: 0.28, muzzleYOffsetRatio: 0.02 },
+    2: { base: './assets/buildings/wizardtower_base_t2.webp', turretDirs: './assets/buildings/wizardtower_t2_turret_dirs.webp', pivotYRatio: 0.15, headScale: 0.66, recoilPx: 3.0, muzzleRadius: 0.26, muzzleYOffsetRatio: 0.02 },
+    3: { base: './assets/buildings/wizardtower_base_t3.webp', turretDirs: './assets/buildings/wizardtower_t3_turret_dirs.webp', pivotYRatio: 0.15, headScale: 0.72, recoilPx: 3.4, muzzleRadius: 0.28, muzzleYOffsetRatio: 0.02 },
   },
 };
 

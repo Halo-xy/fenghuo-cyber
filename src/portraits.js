@@ -213,7 +213,19 @@ export function getIconSvg(name, size = 18) {
     case 'barracks':
       return `<svg ${s}><path d="M12 2.5l8 3.5v6c0 5-3.2 8.6-8 10-4.8-1.4-8-5-8-10V6l8-3.5z" fill="#0284c7" stroke="#fbbf24" stroke-width="1.6"/><path d="M8.5 9.5l7 7M15.5 9.5l-7 7" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
     case 'shield':
-      return `<svg ${s}><path d="M12 2l8 3v6c0 5.5-3.4 9.6-8 11-4.6-1.4-8-5.5-8-11V5l8-3z" fill="#0284c7" stroke="#bae6fd" stroke-width="1.8"/></svg>`;
+      return `<svg ${s}><path d="M12 2L4 5.2v5.8c0 5.4 3.4 9.6 8 11 4.6-1.4 8-5.6 8-11V5.2L12 2z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.2l5 2v3.6c0 3.5-2.1 6.4-5 7.6V5.2z" fill="#38bdf8"/><path d="M12 7.5v7M8.8 11h6.4" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
+    case 'shieldRepair':
+      return `<svg ${s}><path d="M12 1.8L3.8 5v6.1c0 5.5 3.5 9.8 8.2 11.1 4.7-1.3 8.2-5.6 8.2-11.1V5L12 1.8z" fill="#10b981" stroke="#a7f3d0" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 4.6l5.4 2.1v4.2c0 3.8-2.3 6.9-5.4 8.2V4.6z" fill="#34d399"/><path d="M12 7.4v7.2M8.4 11h7.2" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round"/></svg>`;
+    case 'overclock':
+      return `<svg ${s}><polygon points="13.5,2 4.5,13.5 11.2,13.5 9.8,22 19.5,10.2 12.8,10.2" fill="#facc15" stroke="#fef08a" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+    case 'emp':
+      return `<svg ${s}><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.28)" stroke="#38bdf8" stroke-width="1.8"/><circle cx="12" cy="12" r="5.2" fill="none" stroke="#bae6fd" stroke-width="1.8" stroke-dasharray="3.2 2.4"/><circle cx="12" cy="12" r="2.6" fill="#67e8f9"/></svg>`;
+    case 'guideBuild':
+      return `<svg ${s}><path d="M3 19.5h18M5.5 19.5V10L12 4.5 18.5 10v9.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 19.5v-5.5h5v5.5" fill="#f59e0b" stroke="#92400e" stroke-width="1.4"/><circle cx="12" cy="9.2" r="2" fill="#38bdf8" stroke="#0369a1" stroke-width="1.2"/></svg>`;
+    case 'guideHero':
+      return `<svg ${s}><path d="M4 17.5L6.5 7l5.5 4.2L17.5 7 20 17.5H4z" fill="#fbbf24" stroke="#92400e" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="14" r="2" fill="#38bdf8"/><rect x="5" y="17.5" width="14" height="2.8" rx="1.2" fill="#d97706" stroke="#78350f" stroke-width="1.2"/></svg>`;
+    case 'guideAttack':
+      return `<svg ${s}><path d="M4.5 18.5L16.2 4l3.6 3.2L8 21.2 4.5 18.5z" fill="#f87171" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/><path d="M19.5 18.5L7.8 4 4.2 7.2 16 21.2l3.5-2.7z" fill="#38bdf8" stroke="#075985" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="2.2" fill="#fef08a"/></svg>`;
     case 'quest':
       return `<svg ${s}><rect x="5" y="3.5" width="14" height="17" rx="2.5" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/><path d="M8.5 9.5h7M8.5 13.5l2 2 4.5-4.5" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     case 'collect':
